@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
   servlet:
     context-path: /api/v1
 
@@ -11,8 +11,8 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:taiz_edu_app}
     password: ${SPRING_DATASOURCE_PASSWORD:TaizStrongDbPassword2026!}
     hikari:
-      maximum-pool-size: 40
-      minimum-idle: 10
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -29,6 +29,9 @@ spring:
       port: 6379
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
