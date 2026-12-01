@@ -1,0 +1,163 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import MinisterialHeader from '@/components/MinisterialHeader';
+import { apiFetch } from '@/lib/api';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [username, setUsername] = useState('supervisor.taiz');
+  const [password, setPassword] = useState('TaizEdu@2026');
+  const [mfaCode, setMfaCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const res = await apiFetch<{
+        access_token: string;
+        user: { role_code: string; full_name_ar: string };
+      }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password, mfaCode: mfaCode || null }),
+      });
+
+      localStorage.setItem('taiz_edu_token', res.access_token);
+      localStorage.setItem('taiz_edu_user', JSON.stringify(res.user));
+
+      switch (res.user.role_code) {
+        case 'school_principal':
+          router.push('/dashboard/school');
+          break;
+        case 'lecturer':
+          router.push('/dashboard/studio');
+          break;
+        case 'student':
+          router.push('/dashboard/student');
+          break;
+        case 'guardian':
+          router.push('/dashboard/guardian');
+          break;
+        case 'exam_committee':
+          router.push('/dashboard/exams');
+          break;
+        case 'supervisor':
+          router.push('/dashboard/supervision');
+          break;
+        case 'noc_soc_engineer':
+          router.push('/dashboard/noc');
+          break;
+        default:
+          router.push('/dashboard/central');
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'فشل تسجيل الدخول');
+    }
+  }
+
+  function fillPreset(user: string, mfa = '') {
+    setUsername(user);
+    setPassword('TaizEdu@2026');
+    setMfaCode(mfa);
+    setError(null);
+  }
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <MinisterialHeader />
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
+        <div className="max-w-2xl w-full bg-white rounded-2xl border-2 border-[#D4AF37] p-6 shadow-xl space-y-5">
+          <div className="text-center space-y-2">
+            <img
+              src="/images/official-emblem.jpg"
+              alt="الشعار الرسمي"
+              className="w-24 h-18 mx-auto rounded-lg border border-[#0B2D5B]"
+            />
+            <h2 className="text-xl font-extrabold text-[#0B2D5B]">تسجيل الدخول الموحد (SSO)</h2>
+            <p className="text-xs text-slate-500">مكتب التربية والتعليم بمحافظة تعز — المنظومة الكاملة</p>
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-bold">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                رمز المصادقة الثنائية MFA (مطلوب لحساب الإدارة العليا فقط)
+              </label>
+              <input
+                type="text"
+                maxLength={6}
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                placeholder="مثال: 123456"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
+            >
+              دخول إلى البوابة
+            </button>
+          </form>
+
+          <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
+            <div className="text-xs font-extrabold text-[#0B2D5B]">تعبئة سريعة لحسابات جميع البوابات (كلمة المرور: TaizEdu@2026):</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+              <button type="button" onClick={() => fillPreset('supervisor.taiz')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                📋 موجه تربوي:<br /><span className="text-[#168578] font-mono">supervisor.taiz</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('noc.engineer')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                🛡️ مهندس NOC:<br /><span className="text-[#168578] font-mono">noc.engineer</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('teacher.sabri')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                🎥 معلم (الثورة):<br /><span className="text-[#0B2D5B] font-mono">teacher.sabri</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('student.ahmed')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                🎓 طالب (الثورة):<br /><span className="text-[#0B2D5B] font-mono">student.ahmed</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('guardian.ali')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                👨‍👧‍👦 ولي أمر:<br /><span className="text-[#0B2D5B] font-mono">guardian.ali</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('principal.thawra')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                🏫 مدير مدرسة:<br /><span className="text-[#0B2D5B] font-mono">principal.thawra</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('exam.committee')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                📝 لجنة الاختبارات:<br /><span className="text-[#0B2D5B] font-mono">exam.committee</span>
+              </button>
+              <button type="button" onClick={() => fillPreset('admin.taiz', '123456')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
+                🏛️ الإدارة العليا:<br /><span className="text-[#0B2D5B] font-mono">admin.taiz</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

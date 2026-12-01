@@ -1,0 +1,21 @@
+name: taiz_elearning_mobile
+description: تطبيق منصة التعليم الإلكتروني بمحافظة تعز - وزارة التربية والتعليم
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  google_fonts: ^6.2.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/official-emblem.jpg

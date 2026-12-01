@@ -1,0 +1,14 @@
+# إعدادات خادم البث المباشر MediaMTX - منصة التعليم الإلكتروني بمحافظة تعز
+logLevel: info
+rtmpAddress: :1935
+hlsAddress: :8888
+webrtcAddress: :8889
+hlsVariant: lowLatency
+hlsSegmentCount: 4
+hlsSegmentDuration: 1s
+hlsAllowOrigin: '*'
+webrtcAllowOrigin: '*'
+
+paths:
+  all_others:
+    source: publisher

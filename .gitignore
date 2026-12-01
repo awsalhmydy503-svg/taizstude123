@@ -1,0 +1,7 @@
+.env
+node_modules/
+.next/
+target/
+*.jar
+infra/nginx/certs/*.pem
+backups/
