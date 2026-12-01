@@ -1,18 +1,5 @@
 import type { Metadata } from 'next';
-import { Alexandria, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import './globals.css';
-
-const alexandria = Alexandria({
-  subsets: ['arabic'],
-  weight: ['700', '800', '900'],
-  variable: '--font-heading',
-});
-
-const ibmPlexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ['arabic'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-body',
-});
 
 export const metadata: Metadata = {
   title: 'منصة التعليم الإلكتروني | مكتب التربية والتعليم - محافظة تعز',
@@ -21,7 +8,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${alexandria.variable} ${ibmPlexArabic.variable}`}>
+    <html lang="ar" dir="rtl">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-screen flex flex-col">
         {children}
       </body>
