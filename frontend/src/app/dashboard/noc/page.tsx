@@ -87,7 +87,7 @@ export default function NocSocDashboardPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
         {/* Dark NOC/SOC Executive Panel */}
         <section className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-6">
           <div className="flex flex-wrap justify-between items-center gap-4 border-b border-white/15 pb-4">

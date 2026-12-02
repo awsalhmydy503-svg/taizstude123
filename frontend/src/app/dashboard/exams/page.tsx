@@ -44,6 +44,7 @@ interface PublishedResult {
 }
 
 export default function SecureExamsPortalPage() {
+  const [role,setRole]=useState<string|null>(null);
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [activeSession, setActiveSession] = useState<ExamSessionData | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -66,13 +67,14 @@ export default function SecureExamsPortalPage() {
       const resList = await apiFetch<PublishedResult[]>('/results').catch(() => []);
       setResults(resList);
     } catch (err: unknown) {
-      setBannerMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)');
+      setBannerMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب');
     }
   }
 
   useEffect(() => {
-    loadData();
+    try{setRole(JSON.parse(localStorage.getItem('taiz_edu_user')||'{}').role_code||'');}catch{setRole('');}
   }, []);
+  useEffect(()=>{if(role==='student')void loadData();},[role]);
 
   useEffect(()=>{
     const update=()=>setOnline(navigator.onLine);
@@ -152,6 +154,10 @@ export default function SecureExamsPortalPage() {
   const mins = Math.floor(remainingSec / 60);
   const secs = remainingSec % 60;
 
+  if(role!=='student')return <div className="flex-1 flex flex-col"><MinisterialHeader/><main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+    <section className="teds-hero"><div><p className="text-xs font-bold text-[#F3D778]">منظومة الاختبارات المدرسية والمركزية</p><h2 className="text-3xl font-extrabold mt-2">إدارة الاختبارات والتقويم</h2><p className="text-sm text-blue-100 mt-3">إعداد الأوراق • المراجعة • الاعتماد • نشر النتائج</p></div></section>
+    {role===null?<p role="status">جارٍ تحميل مساحة العمل...</p>:['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:<p className="teds-panel p-5">لا تتاح إدارة الاختبارات لهذا الدور. انتقل إلى مساحة عملك من القائمة الرئيسية.</p>}
+  </main></div>;
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
@@ -289,10 +295,8 @@ export default function SecureExamsPortalPage() {
             </table>
           </div>
         </section>
-        <ExamManagementEntry />
       </main>
     </div>
   );
 }
 
-function ExamManagementEntry(){const [role,setRole]=useState('');useEffect(()=>{try{setRole(JSON.parse(localStorage.getItem('taiz_edu_user')||'{}').role_code||'');}catch{}},[]);return ['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:null;}
