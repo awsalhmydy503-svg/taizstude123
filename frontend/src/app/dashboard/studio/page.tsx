@@ -37,17 +37,11 @@ function SharedClassRoom({
 }) {
   const [joined, setJoined] = useState(false);
 
-  const rawRoomKey = session?.room_code || session?.session_id || 'default-class';
-  const safeRoom = encodeURIComponent(
-    `taiz-edu-${rawRoomKey}`.replace(/[^a-zA-Z0-9-_]/g, '-')
-  );
+  const rawRoomKey = session?.room_code || session?.session_id || 'default_class';
+  const safeRoom = `taiz_edu_${rawRoomKey}`.replace(/[^a-zA-Z0-9_]/g, '_');
+  const bitrate = lowBwMode ? 350 : 1500;
 
-  const displayName = session?.lecturer_name_ar || 'معلم';
-  const resolutionConstraint = lowBwMode ? 360 : 720;
-
-  const jitsiUrl = `https://meet.ffmuc.net/${safeRoom}#userInfo.displayName="${encodeURIComponent(
-    displayName
-  )}"&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.resolution=${resolutionConstraint}&config.prejoinPageEnabled=false&config.disableDeepLinking=true`;
+  const streamUrl = `https://vdo.ninja/?room=${safeRoom}&push=${safeRoom}_teacher&bitrate=${bitrate}`;
 
   const handleJoinRoom = async () => {
     setJoined(true);
@@ -70,7 +64,7 @@ function SharedClassRoom({
           )}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {!joined ? (
             <button
               type="button"
@@ -88,29 +82,37 @@ function SharedClassRoom({
               إغلاق نافذة الفيديو
             </button>
           )}
+          <a
+            href={streamUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-bold"
+          >
+            فتح في نافذة مستقلة ↗
+          </a>
         </div>
       </div>
 
       <div className="relative w-full h-80 md:h-96 bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden flex items-center justify-center">
         {joined ? (
           <iframe
-            src={jitsiUrl}
+            src={streamUrl}
             title="غرفة البث المدرسي المباشر"
-            className="w-full h-full"
+            className="w-full h-full border-0"
             allow="camera; microphone; fullscreen; display-capture; autoplay"
             allowFullScreen
           />
         ) : (
           <div className="text-center text-slate-300 px-6 space-y-2">
             <p className="text-sm font-extrabold text-[#E8C95A]">
-              غرفة البث المرئي جاهزة للطلاب عن بُعد
+              غرفة البث المرئي جاهزة للطلاب عن بُعد (بدون تسجيل دخول)
             </p>
             <p className="text-xs text-slate-300">
-              اضغط على «دخول غرفة الفيديو وبث الكاميرا/الشاشة» لتشغيل الكاميرا أو مشاركة الشاشة ومشاهدة الطلاب في نفس الغرفة.
+              اضغط على «دخول غرفة الفيديو وبث الكاميرا/الشاشة»، ثم اختر داخل الشاشة إما بث الكاميرا (Share your Camera) أو مشاركة الشاشة (Share your Screen).
             </p>
             {lowBwMode && (
               <p className="text-xs text-amber-300">
-                وضع الإنترنت الضعيف مفعّل (جودة مخفّضة لتقليل استهلاك البيانات).
+                وضع الإنترنت الضعيف مفعّل (معدل بيانات مخفّض 350 kbps لتقليل استهلاك الإنترنت).
               </p>
             )}
           </div>
@@ -210,7 +212,7 @@ export default function TeacherBroadcastStudioPage() {
                 className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs"
               >
                 {lowBwMode
-                  ? '📶 وضع الإنترنت الضعيف: مفعّل (360p)'
+                  ? '📶 وضع الإنترنت الضعيف: مفعّل (350 kbps)'
                   : '📶 وضع الإنترنت الضعيف: متوقف (HD)'}
               </button>
               {activeSession && (
