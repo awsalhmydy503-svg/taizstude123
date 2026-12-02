@@ -52,7 +52,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   bool _loading = false;
   String? _error;
 
-  // ملاحظة: على محاكي أندرويد استخدم 10.0.2.2 بدلاً من localhost
+  // Configure an approved HTTPS API endpoint at build time.
   static const String apiBase = String.fromEnvironment('TAIZ_API_BASE');
   @override
   void dispose(){_userCtrl.dispose();_passCtrl.dispose();super.dispose();}
@@ -90,6 +90,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
             builder: (_) => StudentMobileHome(
               token: data['access_token'],
               fullName: data['user']['full_name_ar'],
+              accountId: data['user']['id'].toString(),
+              schoolId: data['user']['school_id'].toString(),
             ),
           ),
         );
@@ -174,7 +176,9 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 class StudentMobileHome extends StatefulWidget {
   final String token;
   final String fullName;
-  const StudentMobileHome({super.key, required this.token, required this.fullName});
+  final String accountId;
+  final String schoolId;
+  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId});
 
   @override
   State<StudentMobileHome> createState() => _StudentMobileHomeState();
@@ -252,7 +256,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
             ),
           ],
         ),
-      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token)]),
+      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)]),
     );
   }
 }
