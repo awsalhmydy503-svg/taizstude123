@@ -9,6 +9,7 @@ import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
 import SchoolHomework from '@/components/SchoolHomework';
 import PracticeLearning from '@/components/PracticeLearning';
+import StudyGuide from '@/components/StudyGuide';
 
 interface ClassroomSession {
   session_id: string;
@@ -222,7 +223,8 @@ export default function StudentPortalPage() {
         </section>}
         <SchoolHomework />
         <PracticeLearning />
-        <LessonVideos mode="student" />
+        <StudyGuide />
+        <div id="lesson-videos"><LessonVideos mode="student" /></div>
         <SchoolLibrary />
       </main>
     </div>

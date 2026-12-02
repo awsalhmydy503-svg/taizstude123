@@ -415,5 +415,22 @@ class SchoolPlatformMigrationTest {
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->alerts.alerts(other));
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->alerts.alerts(admin));
 
+
+        var studyGuide=new ye.gov.taiz.edu.academic.StudyGuideController(db,roles);
+        var study=studyGuide.guide(learner);
+        assertEquals(false,study.get("blocked"));
+        var studyTopics=(java.util.List<java.util.Map<String,Object>>)study.get("topics");
+        assertTrue(studyTopics.stream().anyMatch(topicRow->"الجبر".equals(topicRow.get("topic"))&&((Number)topicRow.get("answered")).intValue()==2&&((Number)topicRow.get("correct")).intValue()==1));
+        assertEquals(1,((java.util.List<?>)study.get("reviews")).size());
+        assertTrue(((java.util.List<?>)studyGuide.guide(peer).get("reviews")).isEmpty());
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->studyGuide.guide(lecturer));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->studyGuide.guide(other));
+        tx.executeWithoutResult(status->{
+            db.update("UPDATE exams SET status='active' WHERE id=?",officialId);
+            db.update("UPDATE exam_sessions SET session_state='in_progress',deadline_at=NOW()+INTERVAL '10 minutes' WHERE id=?",officialSession);
+            assertEquals(true,studyGuide.guide(learner).get("blocked"));
+            status.setRollbackOnly();
+        });
+
     }
 }
