@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import SchoolManagement from '@/components/SchoolManagement';
+import GuardianLinkReview from '@/components/GuardianLinkReview';
 import SchoolTimetable from '@/components/SchoolTimetable';
 import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
@@ -142,6 +143,7 @@ export default function SchoolPortalPage() {
         <SchoolWorkspace />
         <OfficialExamAdmin />
         <SchoolManagement />
+        <GuardianLinkReview />
 
         {/* School Sections & Daily Bell Schedule */}
         <section className="grid gap-6">

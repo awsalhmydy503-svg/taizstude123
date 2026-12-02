@@ -13,6 +13,8 @@ interface ChildProfile {
   section_name: string;
   relationship_type: string;
   attended_lessons_count: number;
+  homework: {title:string;subject:string;max_score:number;score:number|null;status:string;feedback:string|null}[];
+  practice: {title:string;subject:string;score:number;total:number}[];
   published_grades: { exam_title_ar: string; final_score: number; total_marks: number }[];
 }
 
@@ -26,9 +28,9 @@ export default function GuardianPortalPage() {
   async function loadChildren() {
     try {
       const data = await apiFetch<ChildProfile[]>('/guardians/my-children');
-      setChildren(data);
+      setChildren(data);setSelectedIdx(0);
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب ولي الأمر (guardian.ali)');
+      setChildren([]);setMsg(err instanceof Error ? err.message : 'تعذر عرض بيانات الأبناء');
     }
   }
 
@@ -103,7 +105,7 @@ export default function GuardianPortalPage() {
             </h3>
             <div className="grid md:grid-cols-3 gap-4 text-center">
               <div className="p-4 rounded-xl bg-slate-50 border">
-                <div className="text-xs text-slate-500">الحصص المباشرة التي حضرها</div>
+                <div className="text-xs text-slate-500">الحصص المسجلة بحالة حاضر (العام الحالي)</div>
                 <div className="text-2xl font-extrabold text-[#168578] mt-1">{activeChild.attended_lessons_count} حصة</div>
               </div>
               <div className="p-4 rounded-xl bg-slate-50 border">
@@ -113,7 +115,7 @@ export default function GuardianPortalPage() {
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-slate-50 border">
-                <div className="text-xs text-slate-500">النتائج المعتمدة والمنشورة</div>
+                <div className="text-xs text-slate-500">النتائج المنشورة المعروضة</div>
                 <div className="text-2xl font-extrabold text-[#0B2D5B] mt-1">{activeChild.published_grades.length}</div>
               </div>
             </div>
@@ -145,6 +147,10 @@ export default function GuardianPortalPage() {
                 </tbody>
               </table>
             </div>
+            <h4 className="font-bold text-[#0B2D5B]">الواجبات المنزلية — العام الحالي</h4>
+            <div className="space-y-2">{activeChild.homework.map((h,i)=><article key={i} className="border rounded-lg p-3 text-sm"><strong>{h.title} — {h.subject}</strong><p>{({graded:'تم التصحيح',submitted:'تم التسليم',overdue:'انتهى الموعد دون تسليم',open:'متاح للتسليم'} as Record<string,string>)[h.status]}{h.score!==null?' • '+h.score+' / '+h.max_score:''}</p>{h.feedback&&<p className="text-slate-600">ملاحظات المعلم: {h.feedback}</p>}</article>)}{!activeChild.homework.length&&<p className="text-sm text-slate-600">لا توجد واجبات معروضة.</p>}</div>
+            <h4 className="font-bold text-[#0B2D5B]">نتائج التدريبات (غير رسمية)</h4>
+            {activeChild.practice.map((p,i)=><div key={i} className="border rounded-lg p-3 text-sm">{p.title} — {p.subject}: {p.score} / {p.total}</div>)}{!activeChild.practice.length&&<p className="text-sm text-slate-600">لا توجد محاولات تدريب معروضة.</p>}
           </section>
         )}
 
@@ -157,7 +163,8 @@ export default function GuardianPortalPage() {
               required
               value={studentNumberInput}
               onChange={(e) => setStudentNumberInput(e.target.value)}
-              placeholder="الرقم المدرسي للطالب (مثال: STU-TZ01-9002)"
+              maxLength={50}
+              placeholder="الرقم المدرسي للطالب"
               className="flex-1 border rounded-lg px-3 py-2 text-sm"
             />
             <select

@@ -336,5 +336,29 @@ class SchoolPlatformMigrationTest {
         assertTrue(db.queryForObject("SELECT is_published FROM exam_grades WHERE exam_session_id=?",Boolean.class,officialSession));
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->official.publish(officialId,principal)));
 
+
+        var guardianRow=db.queryForMap("SELECT id,tenant_id FROM users WHERE username='guardian.ali'");
+        var guardianPrincipal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)guardianRow.get("id"),"guardian","اختبار","guardian",(UUID)guardianRow.get("tenant_id"),null,null);
+        var guardians=new ye.gov.taiz.edu.guardian.GuardianController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        UUID guardianId=db.queryForObject("SELECT id FROM guardians WHERE user_id=?",UUID.class,guardianPrincipal.userId());
+        UUID childId=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
+        String childNumber=db.queryForObject("SELECT student_number FROM students WHERE id=?",String.class,childId);
+        db.update("DELETE FROM guardian_student_links WHERE guardian_id=? AND student_id=?",guardianId,childId);
+        var linkRequest=new ye.gov.taiz.edu.guardian.GuardianController.LinkChildPayload(childNumber,"father");
+        var response=tx.execute(status->guardians.requestChildLink(linkRequest,guardianPrincipal));
+        assertEquals(response,tx.execute(status->guardians.requestChildLink(new ye.gov.taiz.edu.guardian.GuardianController.LinkChildPayload("UNKNOWN-TEST","father"),guardianPrincipal)));
+        UUID link=db.queryForObject("SELECT id FROM guardian_student_links WHERE guardian_id=? AND student_id=?",UUID.class,guardianId,childId);
+        assertFalse(guardians.getMyVerifiedChildren(guardianPrincipal).stream().anyMatch(c->childId.equals(c.get("student_id"))));
+        var reviewLink=new ye.gov.taiz.edu.guardian.GuardianController.Review("verified",true,"وثائق تجريبية");
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->guardians.review(link,reviewLink,other)));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->guardians.review(link,new ye.gov.taiz.edu.guardian.GuardianController.Review("verified",false,""),principal)));
+        tx.execute(status->guardians.review(link,reviewLink,principal));
+        var child=guardians.getMyVerifiedChildren(guardianPrincipal).stream().filter(c->childId.equals(c.get("student_id"))).findFirst().orElseThrow();
+        assertFalse(((java.util.List<?>)child.get("homework")).isEmpty());
+        assertFalse(((java.util.List<?>)child.get("practice")).isEmpty());
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM guardian_link_reviews WHERE link_id=?",Integer.class,link));
+        tx.execute(status->guardians.review(link,new ye.gov.taiz.edu.guardian.GuardianController.Review("revoked",false,"إلغاء تجريبي"),principal));
+        assertFalse(guardians.getMyVerifiedChildren(guardianPrincipal).stream().anyMatch(c->childId.equals(c.get("student_id"))));
+
     }
 }
