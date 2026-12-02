@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
+import LessonInteractions from '@/components/LessonInteractions';
 
 interface ClassroomSession {
   session_id: string;
@@ -352,6 +353,7 @@ export default function TeacherBroadcastStudioPage() {
             </div>
           </div>
         </div>
+        {activeSession?.session_status==='live'&&activeSession.room_scope==='school'&&<LessonInteractions key={activeSession.session_id} sessionId={activeSession.session_id} teacher />}
         {activeSession?.session_status==='live'&&activeSession.room_scope==='school'&&<section className="teds-panel p-4 space-y-3">
           <button type="button" aria-expanded={showWhiteboard} onClick={()=>setShowWhiteboard(v=>!v)} className="font-bold text-[#0B2D5B] underline">{showWhiteboard?'إخفاء السبورة الإلكترونية':'أدوات إضافية اختيارية: فتح السبورة الإلكترونية'}</button>
           <p className="text-xs text-slate-600">لا تحتاج إلى هذه الأداة للشرح بالكاميرا على السبورة العادية أو الدفتر.</p>

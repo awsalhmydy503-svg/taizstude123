@@ -209,5 +209,41 @@ class SchoolPlatformMigrationTest {
         db.update("UPDATE live_sessions SET session_status='ended' WHERE id=?",sessionId);
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->board.read(sessionId,lecturer));
 
+
+        var interactions=new ye.gov.taiz.edu.academic.LessonInteractionController(db);
+        var studentRows=db.queryForList("""
+            SELECT u.id,u.tenant_id,u.district_id,u.school_id FROM students st JOIN users u ON u.id=st.user_id
+            JOIN enrollments e ON e.student_id=st.id WHERE e.class_section_id=? AND e.status='approved'
+            ORDER BY u.id
+            """,payload.classSectionId());
+        assertTrue(studentRows.size()>=2);
+        var sr=studentRows.getFirst();
+        var sr2=studentRows.get(1);
+        var learner=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr.get("id"),"test","اختبار","student",(UUID)sr.get("tenant_id"),(UUID)sr.get("district_id"),(UUID)sr.get("school_id"));
+        var peer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr2.get("id"),"test","اختبار","student",(UUID)sr2.get("tenant_id"),(UUID)sr2.get("district_id"),(UUID)sr2.get("school_id"));
+        var hand=new ye.gov.taiz.edu.academic.LessonInteractionController.Submission("hand","");
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->interactions.submit(sessionId,learner,hand)));
+        db.update("UPDATE live_sessions SET session_status='live' WHERE id=?",sessionId);
+        var handResult=tx.execute(status->interactions.submit(sessionId,learner,hand));
+        UUID handId=(UUID)handResult.get("id");
+        assertEquals(handId,tx.execute(status->interactions.submit(sessionId,learner,hand)).get("id"));
+        assertTrue(interactions.list(sessionId,peer).isEmpty());
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->interactions.cancel(sessionId,handId,peer)));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->interactions.list(sessionId,other));
+        var answer=new ye.gov.taiz.edu.academic.LessonInteractionController.Resolution("answered","تمت الإجابة");
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->interactions.resolve(sessionId,handId,learner,answer)));
+        assertEquals(1,interactions.list(sessionId,lecturer).size());
+        tx.execute(status->interactions.resolve(sessionId,handId,lecturer,answer));
+        assertEquals("answered",interactions.list(sessionId,learner).getFirst().get("status"));
+        assertEquals("تمت الإجابة",interactions.list(sessionId,learner).getFirst().get("reply"));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->interactions.resolve(sessionId,handId,lecturer,answer)));
+        db.update("UPDATE lesson_interactions SET created_at=NOW()-INTERVAL '10 seconds' WHERE id=?",handId);
+        var q=new ye.gov.taiz.edu.academic.LessonInteractionController.Submission("question","ما الإجابة؟");
+        UUID qid=(UUID)tx.execute(status->interactions.submit(sessionId,learner,q)).get("id");
+        tx.execute(status->interactions.cancel(sessionId,qid,learner));
+        assertEquals("cancelled",db.queryForObject("SELECT status FROM lesson_interactions WHERE id=?",String.class,qid));
+        db.update("UPDATE live_sessions SET session_status='ended' WHERE id=?",sessionId);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->interactions.list(sessionId,learner));
+
     }
 }

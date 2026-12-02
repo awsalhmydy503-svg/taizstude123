@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
+import LessonInteractions from '@/components/LessonInteractions';
 
 interface ClassroomSession {
   session_id: string;
@@ -170,6 +171,7 @@ export default function StudentPortalPage() {
           </div>
         )}
 
+        {joinedRoom&&sessions.find(s=>s.session_id===joinedRoom.session_id)?.room_scope==='school'&&<LessonInteractions key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         {/* List of Student's School Classes */}
         <div className="grid md:grid-cols-2 gap-5">
           {sessions.map((s) => (
