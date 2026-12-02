@@ -67,7 +67,7 @@ public class PracticeController {
     public Map<String,Object> createQuestion(@AuthenticationPrincipal TaizUserPrincipal p,@Valid @RequestBody Question req){
         UUID tid=teacher(req.courseId(),p);
         if(req.topic()==null||req.topic().isBlank()||req.topic().length()>150||req.prompt()==null||req.prompt().isBlank()||req.prompt().length()>1000
-            ||req.options()==null||!List.of("multiple","boolean").contains(req.kind())||req.options().size()!=(req.kind().equals("boolean")?2:4)
+            ||req.options()==null||req.kind()==null||!List.of("multiple","boolean").contains(req.kind())||req.options().size()!=(req.kind().equals("boolean")?2:4)
             ||req.correctIndex()<0||req.correctIndex()>=req.options().size()||req.options().stream().anyMatch(v->v==null||v.isBlank()||v.length()>300)
             ||req.options().stream().map(String::trim).distinct().count()!=req.options().size()||(req.explanation()!=null&&req.explanation().length()>1000))
             throw new IllegalArgumentException("تحقق من السؤال والخيارات والإجابة الصحيحة");
@@ -92,7 +92,7 @@ public class PracticeController {
     public Map<String,Object> publish(@AuthenticationPrincipal TaizUserPrincipal p,@Valid @RequestBody Publish req){
         UUID tid=teacher(req.courseId(),p);
         if(req.title()==null||req.title().isBlank()||req.title().length()>200||req.questionIds()==null||req.questionIds().isEmpty()||req.questionIds().size()>30
-            ||req.questionIds().contains(null)||new HashSet<>(req.questionIds()).size()!=req.questionIds().size())throw new IllegalArgumentException("اختر أسئلة غير مكررة وعنواناً صالحاً");
+            ||req.questionIds().stream().anyMatch(Objects::isNull)||new HashSet<>(req.questionIds()).size()!=req.questionIds().size())throw new IllegalArgumentException("اختر أسئلة غير مكررة وعنواناً صالحاً");
         for(UUID q:req.questionIds())if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM practice_questions WHERE id=? AND course_id=? AND teacher_id=?)",Boolean.class,q,req.courseId(),tid)))
             throw new TenantAccessException("أحد الأسئلة خارج بنك المقرر");
         UUID id=UUID.randomUUID();
