@@ -453,5 +453,20 @@ class SchoolPlatformMigrationTest {
             status.setRollbackOnly();
         });
 
+        var operations=new ye.gov.taiz.edu.ops.OperationsNocController(db,roles,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        tx.executeWithoutResult(status->{
+            var ticket=(UUID)operations.openSupportTicket(new ye.gov.taiz.edu.ops.OperationsNocController.CreateSupportTicketPayload("school_network","P3","بلاغ اختبار"),principal).getBody().get("ticket_id");
+            assertTrue(operations.listTickets(principal).stream().anyMatch(ticketRow->ticket.equals(ticketRow.get("id"))));
+            assertFalse(operations.listTickets(learner).stream().anyMatch(ticketRow->ticket.equals(ticketRow.get("id"))));
+            assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->operations.transition(ticket,new ye.gov.taiz.edu.ops.OperationsNocController.Transition("assigned","بدء",0),learner));
+            operations.transition(ticket,new ye.gov.taiz.edu.ops.OperationsNocController.Transition("assigned","بدء",0),admin);
+            assertThrows(IllegalArgumentException.class,()->operations.transition(ticket,new ye.gov.taiz.edu.ops.OperationsNocController.Transition("resolved","إصلاح",0),admin));
+            operations.transition(ticket,new ye.gov.taiz.edu.ops.OperationsNocController.Transition("resolved","إصلاح",1),admin);
+            operations.transition(ticket,new ye.gov.taiz.edu.ops.OperationsNocController.Transition("closed","تحقق",2),admin);
+            assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM support_ticket_history WHERE ticket_id=?",Integer.class,ticket));
+            assertEquals("not_configured",operations.getNocDashboard(admin).get("telemetry_status"));
+            status.setRollbackOnly();
+        });
+
     }
 }
