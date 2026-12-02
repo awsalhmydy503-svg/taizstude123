@@ -68,3 +68,34 @@ jobs:
 
       - name: Build Frontend Docker Image
         run: docker build -t taiz-elearning-frontend:ci ./frontend
+
+  backup-restore-drill:
+    name: Encrypted PostgreSQL backup and isolated restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run synthetic backup and recovery test
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp="$(mktemp -d)"
+          source_id=""
+          trap 'if [[ -n "$source_id" ]]; then docker rm -f "$source_id" >/dev/null 2>&1 || true; fi; rm -rf "$temp"' EXIT
+          export TAIZ_BACKUP_KEY_FILE="$temp/key"
+          openssl rand -hex 32 > "$TAIZ_BACKUP_KEY_FILE"
+          source_id="$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=fixture postgres:16-alpine)"
+          ready=false
+          for i in $(seq 1 60); do
+            if docker exec "$source_id" pg_isready -U postgres -d fixture >/dev/null 2>&1 && docker exec "$source_id" sh -c 'test "$(cat /proc/1/comm)" = postgres'; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          docker exec "$source_id" psql -U postgres -d fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE fixture(id int PRIMARY KEY, name text); INSERT INTO fixture VALUES(1,'synthetic');"
+          export PG_CONTAINER="$source_id" POSTGRES_USER=postgres POSTGRES_DB=fixture
+          bash -n scripts/backup-postgres.sh scripts/verify-backup-restore.sh
+          result="$(bash scripts/backup-postgres.sh "$temp/backups")"
+          bash scripts/verify-backup-restore.sh "$result"
+          printf 'corrupted' >> "$result/database.dump.gpg"
+          if bash scripts/verify-backup-restore.sh "$result"; then echo "Corrupted backup accepted" >&2; exit 1; fi
