@@ -263,6 +263,26 @@ class SchoolPlatformMigrationTest {
         tx.execute(status->homework.grade(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Grade(9,"جيد")));
         assertEquals(9,homework.list(learner).stream().filter(row->homeworkId.equals(row.get("id"))).findFirst().orElseThrow().get("score"));
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.grade(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Grade(8,""))));
+        var revision=new ye.gov.taiz.edu.academic.HomeworkController.Revision(10,"ممتاز","إعادة مراجعة الحل",1);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->homework.revise(homeworkId,submissionId,learner,revision)));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.revise(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Revision(8,"","",1))));
+        tx.execute(status->homework.revise(homeworkId,submissionId,lecturer,revision));
+        assertEquals(10,homework.list(learner).stream().filter(row->homeworkId.equals(row.get("id"))).findFirst().orElseThrow().get("score"));
+        assertEquals(9,homework.history(homeworkId,submissionId,learner).getFirst().get("previous_score"));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.revise(homeworkId,submissionId,lecturer,revision)));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->homework.history(homeworkId,submissionId,peer));
+        var photoHomework=(UUID)tx.execute(status->homework.create(lecturer,newHomework)).get("id");
+        var imageBuffer=new java.io.ByteArrayOutputStream();
+        try{javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(20,20,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",imageBuffer);}catch(java.io.IOException e){throw new AssertionError(e);}
+        var photo=new org.springframework.mock.web.MockMultipartFile("images","test.png","image/png",imageBuffer.toByteArray());
+        var invalidPhoto=new org.springframework.mock.web.MockMultipartFile("images","fake.png","image/png",new byte[]{1,2,3});
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.submitImages(photoHomework,learner,"",java.util.List.of(invalidPhoto))));
+        UUID photoSubmission=(UUID)tx.execute(status->homework.submitImages(photoHomework,learner,"",java.util.List.of(photo,photo))).get("submission_id");
+        assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM homework_images WHERE submission_id=?",Integer.class,photoSubmission));
+        assertEquals(org.springframework.http.MediaType.IMAGE_JPEG,homework.image(photoHomework,photoSubmission,1,lecturer).getHeaders().getContentType());
+        assertTrue(homework.image(photoHomework,photoSubmission,2,learner).getBody().length>0);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->homework.image(photoHomework,photoSubmission,1,peer));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.submitImages(photoHomework,learner,"",java.util.List.of(photo))));
         db.update("UPDATE school_homework SET due_at=NOW()-INTERVAL '1 minute' WHERE id=?",homeworkId);
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->homework.submit(homeworkId,peer,hwAnswer)));
 
