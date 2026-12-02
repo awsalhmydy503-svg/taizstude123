@@ -7,6 +7,7 @@ import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
+import SchoolHomework from '@/components/SchoolHomework';
 
 interface ClassroomSession {
   session_id: string;
@@ -359,6 +360,7 @@ export default function TeacherBroadcastStudioPage() {
           <p className="text-xs text-slate-600">لا تحتاج إلى هذه الأداة للشرح بالكاميرا على السبورة العادية أو الدفتر.</p>
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
         </section>}
+        <SchoolHomework teacher />
         <LessonVideos mode="teacher" />
         <SchoolLibrary />
       </main>

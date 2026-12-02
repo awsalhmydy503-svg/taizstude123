@@ -7,6 +7,7 @@ import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
+import SchoolHomework from '@/components/SchoolHomework';
 
 interface ClassroomSession {
   session_id: string;
@@ -218,6 +219,7 @@ export default function StudentPortalPage() {
           <button type="button" aria-expanded={showWhiteboard} className="text-sm font-bold underline text-[#0B2D5B]" onClick={()=>setShowWhiteboard(v=>!v)}>{showWhiteboard?'إخفاء السبورة الإلكترونية':'عرض السبورة الإلكترونية إذا استخدمها المعلم (اختياري)'}</button>
           {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         </section>}
+        <SchoolHomework />
         <LessonVideos mode="student" />
         <SchoolLibrary />
       </main>

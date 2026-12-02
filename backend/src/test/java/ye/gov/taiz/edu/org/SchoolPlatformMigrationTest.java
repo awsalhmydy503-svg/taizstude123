@@ -245,5 +245,26 @@ class SchoolPlatformMigrationTest {
         db.update("UPDATE live_sessions SET session_status='ended' WHERE id=?",sessionId);
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->interactions.list(sessionId,learner));
 
+
+        var homework=new ye.gov.taiz.edu.academic.HomeworkController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var newHomework=new ye.gov.taiz.edu.academic.HomeworkController.Create(payload.courseId(),"واجب تجريبي","أجب عن السؤال",10,java.time.OffsetDateTime.now().plusDays(1));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->homework.create(learner,newHomework)));
+        assertFalse(homework.courses(lecturer).isEmpty());
+        UUID homeworkId=(UUID)tx.execute(status->homework.create(lecturer,newHomework)).get("id");
+        assertTrue(homework.list(learner).stream().anyMatch(row->homeworkId.equals(row.get("id"))));
+        var hwAnswer=new ye.gov.taiz.edu.academic.HomeworkController.Answer("إجابة الطالب");
+        tx.execute(status->homework.submit(homeworkId,learner,hwAnswer));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.submit(homeworkId,learner,hwAnswer)));
+        assertNull(homework.list(peer).stream().filter(row->homeworkId.equals(row.get("id"))).findFirst().orElseThrow().get("answer"));
+        var hwSubmission=homework.submissions(homeworkId,lecturer).getFirst();
+        UUID submissionId=(UUID)hwSubmission.get("id");
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->homework.submissions(homeworkId,learner));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.grade(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Grade(11,""))));
+        tx.execute(status->homework.grade(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Grade(9,"جيد")));
+        assertEquals(9,homework.list(learner).stream().filter(row->homeworkId.equals(row.get("id"))).findFirst().orElseThrow().get("score"));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->homework.grade(homeworkId,submissionId,lecturer,new ye.gov.taiz.edu.academic.HomeworkController.Grade(8,""))));
+        db.update("UPDATE school_homework SET due_at=NOW()-INTERVAL '1 minute' WHERE id=?",homeworkId);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->homework.submit(homeworkId,peer,hwAnswer)));
+
     }
 }
