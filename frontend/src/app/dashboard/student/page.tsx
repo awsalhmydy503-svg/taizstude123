@@ -38,6 +38,7 @@ export default function StudentPortalPage() {
   const [sessions, setSessions] = useState<ClassroomSession[]>([]);
   const [joinedRoom, setJoinedRoom] = useState<JoinResponse | null>(null);
   const [lowBandwidth, setLowBandwidth] = useState(false);
+  const [showWhiteboard,setShowWhiteboard]=useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,6 +61,7 @@ export default function StudentPortalPage() {
         { method: 'POST' }
       );
       setJoinedRoom(res);
+      setShowWhiteboard(false);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر دخول القاعة الصفية');
     }
@@ -86,7 +88,7 @@ export default function StudentPortalPage() {
               جدول حصصي المباشرة اليوم في مدرستي
             </h2>
             <p className="text-xs text-slate-500">
-              عند دخولك لحصة معلمك يتم تسجيل حضورك آلياً في كشف المدرسة ويمكنك التبديل إلى وضع الصوت (48 kbps) عند ضعف الإنترنت
+              شاهد شرح معلمك بالصوت والصورة على السبورة العادية أو الدفتر. يمكنك اختيار وضع الصوت عند ضعف الإنترنت، ثم مراجعة التسجيل عبر أرشيف الدروس.
             </p>
           </div>
 
@@ -129,7 +131,7 @@ export default function StudentPortalPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
-                  {lowBandwidth ? 'وضع الصوت فقط' : `معدل البث: ${joinedRoom.bitrate_kbps} kbps`}
+                  {lowBandwidth ? 'وضع الصوت فقط' : `مشاهدة شرح المعلم`}
                 </span>
                 <a
                   href={studentStreamUrl}
@@ -155,7 +157,7 @@ export default function StudentPortalPage() {
                 src={studentStreamUrl}
                 title="البث المباشر للحصة الدراسية"
                 className="w-full h-full border-0"
-                allow="autoplay; fullscreen; microphone; camera"
+                allow="autoplay; fullscreen"
                 allowFullScreen
               />
             </div>
@@ -163,7 +165,7 @@ export default function StudentPortalPage() {
             <p className="text-xs text-slate-300 text-center">
               {lowBandwidth
                 ? '🎙️ تم إيقاف الفيديو لتوفير الإنترنت، وتستمع الآن لصوت المعلم فقط.'
-                : '📺 إذا كانت الشاشة سوداء، فهذا يعني أن المعلم لم يشغّل الكاميرا أو مشاركة الشاشة بعد.'}
+                : '📺 تابع شرح المعلم على السبورة العادية أو الدفتر. يمكنك تكبير الفيديو إلى ملء الشاشة لقراءة الكتابة. إذا لم تظهر الصورة، تحقق من الاتصال وانتظر تشغيل كاميرا المعلم.'}
             </p>
           </div>
         )}
@@ -210,7 +212,10 @@ export default function StudentPortalPage() {
             </div>
           ))}
         </div>
-        {joinedRoom&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
+        {joinedRoom&&sessions.find(s=>s.session_id===joinedRoom.session_id)?.room_scope==='school'&&<section className="teds-panel p-4 space-y-3">
+          <button type="button" aria-expanded={showWhiteboard} className="text-sm font-bold underline text-[#0B2D5B]" onClick={()=>setShowWhiteboard(v=>!v)}>{showWhiteboard?'إخفاء السبورة الإلكترونية':'عرض السبورة الإلكترونية إذا استخدمها المعلم (اختياري)'}</button>
+          {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
+        </section>}
         <LessonVideos mode="student" />
         <SchoolLibrary />
       </main>
