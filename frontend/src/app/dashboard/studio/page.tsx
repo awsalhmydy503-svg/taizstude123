@@ -15,6 +15,7 @@ interface ClassroomSession {
   school_name_ar: string;
   section_name: string;
   lecturer_name_ar: string;
+  studio_stage?: string;
 }
 
 interface AttendanceItem {
@@ -34,7 +35,7 @@ function SharedClassRoom({
   session: ClassroomSession | null;
   lowBwMode: boolean;
   isLive: boolean;
-  onStartLive: () => Promise<void> | void;
+  onStartLive: () => Promise<boolean>;
 }) {
   const [joined, setJoined] = useState(false);
 
@@ -45,10 +46,8 @@ function SharedClassRoom({
   const streamUrl = `https://vdo.ninja/?room=${safeRoom}&push=${safeRoom}_teacher&bitrate=${bitrate}`;
 
   const handleJoinRoom = async () => {
+    if (!session || (!isLive && !(await onStartLive()))) return;
     setJoined(true);
-    if (!isLive) {
-      await onStartLive();
-    }
   };
 
   return (
@@ -70,6 +69,7 @@ function SharedClassRoom({
             <button
               type="button"
               onClick={handleJoinRoom}
+              disabled={!session || ['ended','cancelled'].includes(session.session_status)}
               className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
             >
               ▶ دخول غرفة الفيديو وبث الكاميرا/الشاشة
@@ -83,19 +83,19 @@ function SharedClassRoom({
               إغلاق نافذة الفيديو
             </button>
           )}
-          <a
+          {joined && <a
             href={streamUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-bold"
           >
             فتح في نافذة مستقلة ↗
-          </a>
+          </a>}
         </div>
       </div>
 
       <div className="relative w-full h-80 md:h-96 bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden flex items-center justify-center">
-        {joined ? (
+        {joined && isLive ? (
           <iframe
             src={streamUrl}
             title="غرفة البث المدرسي المباشر"
@@ -106,7 +106,7 @@ function SharedClassRoom({
         ) : (
           <div className="text-center text-slate-300 px-6 space-y-2">
             <p className="text-sm font-extrabold text-[#E8C95A]">
-              غرفة البث المرئي جاهزة للطلاب عن بُعد (بدون تسجيل دخول)
+              استوديو البث المرئي — الوصول إلى الجلسة من خلال حساب المنصة
             </p>
             <p className="text-xs text-slate-300">
               اضغط على «دخول غرفة الفيديو وبث الكاميرا/الشاشة»، ثم اختر داخل الشاشة إما بث الكاميرا (Share your Camera) أو مشاركة الشاشة (Share your Screen).
@@ -129,6 +129,8 @@ export default function TeacherBroadcastStudioPage() {
   const [attendance, setAttendance] = useState<AttendanceItem[]>([]);
   const [lowBwMode, setLowBwMode] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [stage, setStage] = useState("all");
+  const visible = sessions.filter(s => stage === "all" || s.studio_stage === stage);
 
   async function loadSchedule() {
     try {
@@ -166,8 +168,10 @@ export default function TeacherBroadcastStudioPage() {
       setActiveSession({ ...session, session_status: 'live' });
       setStatusMsg(res.message_ar);
       loadSchedule();
+      return true;
     } catch (err: unknown) {
       setStatusMsg(err instanceof Error ? err.message : 'تعذر بدء البث');
+      return false;
     }
   }
 
@@ -252,7 +256,7 @@ export default function TeacherBroadcastStudioPage() {
                 lowBwMode={lowBwMode}
                 isLive={activeSession?.session_status === 'live'}
                 onStartLive={() =>
-                  activeSession ? handleStartBroadcast(activeSession) : Promise.resolve()
+                  activeSession ? handleStartBroadcast(activeSession) : Promise.resolve(false)
                 }
               />
             </div>
@@ -263,7 +267,13 @@ export default function TeacherBroadcastStudioPage() {
                 <h3 className="text-sm font-extrabold text-[#E8C95A]">
                   📅 حصصي المجدولة في المدرسة
                 </h3>
-                {sessions.map((s) => (
+                <label className="block text-xs">الاستوديو التعليمي
+                  <select value={stage} onChange={e=>{const value=e.target.value;setStage(value);setActiveSession(sessions.find(s=>value==="all"||s.studio_stage===value)||null);}} className="block w-full rounded-lg bg-white text-[#0B2D5B] p-2 mt-1">
+                    <option value="all">جميع المراحل</option><option value="primary">الأساسي</option><option value="middle">الإعدادي</option><option value="secondary">الثانوي</option><option value="shared">المشترك</option>
+                  </select>
+                </label>
+                {visible.length===0&&<p>لا توجد حصص في هذا الاستوديو.</p>}
+                {visible.map((s) => (
                   <div
                     key={s.session_id}
                     onClick={() => setActiveSession(s)}
@@ -290,7 +300,7 @@ export default function TeacherBroadcastStudioPage() {
                   {attendance.map((a) => (
                     <div key={a.id} className="p-2 rounded bg-black/30 flex justify-between">
                       <span>{a.student_name_ar}</span>
-                      <span className="text-emerald-300 font-bold">حاضر</span>
+                      <span className="text-emerald-300 font-bold">{a.status === "present" ? "حاضر" : a.status === "absent" ? "غائب" : a.status === "late" ? "متأخر" : a.status === "excused" ? "بعذر" : a.status}</span>
                     </div>
                   ))}
                   {attendance.length === 0 && (

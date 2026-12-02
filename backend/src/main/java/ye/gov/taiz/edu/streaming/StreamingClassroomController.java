@@ -53,6 +53,7 @@ public class StreamingClassroomController {
      * بالإضافة إلى القاعات المركزية المشتركة التي يفتحها مكتب التربية بالمحافظة.
      */
     @GetMapping("/classrooms/my-schedule")
+    @PreAuthorize("hasAnyRole('LECTURER', 'SCHOOL_PRINCIPAL', 'STUDENT')")
     public List<Map<String, Object>> getMySchoolSchedule(@AuthenticationPrincipal TaizUserPrincipal principal) {
         String sql = """
                 SELECT ls.id AS session_id, vc.id AS classroom_id, vc.room_code, vc.room_scope,
@@ -60,15 +61,27 @@ public class StreamingClassroomController {
                        COALESCE(sc.name_ar, 'مكتب التربية والتعليم بالمحافظة (قاعة مركزية)') AS school_name,
                        COALESCE(cs.section_name, 'عام لجميع المدارس') AS section_name,
                        u.full_name_ar AS lecturer_name,
-                       vc.school_id, vc.class_section_id
+                       vc.school_id, vc.class_section_id,
+                       CASE WHEN g.sort_order BETWEEN 1 AND 6 THEN 'primary' WHEN g.sort_order BETWEEN 7 AND 9 THEN 'middle' WHEN g.sort_order BETWEEN 10 AND 12 THEN 'secondary' ELSE 'shared' END
                 FROM live_sessions ls
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
                 LEFT JOIN schools sc ON sc.id = vc.school_id
                 LEFT JOIN class_sections cs ON cs.id = vc.class_section_id
+                LEFT JOIN grades g ON g.id = cs.grade_id
                 JOIN teachers t ON t.id = vc.lecturer_id
                 JOIN users u ON u.id = t.user_id
-                WHERE vc.room_scope = 'central_shared'
-                   OR vc.school_id = :schoolId
+                WHERE u.tenant_id = :tid AND (
+                    (:role = 'lecturer' AND t.user_id = :uid AND (vc.school_id = :schoolId OR vc.room_scope = 'central_shared'))
+                    OR (:role = 'school_principal' AND vc.school_id = :schoolId)
+                    OR (:role = 'student' AND (vc.room_scope = 'central_shared' OR
+                        (vc.school_id = :schoolId AND EXISTS (
+                            SELECT 1 FROM students st JOIN enrollments e ON e.student_id=st.id
+                            JOIN academic_years ay ON ay.id=e.academic_year_id
+                            WHERE st.user_id=:uid AND st.school_id=:schoolId AND st.enrollment_status='active'
+                            AND e.school_id=:schoolId AND e.status='approved' AND ay.is_current
+                            AND ay.tenant_id=:tid AND e.class_section_id=vc.class_section_id
+                        ))))
+                )
                 ORDER BY CASE ls.session_status WHEN 'live' THEN 1 WHEN 'scheduled' THEN 2 ELSE 3 END,
                          ls.scheduled_start ASC
                 """;
@@ -76,6 +89,9 @@ public class StreamingClassroomController {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(sql)
                 .setParameter("schoolId", principal.schoolId())
+                .setParameter("tid", principal.tenantId())
+                .setParameter("uid", principal.userId())
+                .setParameter("role", principal.roleCode())
                 .getResultList();
 
         List<Map<String, Object>> result = new ArrayList<>();
@@ -92,7 +108,8 @@ public class StreamingClassroomController {
                     Map.entry("section_name", r[8]),
                     Map.entry("lecturer_name_ar", r[9]),
                     Map.entry("school_id", r[10] != null ? r[10] : ""),
-                    Map.entry("class_section_id", r[11] != null ? r[11] : "")
+                    Map.entry("class_section_id", r[11] != null ? r[11] : ""),
+                    Map.entry("studio_stage", r[12])
             ));
         }
         return result;
@@ -113,18 +130,30 @@ public class StreamingClassroomController {
 
         @SuppressWarnings("unchecked")
         List<UUID> teacherIds = em.createNativeQuery(
-                "SELECT id FROM teachers WHERE school_id = :sid LIMIT 1")
+                """
+                SELECT t.id FROM teachers t JOIN teacher_assignments ta ON ta.teacher_id=t.id
+                JOIN courses c ON c.id=ta.course_id JOIN class_sections cs ON cs.id=c.class_section_id
+                JOIN schools s ON s.id=c.school_id JOIN users u ON u.id=t.user_id
+                WHERE c.id=:cid AND cs.id=:sec AND c.school_id=:sid AND cs.school_id=:sid
+                  AND t.school_id=:sid AND s.tenant_id=:tid AND u.tenant_id=:tid AND c.is_active
+                  AND (u.id=:uid OR :role='school_principal')
+                ORDER BY t.id LIMIT 1
+                """)
                 .setParameter("sid", principal.schoolId())
+                .setParameter("cid", payload.courseId())
+                .setParameter("sec", payload.classSectionId())
+                .setParameter("tid", principal.tenantId())
+                .setParameter("uid", principal.userId())
+                .setParameter("role", principal.roleCode())
                 .getResultList();
 
         if (teacherIds.isEmpty()) {
-            throw new IllegalArgumentException("لا يوجد معلم مسجل في هذه المدرسة");
+            throw new IllegalArgumentException("لا يوجد معلم مخول بتدريس هذه المادة والشعبة في المدرسة");
         }
 
         UUID roomId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
-        String roomCode = "ROOM-" + principal.schoolId().toString().substring(0, 6).toUpperCase()
-                + "-" + (int) (Math.random() * 900 + 100);
+        String roomCode = "ROOM-" + roomId;
         String streamKeyHash = "sha256:" + UUID.randomUUID();
 
         em.createNativeQuery("""
@@ -168,37 +197,39 @@ public class StreamingClassroomController {
     /**
      * بدء البث المباشر لحصة مجدولة من قبل المعلم
      */
+    private Object[] requireSessionManager(UUID sessionId, TaizUserPrincipal p) {
+        if (p==null || !List.of("lecturer","school_principal").contains(p.roleCode()))
+            throw new TenantAccessException("غير مصرح بإدارة الحصة");
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows=em.createNativeQuery("""
+            SELECT vc.room_code,vc.title_ar,ls.session_status
+            FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
+            JOIN teachers t ON t.id=vc.lecturer_id JOIN users u ON u.id=t.user_id
+            LEFT JOIN schools s ON s.id=vc.school_id
+            WHERE ls.id=:id AND u.tenant_id=:tid
+              AND ((:role='lecturer' AND t.user_id=:uid AND
+                   (vc.school_id=:sid OR vc.room_scope='central_shared'))
+                   OR (:role='school_principal' AND vc.school_id=:sid AND s.tenant_id=:tid))
+            FOR UPDATE OF ls
+            """).setParameter("id",sessionId).setParameter("tid",p.tenantId())
+            .setParameter("role",p.roleCode()).setParameter("uid",p.userId())
+            .setParameter("sid",p.schoolId()).getResultList();
+        if(rows.isEmpty()) throw new TenantAccessException("الحصة خارج نطاق صلاحيتك");
+        return rows.getFirst();
+    }
+
     @PostMapping("/live-sessions/{id}/start")
     @PreAuthorize("hasAnyRole('LECTURER', 'SCHOOL_PRINCIPAL')")
     @Transactional
     public ResponseEntity<Map<String, Object>> startSession(
             @PathVariable("id") UUID sessionId,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("""
-                SELECT vc.school_id, vc.room_code, vc.title_ar
-                FROM live_sessions ls
-                JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
-                WHERE ls.id = :id
-                """)
-                .setParameter("id", sessionId)
-                .getResultList();
-
-        if (rows.isEmpty()) {
-            throw new IllegalArgumentException("جلسة البث غير موجودة");
-        }
-
-        UUID roomSchoolId = (UUID) rows.get(0)[0];
-        String roomCode = (String) rows.get(0)[1];
-        String titleAr = (String) rows.get(0)[2];
-
-        if (roomSchoolId != null && !roomSchoolId.equals(principal.schoolId())) {
-            throw new TenantAccessException("غير مصرح لك بتشغيل قاعة بث تتبع مدرسة أخرى");
-        }
-
-        em.createNativeQuery("UPDATE live_sessions SET session_status = 'live', actual_start = NOW() WHERE id = :id")
-                .setParameter("id", sessionId)
-                .executeUpdate();
+        Object[] room = requireSessionManager(sessionId, principal);
+        String roomCode = (String) room[0];
+        String titleAr = (String) room[1];
+        int changed=em.createNativeQuery("UPDATE live_sessions SET session_status='live', actual_start=NOW() WHERE id=:id AND session_status='scheduled'")
+                .setParameter("id",sessionId).executeUpdate();
+        if (changed!=1 && !"live".equals(room[2])) throw new IllegalArgumentException("لا يمكن بدء حصة منتهية أو ملغاة");
 
         return ResponseEntity.ok(Map.of(
                 "session_id", sessionId,
@@ -217,6 +248,7 @@ public class StreamingClassroomController {
      * 3. يُعيد روابط البث التكيفي (LL-HLS / WebRTC) ومسار الصوت فقط (48 kbps) للإنترنت الضعيف.
      */
     @PostMapping("/live-sessions/{id}/join")
+    @PreAuthorize("hasAnyRole('LECTURER', 'SCHOOL_PRINCIPAL', 'STUDENT')")
     @Transactional
     public ResponseEntity<Map<String, Object>> joinLiveSession(
             @PathVariable("id") UUID sessionId,
@@ -229,9 +261,11 @@ public class StreamingClassroomController {
                        vc.room_code, vc.title_ar, ls.session_status
                 FROM live_sessions ls
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
-                WHERE ls.id = :id
+                JOIN teachers t ON t.id=vc.lecturer_id JOIN users u ON u.id=t.user_id
+                WHERE ls.id = :id AND u.tenant_id=:tid
                 """)
                 .setParameter("id", sessionId)
+                .setParameter("tid", principal.tenantId())
                 .getResultList();
 
         if (rows.isEmpty()) {
@@ -256,6 +290,7 @@ public class StreamingClassroomController {
             }
         }
 
+        if (!"live".equals(sessionStatus)) throw new IllegalArgumentException("الحصة ليست في حالة بث مباشر");
         boolean attendanceRecorded = false;
         String studentNumber = "";
 
@@ -265,11 +300,15 @@ public class StreamingClassroomController {
             List<Object[]> stuRows = em.createNativeQuery("""
                     SELECT st.id, st.student_number, e.class_section_id
                     FROM students st
-                    LEFT JOIN enrollments e ON e.student_id = st.id AND e.status = 'approved'
-                    WHERE st.user_id = :uid AND st.enrollment_status = 'active'
+                    JOIN enrollments e ON e.student_id=st.id AND e.status='approved'
+                    JOIN academic_years ay ON ay.id=e.academic_year_id AND ay.is_current
+                    WHERE st.user_id=:uid AND st.school_id=:sid AND e.school_id=:sid AND ay.tenant_id=:tid
+                      AND st.enrollment_status='active'
                     LIMIT 1
                     """)
                     .setParameter("uid", principal.userId())
+                    .setParameter("sid", principal.schoolId())
+                    .setParameter("tid", principal.tenantId())
                     .getResultList();
 
             if (stuRows.isEmpty()) {
@@ -338,12 +377,13 @@ public class StreamingClassroomController {
     public ResponseEntity<Map<String, Object>> endSession(
             @PathVariable("id") UUID sessionId,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
-        em.createNativeQuery("UPDATE live_sessions SET session_status = 'ended', actual_end = NOW() WHERE id = :id")
-                .setParameter("id", sessionId)
-                .executeUpdate();
+        requireSessionManager(sessionId, principal);
+        int changed=em.createNativeQuery("UPDATE live_sessions SET session_status='ended', actual_end=NOW() WHERE id=:id AND session_status='live'")
+                .setParameter("id",sessionId).executeUpdate();
+        if(changed!=1) throw new IllegalArgumentException("يمكن إنهاء الحصة المباشرة فقط");
 
         Number count = (Number) em.createNativeQuery(
-                "SELECT COUNT(*) FROM attendance_records WHERE session_id = :id")
+                "SELECT COUNT(*) FROM attendance_records WHERE session_id = :id AND status='present'")
                 .setParameter("id", sessionId)
                 .getSingleResult();
 
@@ -363,10 +403,9 @@ public class StreamingClassroomController {
     public ResponseEntity<Map<String, Object>> syncOfflineAttendance(
             @Valid @RequestBody AttendanceSyncPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
-        return ResponseEntity.ok(Map.of(
-                "synced_count", payload.records().size(),
-                "timestamp", Instant.now().toString(),
-                "message_ar", "تمت مزامنة " + payload.records().size() + " سجل حضور بنجاح مع خادم المدرسة"
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(Map.of(
+                "synced_count", 0,
+                "message_ar", "مزامنة الحضور دون اتصال غير مفعلة بعد؛ احتفظ بالسجلات المحلية"
         ));
     }
 
@@ -374,6 +413,7 @@ public class StreamingClassroomController {
      * كشف الحضور المدرسي (للمدير والمعلم) أو السجل الشخصي (للطالب)
      */
     @GetMapping("/attendance/register")
+    @PreAuthorize("hasAnyRole('LECTURER', 'SCHOOL_PRINCIPAL', 'STUDENT')")
     public List<Map<String, Object>> getAttendanceRegister(@AuthenticationPrincipal TaizUserPrincipal principal) {
         String sql = """
                 SELECT ar.id, st.student_number, u.full_name_ar, vc.title_ar, ar.status, ar.recorded_at
@@ -382,7 +422,10 @@ public class StreamingClassroomController {
                 JOIN users u ON u.id = st.user_id
                 JOIN live_sessions ls ON ls.id = ar.session_id
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
-                WHERE ar.school_id = :schoolId
+                JOIN teachers t ON t.id=vc.lecturer_id
+                WHERE ar.school_id=:schoolId AND u.tenant_id=:tid
+                AND (:role='school_principal' OR (:role='lecturer' AND t.user_id=:uid)
+                     OR (:role='student' AND st.user_id=:uid))
                 ORDER BY ar.recorded_at DESC
                 LIMIT 50
                 """;
@@ -390,6 +433,9 @@ public class StreamingClassroomController {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(sql)
                 .setParameter("schoolId", principal.schoolId())
+                .setParameter("tid", principal.tenantId())
+                .setParameter("uid", principal.userId())
+                .setParameter("role", principal.roleCode())
                 .getResultList();
 
         List<Map<String, Object>> list = new ArrayList<>();
