@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
+import 'mobile_homework.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -219,7 +220,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
         title: Text('مرحباً، ${widget.fullName}', style: const TextStyle(fontSize: 15)),
         actions:[IconButton(tooltip:'تسجيل الخروج',icon:const Icon(Icons.logout),onPressed:()=>Navigator.pushReplacement(context,MaterialPageRoute<void>(builder:(_)=>const MobileLoginScreen())))],
       ),
-      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الحصص'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة')]),
+      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الحصص'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة'),NavigationDestination(icon:Icon(Icons.assignment),label:'الواجبات')]),
       body: IndexedStack(index:_tab,children:[Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -256,7 +257,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
             ),
           ],
         ),
-      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)]),
+      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)]),
     );
   }
 }
