@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
@@ -361,6 +362,7 @@ export default function TeacherBroadcastStudioPage() {
           <p className="text-xs text-slate-600">لا تحتاج إلى هذه الأداة للشرح بالكاميرا على السبورة العادية أو الدفتر.</p>
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
         </section>}
+        <OfficialExamAdmin />
         <SchoolHomework teacher />
         <PracticeLearning teacher />
         <LessonVideos mode="teacher" />

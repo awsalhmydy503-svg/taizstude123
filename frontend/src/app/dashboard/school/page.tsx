@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
@@ -139,6 +140,7 @@ export default function SchoolPortalPage() {
         )}
 
         <SchoolWorkspace />
+        <OfficialExamAdmin />
         <SchoolManagement />
 
         {/* School Sections & Daily Bell Schedule */}

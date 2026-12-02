@@ -308,5 +308,33 @@ class SchoolPlatformMigrationTest {
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->practice.result(quiz,peer));
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->practice.submit(quiz,learner,attempt)));
 
+
+        var official=new ye.gov.taiz.edu.exams.OfficialExamManagement(db,new com.fasterxml.jackson.databind.ObjectMapper(),org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        UUID officialSubject=db.queryForObject("SELECT subject_id FROM courses WHERE id=?",UUID.class,payload.courseId());
+        var opening=java.time.OffsetDateTime.now().plusHours(1);
+        var closing=opening.plusHours(2);
+        db.update("UPDATE academic_years SET end_date=GREATEST(end_date,?),start_date=LEAST(start_date,?) WHERE tenant_id=? AND is_current",closing.atZoneSameInstant(java.time.ZoneId.of("Asia/Aden")).toLocalDate(),opening.atZoneSameInstant(java.time.ZoneId.of("Asia/Aden")).toLocalDate(),lecturer.tenantId());
+        var officialItem=new ye.gov.taiz.edu.exams.OfficialExamManagement.Item("2+2=4","true_false",java.util.List.of("صواب","خطأ"),0,10);
+        var officialCreate=new ye.gov.taiz.edu.exams.OfficialExamManagement.Create(officialSubject,"اختبار تجريبي",45,opening,closing,java.util.List.of(officialItem));
+        UUID officialId=(UUID)tx.execute(status->official.create(lecturer,officialCreate)).get("id");
+        assertEquals("under_review",db.queryForObject("SELECT status FROM exams WHERE id=?",String.class,officialId));
+        assertEquals(1,official.paper(officialId,principal).size());
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->official.paper(officialId,other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->official.publish(officialId,lecturer));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->official.publish(officialId,principal)));
+        // Set up an approved, expired session to exercise independent publication.
+        db.update("UPDATE exams SET status='active',approved_by=?,opens_at=NOW()-INTERVAL '2 hours',closes_at=NOW()-INTERVAL '1 hour' WHERE id=?",principal.userId(),officialId);
+        UUID officialStudent=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
+        UUID officialSession=UUID.randomUUID();
+        db.update("INSERT INTO exam_sessions(id,exam_id,student_id,school_id,started_at,deadline_at,remaining_seconds) VALUES (?,?,?,?,NOW()-INTERVAL '2 hours',NOW()-INTERVAL '1 hour',0)",officialSession,officialId,officialStudent,learner.schoolId());
+        UUID officialVersion=db.queryForObject("SELECT question_version_id FROM official_exam_items WHERE exam_id=?",UUID.class,officialId);
+        db.update("INSERT INTO exam_answers(exam_session_id,question_version_id,answer_payload,saved_at) VALUES (?,?,jsonb_build_object(\'selected\',\'0\'),NOW()-INTERVAL \'90 minutes\')",officialSession,officialVersion);
+        var published=tx.execute(status->official.publish(officialId,principal));
+        assertEquals(1,published.get("published_count"));
+        assertEquals(1,published.get("finalized_count"));
+        assertEquals(10,db.queryForObject("SELECT final_score FROM exam_grades WHERE exam_session_id=?",java.math.BigDecimal.class,officialSession).intValueExact());
+        assertTrue(db.queryForObject("SELECT is_published FROM exam_grades WHERE exam_session_id=?",Boolean.class,officialSession));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->official.publish(officialId,principal)));
+
     }
 }
