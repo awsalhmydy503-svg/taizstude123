@@ -405,5 +405,15 @@ class SchoolPlatformMigrationTest {
             status.setRollbackOnly();
         });
 
+
+        var alerts=new ye.gov.taiz.edu.notifications.LearningAlertsController(db,roles);
+        var studentAlerts=alerts.alerts(learner);
+        assertTrue(studentAlerts.stream().anyMatch(a->"grade".equals(a.get("kind"))&&submissionId.toString().equals(a.get("event_id"))));
+        assertFalse(alerts.alerts(peer).stream().anyMatch(a->submissionId.toString().equals(a.get("event_id"))));
+        assertFalse(alerts.alerts(guardianPrincipal).stream().anyMatch(a->submissionId.toString().equals(a.get("event_id"))));
+        assertTrue(alerts.alerts(lecturer).stream().anyMatch(a->"review".equals(a.get("kind"))));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->alerts.alerts(other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->alerts.alerts(admin));
+
     }
 }

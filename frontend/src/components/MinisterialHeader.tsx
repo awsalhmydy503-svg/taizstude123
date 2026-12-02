@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import LearningAlerts from '@/components/LearningAlerts';
 import { useRouter } from 'next/navigation';
 
 interface StoredUser {
@@ -63,6 +64,7 @@ export default function MinisterialHeader() {
 
           {user ? (
             <div className="flex items-center gap-2 mr-1 bg-white/10 px-2.5 py-1.5 rounded-lg border border-[#D4AF37]/50">
+              <LearningAlerts key={user.username} role={user.role_code}/>
               <span className="text-[#E8C95A] text-[11px]">{user.username}</span>
               <button
                 onClick={handleLogout}

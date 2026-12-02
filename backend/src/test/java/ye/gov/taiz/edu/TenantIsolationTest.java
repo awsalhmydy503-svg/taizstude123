@@ -24,7 +24,8 @@ class TenantIsolationTest {
         SchoolRepository schoolRepo = Mockito.mock(SchoolRepository.class);
         AuditLogService auditService = Mockito.mock(AuditLogService.class);
 
-        EnrollmentController controller = new EnrollmentController(reqRepo, schoolRepo, auditService);
+        var activeRoles = Mockito.mock(ye.gov.taiz.edu.security.ActiveRoleService.class);
+        EnrollmentController controller = new EnrollmentController(reqRepo, schoolRepo, auditService, activeRoles);
 
         UUID tenantId = UUID.randomUUID();
         UUID districtId = UUID.randomUUID();
@@ -38,13 +39,14 @@ class TenantIsolationTest {
         requestInSchoolB.setSchoolId(schoolB);
         requestInSchoolB.setFullNameAr("طالب في المدرسة ب");
 
-        when(reqRepo.findById(requestId)).thenReturn(Optional.of(requestInSchoolB));
+        when(reqRepo.findForReview(requestId,tenantId,schoolA)).thenReturn(Optional.empty());
 
         TaizUserPrincipal principalOfSchoolA = new TaizUserPrincipal(
                 UUID.randomUUID(), "principal.a", "مدير المدرسة أ",
                 "school_principal", tenantId, districtId, schoolA
         );
 
+        when(activeRoles.isActive(principalOfSchoolA)).thenReturn(true);
         assertThrows(TenantAccessException.class, () ->
                 controller.decideEnrollment(
                         requestId,
@@ -52,5 +54,7 @@ class TenantIsolationTest {
                         principalOfSchoolA
                 )
         );
+        Mockito.verify(reqRepo).findForReview(requestId,tenantId,schoolA);
+        Mockito.verifyNoInteractions(auditService);
     }
 }
