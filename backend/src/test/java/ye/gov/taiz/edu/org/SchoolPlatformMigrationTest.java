@@ -109,5 +109,30 @@ class SchoolPlatformMigrationTest {
         assertEquals("active",db.queryForObject("SELECT status FROM schools WHERE id=?",String.class,school));
         assertThrows(IllegalArgumentException.class,()->center.approve(school,admin));
 
+        var management=new ye.gov.taiz.edu.academic.SchoolManagementController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var schoolData=management.overview(principal);
+        assertEquals(principal.schoolId(),((java.util.Map<?,?>)schoolData.get("school")).get("id"));
+        assertFalse(((java.util.List<?>)schoolData.get("grades")).isEmpty());
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->management.overview(other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->management.overview(admin));
+        var subjects=(java.util.List<java.util.Map<String,Object>>)schoolData.get("subjects");
+        var sections=(java.util.List<java.util.Map<String,Object>>)schoolData.get("sections");
+        assertFalse(sections.isEmpty());
+        var section=sections.getFirst();
+        var subject=subjects.stream().filter(x->x.get("grade_id").equals(section.get("grade_id"))).findFirst().orElseThrow();
+        UUID sectionId=(UUID)section.get("id"), subjectId=(UUID)subject.get("id");
+        var req=new ye.gov.taiz.edu.academic.SchoolManagementController.CourseRequest(sectionId,subjectId);
+        db.update("UPDATE courses SET subject_id=subject_id WHERE class_section_id=?",sectionId);
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->management.createCourse(principal,new ye.gov.taiz.edu.academic.SchoolManagementController.CourseRequest(UUID.randomUUID(),subjectId))));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->management.createCourse(other,req)));
+        var candidates=db.queryForList("SELECT sub.id FROM subjects sub JOIN class_sections cs ON cs.grade_id=sub.grade_id WHERE cs.id=? AND NOT EXISTS(SELECT 1 FROM courses c WHERE c.class_section_id=cs.id AND c.subject_id=sub.id)",sectionId);
+        if(!candidates.isEmpty()){
+            var fresh=new ye.gov.taiz.edu.academic.SchoolManagementController.CourseRequest(sectionId,(UUID)candidates.getFirst().get("id"));
+            UUID courseId=(UUID)tx.execute(status->management.createCourse(principal,fresh)).get("id");
+            assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM courses WHERE id=? AND school_id=?",Integer.class,courseId,principal.schoolId()));
+            assertThrows(IllegalArgumentException.class,()->tx.execute(status->management.createCourse(principal,fresh)));
+        }
+
+
     }
 }

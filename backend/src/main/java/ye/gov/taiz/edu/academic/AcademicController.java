@@ -25,9 +25,11 @@ public class AcademicController {
     private EntityManager em;
 
     private final AuditLogService auditLogService;
+    private final SchoolManagementController management;
 
-    public AcademicController(AuditLogService auditLogService) {
+    public AcademicController(AuditLogService auditLogService, SchoolManagementController management) {
         this.auditLogService = auditLogService;
+        this.management=management;
     }
 
     public record CreateSectionPayload(@NotBlank String gradeCode, @NotBlank String sectionName) {}
@@ -42,8 +44,9 @@ public class AcademicController {
     ) {}
 
     @GetMapping("/overview")
-    @PreAuthorize("hasAnyRole('SCHOOL_PRINCIPAL', 'LECTURER', 'STUDENT', 'GOVERNORATE_ADMIN')")
+    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
     public Map<String, Object> getSchoolAcademicOverview(@AuthenticationPrincipal TaizUserPrincipal principal) {
+        management.scope(principal,false);
         if (principal.schoolId() == null) {
             throw new TenantAccessException("هذا الحساب غير مرتبط بمدرسة محددة");
         }
@@ -149,13 +152,18 @@ public class AcademicController {
     public ResponseEntity<Map<String, Object>> createSection(
             @Valid @RequestBody CreateSectionPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
+        management.scope(principal,true);
+        if(payload.sectionName().trim().length()>50 || payload.sectionName().isBlank()) throw new IllegalArgumentException("اسم الشعبة غير صالح");
         UUID newId = UUID.randomUUID();
         int inserted = em.createNativeQuery("""
                 INSERT INTO class_sections (id, school_id, academic_year_id, grade_id, section_name)
                 SELECT :id, :sid, ay.id, g.id, :secName
                 FROM academic_years ay
                 JOIN grades g ON g.tenant_id = ay.tenant_id AND g.code = :gradeCode
+                JOIN schools s ON s.id=:sid AND s.tenant_id=ay.tenant_id
                 WHERE ay.tenant_id = :tid AND ay.is_current = TRUE
+                  AND (s.education_stage='combined' OR s.education_stage=g.stage)
+                  AND NOT EXISTS(SELECT 1 FROM class_sections cs WHERE cs.school_id=s.id AND cs.academic_year_id=ay.id AND cs.grade_id=g.id AND cs.section_name=:secName)
                 """)
                 .setParameter("id", newId)
                 .setParameter("sid", principal.schoolId())
@@ -170,7 +178,7 @@ public class AcademicController {
 
         auditLogService.log(principal.userId(), principal.tenantId(), principal.schoolId(),
                 "CLASS_SECTION_CREATED", "class_sections", newId,
-                "{\"section\":\"" + payload.sectionName() + "\"}", null);
+                "{}", null);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "id", newId,
@@ -184,10 +192,20 @@ public class AcademicController {
     public ResponseEntity<Map<String, Object>> createTimetableSlot(
             @Valid @RequestBody CreateTimetableSlotPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
+        management.scope(principal,true);
+        if(!List.of("saturday","sunday","monday","tuesday","wednesday","thursday").contains(payload.dayOfWeek()) || payload.periodNumber()<1 || payload.periodNumber()>8 || !payload.startTime().matches("[0-2][0-9]:[0-5][0-9]") || !payload.endTime().matches("[0-2][0-9]:[0-5][0-9]") || !java.time.LocalTime.parse(payload.startTime()).isBefore(java.time.LocalTime.parse(payload.endTime()))) throw new IllegalArgumentException("توقيت الحصة غير صالح");
         UUID slotId = UUID.randomUUID();
-        em.createNativeQuery("""
+        int inserted=em.createNativeQuery("""
                 INSERT INTO timetable_slots (id, school_id, class_section_id, course_id, teacher_id, day_of_week, period_number, start_time, end_time)
-                VALUES (:id, :sid, :secId, :courseId, :teacherId, :day, :period, :startTime, :endTime)
+                SELECT :id,:sid,cs.id,c.id,t.id,:day,:period,:startTime,:endTime
+                FROM courses c JOIN class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id AND cs.academic_year_id=c.academic_year_id
+                JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_current
+                JOIN teacher_assignments ta ON ta.course_id=c.id
+                JOIN teachers t ON t.id=ta.teacher_id AND t.school_id=c.school_id
+                JOIN users u ON u.id=t.user_id AND u.school_id=t.school_id AND u.tenant_id=ay.tenant_id AND u.account_status='active'
+                WHERE c.id=:courseId AND cs.id=:secId AND t.id=:teacherId AND c.school_id=:sid AND c.is_active
+                  AND NOT EXISTS(SELECT 1 FROM timetable_slots ts WHERE ts.school_id=c.school_id AND ts.day_of_week=:day
+                    AND (ts.teacher_id=t.id OR ts.class_section_id=cs.id) AND (ts.period_number=:period OR (ts.start_time<:endTime AND ts.end_time>:startTime)))
                 """)
                 .setParameter("id", slotId)
                 .setParameter("sid", principal.schoolId())
@@ -199,6 +217,8 @@ public class AcademicController {
                 .setParameter("startTime", payload.startTime())
                 .setParameter("endTime", payload.endTime())
                 .executeUpdate();
+        if(inserted!=1)throw new IllegalArgumentException("تعارض في الجدول أو المقرر أو المعلم خارج نطاق المدرسة");
+        auditLogService.log(principal.userId(),principal.tenantId(),principal.schoolId(),"TIMETABLE_SLOT_CREATED","timetable_slots",slotId,"{}",null);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "id", slotId,

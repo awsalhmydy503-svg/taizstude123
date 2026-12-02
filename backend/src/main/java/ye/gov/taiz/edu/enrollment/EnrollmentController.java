@@ -56,6 +56,9 @@ public class EnrollmentController {
         SchoolEntity school = schoolRepository.findById(payload.schoolId())
                 .orElseThrow(() -> new IllegalArgumentException("المدرسة المحددة غير موجودة في دليل المنصة"));
 
+        if(!"active".equals(school.getStatus()) || !payload.requestedGradeCode().matches("G(0[1-9]|1[0-2])")) throw new IllegalArgumentException("المدرسة أو الصف غير متاح للتسجيل");
+        int grade=Integer.parseInt(payload.requestedGradeCode().substring(1));
+        if(("basic".equals(school.getEducationStage())&&grade>9)||("secondary".equals(school.getEducationStage())&&grade<10))throw new IllegalArgumentException("الصف غير متاح في هذه المدرسة");
         EnrollmentRequestEntity entity = new EnrollmentRequestEntity();
         entity.setTenantId(school.getTenantId());
         entity.setDistrictId(school.getDistrictId());
@@ -79,9 +82,14 @@ public class EnrollmentController {
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN', 'CENTRAL_OPS', 'DISTRICT_DIRECTOR', 'SCHOOL_PRINCIPAL')")
     public List<EnrollmentRequestEntity> listRequests(@AuthenticationPrincipal TaizUserPrincipal principal) {
         if ("school_principal".equals(principal.roleCode())) {
-            return requestRepository.findBySchoolIdOrderByCreatedAtDesc(principal.schoolId());
+            if(principal.schoolId()==null)throw new TenantAccessException("الحساب غير مرتبط بمدرسة");
+            return requestRepository.findByTenantIdAndSchoolIdOrderByCreatedAtDesc(principal.tenantId(),principal.schoolId());
         }
-        return requestRepository.findAllByOrderByCreatedAtDesc();
+        if("district_director".equals(principal.roleCode())){
+            if(principal.districtId()==null)throw new TenantAccessException("الحساب غير مرتبط بمديرية");
+            return requestRepository.findByTenantIdAndDistrictIdOrderByCreatedAtDesc(principal.tenantId(),principal.districtId());
+        }
+        return requestRepository.findByTenantIdOrderByCreatedAtDesc(principal.tenantId());
     }
 
     @PostMapping("/{id}/approve")
@@ -94,7 +102,7 @@ public class EnrollmentController {
         EnrollmentRequestEntity req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("طلب التسجيل غير موجود"));
 
-        if (!req.getSchoolId().equals(principal.schoolId())) {
+        if (!req.getSchoolId().equals(principal.schoolId()) || !req.getTenantId().equals(principal.tenantId())) {
             throw new TenantAccessException("غير مصرح لك باعتماد أو مراجعة طلب تسجيل يتبع مدرسة أخرى");
         }
 
@@ -113,13 +121,13 @@ public class EnrollmentController {
 
         auditLogService.log(principal.userId(), principal.tenantId(), principal.schoolId(),
                 "ENROLLMENT_" + newStatus.toUpperCase(), "enrollment_requests", req.getId(),
-                "{\"student\":\"" + req.getFullNameAr() + "\"}", null);
+                "{}", null);
 
         return ResponseEntity.ok(Map.of(
                 "request_id", req.getId(),
                 "status", req.getRequestStatus(),
                 "message_ar", "approved".equals(newStatus)
-                        ? "تم اعتماد تسجيل الطالب وتوثيق ارتباط ولي الأمر بنجاح"
+                        ? "تم اعتماد الطلب للمراجعة الإدارية؛ لم يتم إنشاء حساب الطالب أو ربط ولي الأمر بعد"
                         : "تم تحديث حالة طلب التسجيل بنجاح"
         ));
     }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
+import SchoolManagement from '@/components/SchoolManagement';
 import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
 interface EnrollmentReq {
@@ -134,6 +135,7 @@ export default function SchoolPortalPage() {
         )}
 
         <SchoolWorkspace />
+        <SchoolManagement />
 
         {/* School Sections & Daily Bell Schedule */}
         <section className="grid md:grid-cols-2 gap-6">
@@ -147,11 +149,7 @@ export default function SchoolPortalPage() {
                 onChange={(e) => setNewGradeCode(e.target.value)}
                 className="border rounded-lg px-3 py-2 text-sm"
               >
-                <option value="G07">السابع الأساسي</option>
-                <option value="G08">الثامن الأساسي</option>
-                <option value="G09">التاسع الأساسي</option>
-                <option value="G10">الأول الثانوي</option>
-                <option value="G12">الثالث الثانوي</option>
+                {Array.from({length:12},(_,i)=><option key={i} value={'G'+String(i+1).padStart(2,'0')}>الصف {i+1}</option>)}
               </select>
               <input
                 type="text"
@@ -254,7 +252,7 @@ export default function SchoolPortalPage() {
         {/* Enrollment Requests Queue */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="p-4 border-b">
-            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طابور اعتماد تسجيل الطلاب الجدد وربط أولياء الأمور</h3>
+            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات تسجيل الطلاب — مراجعة الطلب لا تنشئ حساباً</h3>
           </div>
           <table className="w-full text-sm text-right">
             <thead className="bg-[#0B2D5B] text-white">
@@ -284,7 +282,7 @@ export default function SchoolPortalPage() {
                       onClick={() => handleDecision(r.id, 'approved')}
                       className="px-3 py-1.5 rounded-lg bg-[#168578] text-white text-xs font-bold"
                     >
-                      اعتماد وتفعيل
+                      اعتماد الطلب
                     </button>
                     <button
                       onClick={() => handleDecision(r.id, 'returned_for_correction')}
