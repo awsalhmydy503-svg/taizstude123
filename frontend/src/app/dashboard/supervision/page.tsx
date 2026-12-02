@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import LearningReports from '@/components/LearningReports';
 import { apiFetch } from '@/lib/api';
 
 interface AssignedSchool {
@@ -43,18 +44,7 @@ export default function SupervisionPortalPage() {
   const [visitType, setVisitType] = useState('virtual');
   const [recommendations, setRecommendations] = useState('');
   const [evidenceNotes, setEvidenceNotes] = useState('');
-  const [scores, setScores] = useState<Record<string, number>>({
-    study_regularity: 92,
-    teaching_quality: 90,
-    teacher_performance: 89,
-    student_level: 87,
-    tech_infrastructure: 85,
-    stream_quality: 91,
-    school_admin: 94,
-    curriculum_execution: 90,
-    exams_integrity: 93,
-    learning_environment: 88,
-  });
+  const [scores, setScores] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState<string | null>(null);
 
   async function loadAll() {
@@ -94,6 +84,7 @@ export default function SupervisionPortalPage() {
       setMsg(res.message_ar);
       setRecommendations('');
       setEvidenceNotes('');
+      setScores({});
       loadAll();
     } catch (err: unknown) {
       setMsg(err instanceof Error ? err.message : 'تعذر حفظ تقرير الزيارة');
@@ -161,9 +152,9 @@ export default function SupervisionPortalPage() {
                     min={0}
                     max={100}
                     required
-                    value={scores[ax.key] ?? 85}
+                    value={scores[ax.key] ?? ''}
                     onChange={(e) =>
-                      setScores({ ...scores, [ax.key]: Number(e.target.value) })
+                      setScores(old => { const next={...old}; if(e.target.value==='')delete next[ax.key];else next[ax.key]=Number(e.target.value);return next; })
                     }
                     className="w-full border rounded px-2 py-1 text-sm font-extrabold text-center"
                   />
@@ -229,6 +220,7 @@ export default function SupervisionPortalPage() {
             </div>
           ))}
         </section>
+        <LearningReports />
       </main>
     </div>
   );

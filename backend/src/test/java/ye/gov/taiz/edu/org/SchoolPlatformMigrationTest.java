@@ -360,5 +360,19 @@ class SchoolPlatformMigrationTest {
         tx.execute(status->guardians.review(link,new ye.gov.taiz.edu.guardian.GuardianController.Review("revoked",false,"إلغاء تجريبي"),principal));
         assertFalse(guardians.getMyVerifiedChildren(guardianPrincipal).stream().anyMatch(c->childId.equals(c.get("student_id"))));
 
+
+        var reports=new ye.gov.taiz.edu.reports.LearningReportController(db);
+        var report=reports.schools(principal);
+        var reportRows=(java.util.List<java.util.Map<String,Object>>)report.get("schools");
+        assertEquals(1,reportRows.size());
+        assertEquals(principal.schoolId(),reportRows.getFirst().get("id"));
+        assertTrue(((Number)reportRows.getFirst().get("enrolled_students")).longValue()>=2);
+        assertTrue(((Number)reportRows.getFirst().get("homework_graded")).longValue()>=1);
+        assertTrue(((Number)reportRows.getFirst().get("practice_attempts")).longValue()>=1);
+        assertNull(reportRows.getFirst().get("marks_earned"));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(learner));
+        assertFalse(((java.util.List<?>)reports.schools(admin).get("schools")).isEmpty());
+
     }
 }
