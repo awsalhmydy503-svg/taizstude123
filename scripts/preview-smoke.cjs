@@ -11,10 +11,10 @@ async function run(){
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:3000/',{waitUntil:'domcontentloaded'});
-   await page.getByRole('heading',{name:'تعليم رقمي لمستقبل أفضل'}).waitFor();
+   await page.getByRole('heading',{name:/تعليم رقمي\s*لمستقبل أفضل/}).waitFor();
    await page.locator('img[src="/images/official-emblem.jpg"]').first().waitFor();
    await page.waitForFunction(()=>Array.from(document.images).filter(i=>i.src.includes('official-emblem.jpg')||i.src.includes('taiz-digital-mark.svg')).every(i=>i.complete&&i.naturalWidth>0));
-   await page.getByText(/مدرسة نشطة مطابقة/).waitFor();
+   await page.getByText(/\d+ مدرسة نشطة مطابقة/).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('بحث-لا-يطابق-أي-مدرسة-123456');
    await page.getByText('0 مدرسة نشطة مطابقة',{exact:true}).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('');

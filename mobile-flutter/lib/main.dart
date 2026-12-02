@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
 import 'mobile_homework.dart';
@@ -33,7 +32,8 @@ class TaizElearningApp extends StatelessWidget {
           primary: const Color(0xFF0B2D5B),
           secondary: const Color(0xFFD4AF37),
         ),
-        textTheme: GoogleFonts.ibmPlexSansArabicTextTheme(),
+        // Use installed device fonts; no external font download on weak connections.
+        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
       ),
       home: const MobileLoginScreen(),
     );
@@ -51,6 +51,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _loading = false;
+  bool _showPassword=false;
   String? _error;
 
   // Configure an approved HTTPS API endpoint at build time.
@@ -134,7 +135,10 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   'وزارة التربية والتعليم — مكتب تعز',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0B2D5B)),
                 ),
+                const SizedBox(height: 8),
+                const Text('تعليم رقمي .. لمستقبل أفضل',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
                 const SizedBox(height: 16),
+                if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
                 if (_error != null)
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -144,13 +148,17 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   ),
                 TextField(
                   controller: _userCtrl,
+                  autocorrect: false,
+                  maxLength: 100,
                   decoration: const InputDecoration(labelText: 'اسم المستخدم', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder()),
+                  obscureText: !_showPassword,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  decoration: InputDecoration(labelText: 'كلمة المرور', suffixIcon:IconButton(tooltip:_showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور',icon:Icon(_showPassword?Icons.visibility_off:Icons.visibility),onPressed:()=>setState(()=>_showPassword=!_showPassword))),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -161,7 +169,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    onPressed: _loading ? null : _login,
+                    onPressed: _loading || apiBase.isEmpty ? null : _login,
                     child: Text(_loading ? 'جاري التحقق...' : 'تسجيل الدخول الموحد'),
                   ),
                 ),
