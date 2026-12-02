@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
+import PlatformRegistry from '@/components/PlatformRegistry';
 
 interface District {
   id: string;
@@ -74,7 +75,7 @@ export default function CentralDashboardPage() {
           educationStage,
         }),
       });
-      setMsg('تم تسجيل المدرسة الجديدة وتوثيق العملية في سجل التدقيق الأمني بنجاح');
+      setMsg('تم تسجيل المدرسة وتهيئة مساحاتها؛ حدّث سجل المنصات لعرضها');
       setMinistryCode('');
       setNameAr('');
       loadAll();
@@ -169,6 +170,8 @@ export default function CentralDashboardPage() {
             </button>
           </form>
         </section>
+
+        <PlatformRegistry />
 
         {/* Schools Table */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">

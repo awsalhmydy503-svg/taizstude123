@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 import ye.gov.taiz.edu.audit.AuditLogService;
 import ye.gov.taiz.edu.common.TenantAccessException;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
@@ -64,6 +65,7 @@ public class OrganizationController {
 
     @PostMapping("/schools")
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN', 'CENTRAL_OPS', 'DISTRICT_DIRECTOR')")
+    @Transactional
     public ResponseEntity<SchoolEntity> createSchool(
             @Valid @RequestBody CreateSchoolRequest req,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
@@ -72,6 +74,15 @@ public class OrganizationController {
             throw new TenantAccessException("لا يمكن لمدير المديرية إضافة مدرسة خارج نطاق مديريته");
         }
 
+        DistrictEntity district = districtRepository.findById(req.districtId())
+                .orElseThrow(() -> new IllegalArgumentException("المديرية غير موجودة"));
+        if (!principal.tenantId().equals(district.getTenantId()) || !district.isActive()) {
+            throw new TenantAccessException("المديرية خارج النطاق أو غير نشطة");
+        }
+        if (!List.of("basic","secondary","combined").contains(req.educationStage()) ||
+                !List.of("public","private","model").contains(req.schoolType())) {
+            throw new IllegalArgumentException("نوع المدرسة أو مرحلتها غير صالح");
+        }
         SchoolEntity school = new SchoolEntity();
         school.setTenantId(principal.tenantId());
         school.setDistrictId(req.districtId());
@@ -81,10 +92,10 @@ public class OrganizationController {
         school.setEducationStage(req.educationStage());
         school.setStatus("governorate_admin".equals(principal.roleCode()) ? "active" : "pending");
 
-        SchoolEntity saved = schoolRepository.save(school);
+        SchoolEntity saved = schoolRepository.saveAndFlush(school);
         auditLogService.log(principal.userId(), principal.tenantId(), saved.getId(),
                 "SCHOOL_CREATED", "schools", saved.getId(),
-                "{\"ministry_code\":\"" + saved.getMinistryCode() + "\"}", null);
+                "{}", null);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }

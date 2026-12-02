@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
+import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
 interface EnrollmentReq {
   id: string;
@@ -103,10 +104,10 @@ export default function SchoolPortalPage() {
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
-              بوابة المدرسة المستقلة • {overview?.school.ministry_code || 'SCH-TZ01-001'} • مديرية {overview?.school.district_name_ar || 'المظفر'}
+              بوابة المدرسة المستقلة • {overview?.school.ministry_code || '—'} • مديرية {overview?.school.district_name_ar || '—'}
             </span>
             <h2 className="text-2xl font-extrabold mt-1">
-              {overview?.school.name_ar || 'مدرسة الثورة الأساسية الثانوية'} — الإدارة المدرسية والجدول
+              {overview?.school.name_ar || 'المدرسة المرتبطة بحسابك'} — الإدارة المدرسية والجدول
             </h2>
           </div>
           <div className="flex gap-2">
@@ -130,6 +131,8 @@ export default function SchoolPortalPage() {
             {msg}
           </div>
         )}
+
+        <SchoolWorkspace />
 
         {/* School Sections & Daily Bell Schedule */}
         <section className="grid md:grid-cols-2 gap-6">
@@ -230,7 +233,7 @@ export default function SchoolPortalPage() {
                     <td className="p-2.5">{a.lesson_title_ar}</td>
                     <td className="p-2.5">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#168578]/15 text-[#168578]">
-                        حاضر ✓
+                        {a.status === 'present' ? 'حاضر' : a.status === 'late' ? 'متأخر' : a.status === 'absent' ? 'غائب' : a.status === 'excused' ? 'بعذر' : a.status}
                       </span>
                     </td>
                   </tr>
@@ -238,7 +241,7 @@ export default function SchoolPortalPage() {
                 {attendance.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-4 text-center text-slate-500 text-xs">
-                      لم ينضم أي طالب لحصص اليوم بعد — جرّب الدخول بحساب الطالب (student.ahmed) إلى حصته.
+                      لا توجد سجلات حضور معروضة.
                     </td>
                   </tr>
                 )}
