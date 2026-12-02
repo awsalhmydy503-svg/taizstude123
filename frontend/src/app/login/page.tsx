@@ -7,14 +7,18 @@ import { apiFetch } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState('supervisor.taiz');
-  const [password, setPassword] = useState('TaizEdu@2026');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const demoEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError(null);
+    setBusy(true);
     try {
       const res = await apiFetch<{
         access_token: string;
@@ -54,10 +58,13 @@ export default function LoginPage() {
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل تسجيل الدخول');
+    } finally {
+      setBusy(false);
     }
   }
 
   function fillPreset(user: string, mfa = '') {
+    if (!demoEnabled) return;
     setUsername(user);
     setPassword('TaizEdu@2026');
     setMfaCode(mfa);
@@ -121,13 +128,14 @@ export default function LoginPage() {
             </div>
             <button
               type="submit"
+              disabled={busy}
               className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
             >
-              دخول إلى البوابة
+              {busy ? "جارٍ تسجيل الدخول..." : "دخول إلى البوابة"}
             </button>
           </form>
 
-          <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
+          {demoEnabled && <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
             <div className="text-xs font-extrabold text-[#0B2D5B]">تعبئة سريعة لحسابات جميع البوابات (كلمة المرور: TaizEdu@2026):</div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
               <button type="button" onClick={() => fillPreset('supervisor.taiz')} className="p-2 rounded-lg bg-white border hover:border-[#0B2D5B] text-right font-bold">
@@ -155,7 +163,7 @@ export default function LoginPage() {
                 🏛️ الإدارة العليا:<br /><span className="text-[#0B2D5B] font-mono">admin.taiz</span>
               </button>
             </div>
-          </div>
+          </div>}
         </div>
       </main>
     </div>

@@ -89,8 +89,8 @@ export default function CentralDashboardPage() {
       <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
-            <span className="text-xs font-bold text-[#E8C95A]">المستوى الأول والثاني • مكتب التربية بالمحافظة ومكاتب المديريات</span>
-            <h2 className="text-2xl font-extrabold mt-1">لوحة القيادة المركزية وإدارة المدارس والمديريات الـ 23</h2>
+            <span className="text-xs font-bold text-[#E8C95A]">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</span>
+            <h2 className="text-2xl font-extrabold mt-1">مركز القيادة والتحكم بمنصات المدارس</h2>
           </div>
           <div className="flex gap-3 text-center">
             <div className="bg-white/10 px-4 py-2 rounded-xl border border-[#D4AF37]/50">
@@ -230,7 +230,7 @@ export default function CentralDashboardPage() {
                 {logs.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-4 text-center text-slate-500">
-                      سجّل الدخول بحساب الإدارة العليا (admin.taiz + MFA: 123456) لعرض سجل التدقيق الأمني.
+                      لا توجد سجلات متاحة للعرض، أو أن الحساب لا يمتلك صلاحية الاطلاع.
                     </td>
                   </tr>
                 )}

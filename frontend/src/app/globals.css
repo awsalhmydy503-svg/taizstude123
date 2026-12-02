@@ -3,8 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --font-heading: 'Alexandria', 'Segoe UI', Tahoma, sans-serif;
-  --font-body: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-heading: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --font-body: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --teds-navy: #0B2D5B;
+  --teds-gold: #D4AF37;
+  --teds-surface: #F8FAFC;
+  --teds-green: #16A085;
 }
 
 body {
@@ -15,4 +19,18 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-heading);
+}
+/* TEDS — reusable institutional design primitives. */
+@layer components {
+  .teds-panel { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
+  .teds-primary-button { @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0B2D5B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#071E3D]; }
+  .teds-gold-button { @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-extrabold text-[#0B2D5B] transition hover:bg-[#E6C761]; }
+  .teds-hero { @apply relative grid items-center gap-6 overflow-hidden rounded-3xl border border-[#D4AF37] bg-gradient-to-l from-[#071E3D] via-[#0B2D5B] to-[#16447A] p-6 text-white shadow-lg md:grid-cols-[1.6fr_1fr] md:p-12; }
+  .teds-hero-art { @apply hidden md:block; }
+}
+:focus-visible { outline: 3px solid #16A085; outline-offset: 3px; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+h1, h2, h3, h4 { font-weight: 800; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

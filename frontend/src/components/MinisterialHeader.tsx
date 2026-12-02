@@ -38,20 +38,21 @@ export default function MinisterialHeader() {
             <img
               src="/images/official-emblem.jpg"
               alt="الشعار الرسمي - وزارة التربية والتعليم - مكتب تعز"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </div>
           <div>
             <p className="text-xs text-[#E8C95A] font-semibold">الجمهورية اليمنية • وزارة التربية والتعليم</p>
             <h1 className="text-sm md:text-base font-extrabold leading-tight">
-              منصة التعليم الإلكتروني — مكتب التربية والتعليم تعز
+              مكتب التربية والتعليم بمحافظة تعز
             </h1>
+            <p className="text-xs text-blue-100 mt-1">الإدارة العامة للمنصة الإلكترونية</p>
           </div>
         </Link>
 
         <nav className="flex flex-wrap items-center gap-1 text-xs font-bold">
           <Link href="/" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">الموقع العام</Link>
-          <Link href="/dashboard/central" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">الإدارة المركزية</Link>
+          <Link href="/dashboard/central" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">إدارة منصات المدارس</Link>
           <Link href="/dashboard/school" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">بوابة المدرسة</Link>
           <Link href="/dashboard/studio" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">🎥 المعلم</Link>
           <Link href="/dashboard/student" className="px-2 py-2 rounded-lg hover:bg-white/10 transition">🎓 الطالب</Link>
