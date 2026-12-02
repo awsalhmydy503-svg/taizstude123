@@ -286,5 +286,27 @@ class SchoolPlatformMigrationTest {
         db.update("UPDATE school_homework SET due_at=NOW()-INTERVAL '1 minute' WHERE id=?",homeworkId);
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->homework.submit(homeworkId,peer,hwAnswer)));
 
+
+        var practice=new ye.gov.taiz.edu.academic.PracticeController(db,new com.fasterxml.jackson.databind.ObjectMapper(),org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var question1=new ye.gov.taiz.edu.academic.PracticeController.Question(payload.courseId(),"الجبر","كم يساوي 2+2؟","multiple",java.util.List.of("1","2","3","4"),3,"الجمع");
+        var question2=new ye.gov.taiz.edu.academic.PracticeController.Question(payload.courseId(),"الجبر","العدد 4 زوجي","boolean",java.util.List.of("صواب","خطأ"),0,"يقبل القسمة على اثنين");
+        UUID pq1=(UUID)tx.execute(status->practice.createQuestion(lecturer,question1)).get("id");
+        UUID pq2=(UUID)tx.execute(status->practice.createQuestion(lecturer,question2)).get("id");
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->practice.bank(payload.courseId(),learner));
+        assertEquals(2,practice.bank(payload.courseId(),lecturer).size());
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->practice.publish(lecturer,new ye.gov.taiz.edu.academic.PracticeController.Publish(payload.courseId(),"مكرر",java.util.List.of(pq1,pq1)))));
+        UUID quiz=(UUID)tx.execute(status->practice.publish(lecturer,new ye.gov.taiz.edu.academic.PracticeController.Publish(payload.courseId(),"تدريب",java.util.List.of(pq1,pq2)))).get("id");
+        assertEquals(2,practice.questions(quiz,learner).size());
+        assertFalse(practice.questions(quiz,learner).getFirst().containsKey("correct_index"));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->practice.result(quiz,learner));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->practice.questions(quiz,other));
+        var invalidAttempt=new ye.gov.taiz.edu.academic.PracticeController.Submission(java.util.Map.of(pq1.toString(),9,pq2.toString(),0));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->practice.submit(quiz,learner,invalidAttempt)));
+        var attempt=new ye.gov.taiz.edu.academic.PracticeController.Submission(java.util.Map.of(pq1.toString(),3,pq2.toString(),1));
+        assertEquals(1,tx.execute(status->practice.submit(quiz,learner,attempt)).get("score"));
+        assertEquals(1,practice.result(quiz,learner).get("score"));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->practice.result(quiz,peer));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->practice.submit(quiz,learner,attempt)));
+
     }
 }

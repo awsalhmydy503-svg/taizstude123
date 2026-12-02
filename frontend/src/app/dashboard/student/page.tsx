@@ -8,6 +8,7 @@ import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
 import SchoolHomework from '@/components/SchoolHomework';
+import PracticeLearning from '@/components/PracticeLearning';
 
 interface ClassroomSession {
   session_id: string;
@@ -220,6 +221,7 @@ export default function StudentPortalPage() {
           {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         </section>}
         <SchoolHomework />
+        <PracticeLearning />
         <LessonVideos mode="student" />
         <SchoolLibrary />
       </main>
