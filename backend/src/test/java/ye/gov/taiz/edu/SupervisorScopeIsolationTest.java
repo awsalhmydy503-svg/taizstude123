@@ -28,7 +28,8 @@ class SupervisorScopeIsolationTest {
     void supervisorCannotEvaluateUnassignedSchool() {
         EntityManager em = Mockito.mock(EntityManager.class);
         AuditLogService audit = Mockito.mock(AuditLogService.class);
-        SupervisionController controller = new SupervisionController(audit);
+        var roles=Mockito.mock(ye.gov.taiz.edu.security.ActiveRoleService.class);
+        SupervisionController controller = new SupervisionController(audit,roles);
         ReflectionTestUtils.setField(controller, "em", em);
 
         UUID supervisorId = UUID.randomUUID();
@@ -41,7 +42,7 @@ class SupervisorScopeIsolationTest {
         when(supQuery.setParameter(anyString(), Mockito.any())).thenReturn(supQuery);
         when(supQuery.getResultList()).thenReturn(List.of(supervisorId));
 
-        when(em.createNativeQuery("SELECT COUNT(*) FROM supervisor_assignments WHERE supervisor_id = :supId AND school_id = :schId"))
+        when(em.createNativeQuery("SELECT COUNT(*) FROM supervisor_assignments sa JOIN schools s ON s.id=sa.school_id JOIN districts d ON d.id=s.district_id WHERE sa.supervisor_id=:supId AND sa.school_id=:schId AND s.tenant_id=:tenant AND s.district_id=:district AND s.status='active' AND d.tenant_id=s.tenant_id AND d.is_active"))
                 .thenReturn(assignQuery);
         when(assignQuery.setParameter(anyString(), Mockito.any())).thenReturn(assignQuery);
         when(assignQuery.getSingleResult()).thenReturn(0);
@@ -51,6 +52,7 @@ class SupervisorScopeIsolationTest {
                 "supervisor", UUID.randomUUID(), UUID.randomUUID(), null
         );
 
+        when(roles.isActive(supervisor)).thenReturn(true);
         assertThrows(TenantAccessException.class, () ->
                 controller.createInspectionVisit(
                         new SupervisionController.CreateInspectionVisitPayload(

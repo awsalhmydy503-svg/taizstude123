@@ -60,7 +60,7 @@ export default function SupervisionPortalPage() {
       }
       setVisits(visList);
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الموجه التربوي (supervisor.taiz)');
+      setMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الموجه التربوي');
     }
   }
 
@@ -203,7 +203,7 @@ export default function SupervisionPortalPage() {
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-[#168578]/15 text-[#168578] text-xs font-bold">
-                  نسبة إنجاز التحسين: {v.completion_percentage}%
+                  حالة المتابعة: {v.completion_percentage===100?'مغلقة':'غير مغلقة'}
                 </span>
               </div>
 
