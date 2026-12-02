@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 
@@ -24,6 +24,102 @@ interface AttendanceItem {
   status: string;
 }
 
+function SharedClassRoom({
+  session,
+  lowBwMode,
+  isLive,
+  onStartLive,
+}: {
+  session: ClassroomSession | null;
+  lowBwMode: boolean;
+  isLive: boolean;
+  onStartLive: () => void;
+}) {
+  const [joined, setJoined] = useState(false);
+
+  const rawRoomKey = session?.room_code || session?.session_id || 'default-class';
+  const safeRoom = encodeURIComponent(
+    `taiz-edu-${rawRoomKey}`.replace(/[^a-zA-Z0-9-_]/g, '-')
+  );
+
+  const displayName = session?.lecturer_name_ar || 'معلم';
+  const resolutionConstraint = lowBwMode ? 360 : 720;
+
+  const jitsiUrl = `https://meet.jit.si/${safeRoom}#userInfo.displayName="${encodeURIComponent(
+    displayName
+  )}"&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.resolution=${resolutionConstraint}&config.prejoinPageEnabled=false`;
+
+  const handleJoinRoom = async () => {
+    setJoined(true);
+    if (!isLive) {
+      await onStartLive();
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-[#E8C95A]">
+            🎥 بث الفيديو المباشر لطلاب الشعبة
+          </span>
+          {session?.room_code && (
+            <span className="px-2 py-0.5 rounded bg-black/35 text-slate-200 font-mono">
+              {session.room_code}
+            </span>
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          {!joined ? (
+            <button
+              type="button"
+              onClick={handleJoinRoom}
+              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+            >
+              ▶ دخول غرفة الفيديو وبث الكاميرا/الشاشة
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setJoined(false)}
+              className="px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold"
+            >
+              إغلاق نافذة الفيديو
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative w-full h-80 md:h-96 bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden flex items-center justify-center">
+        {joined ? (
+          <iframe
+            src={jitsiUrl}
+            title="غرفة البث المدرسي المباشر"
+            className="w-full h-full"
+            allow="camera; microphone; fullscreen; display-capture; autoplay"
+            allowFullScreen
+          />
+        ) : (
+          <div className="text-center text-slate-300 px-6 space-y-2">
+            <p className="text-sm font-extrabold text-[#E8C95A]">
+              غرفة البث المرئي جاهزة للطلاب عن بُعد
+            </p>
+            <p className="text-xs text-slate-300">
+              اضغط على «دخول غرفة الفيديو وبث الكاميرا/الشاشة» لتشغيل الكاميرا أو مشاركة الشاشة ومشاهدة الطلاب في نفس الغرفة.
+            </p>
+            {lowBwMode && (
+              <p className="text-xs text-amber-300">
+                وضع الإنترنت الضعيف مفعّل (جودة مخفّضة لتقليل استهلاك البيانات).
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function TeacherBroadcastStudioPage() {
   const [sessions, setSessions] = useState<ClassroomSession[]>([]);
   const [activeSession, setActiveSession] = useState<ClassroomSession | null>(null);
@@ -31,42 +127,39 @@ export default function TeacherBroadcastStudioPage() {
   const [lowBwMode, setLowBwMode] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const drawingRef = useRef(false);
-  const [penColor, setPenColor] = useState('#0B2D5B');
-
   async function loadSchedule() {
     try {
       const data = await apiFetch<ClassroomSession[]>('/classrooms/my-schedule');
       setSessions(data);
-      if (data.length > 0 && !activeSession) {
-        setActiveSession(data[0]);
+      if (data.length > 0) {
+        setActiveSession((prev) => {
+          if (!prev) return data[0];
+          return data.find((item) => item.session_id === prev.session_id) || data[0];
+        });
       }
       const att = await apiFetch<AttendanceItem[]>('/attendance/register');
       setAttendance(att);
     } catch (err: unknown) {
-      setStatusMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب معلم المدرسة (teacher.sabri)');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : 'يرجى تسجيل الدخول بحساب معلم المدرسة (teacher.sabri)'
+      );
     }
   }
 
   useEffect(() => {
     loadSchedule();
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#0B2D5B';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.fillText('السبورة الرقمية التفاعلية — اكتب هنا لطلاب شعبتك', 110, 50);
-      }
-    }
   }, []);
 
   async function handleStartBroadcast(session: ClassroomSession) {
     try {
-      const res = await apiFetch<{ message_ar: string }>(`/live-sessions/${session.session_id}/start`, {
-        method: 'POST',
-      });
+      const res = await apiFetch<{ message_ar: string }>(
+        `/live-sessions/${session.session_id}/start`,
+        {
+          method: 'POST',
+        }
+      );
       setActiveSession({ ...session, session_status: 'live' });
       setStatusMsg(res.message_ar);
       loadSchedule();
@@ -77,46 +170,18 @@ export default function TeacherBroadcastStudioPage() {
 
   async function handleEndBroadcast(session: ClassroomSession) {
     try {
-      const res = await apiFetch<{ message_ar: string }>(`/live-sessions/${session.session_id}/end`, {
-        method: 'POST',
-      });
+      const res = await apiFetch<{ message_ar: string }>(
+        `/live-sessions/${session.session_id}/end`,
+        {
+          method: 'POST',
+        }
+      );
       setActiveSession({ ...session, session_status: 'ended' });
       setStatusMsg(res.message_ar);
       loadSchedule();
     } catch (err: unknown) {
       setStatusMsg(err instanceof Error ? err.message : 'تعذر إنهاء الحصة');
     }
-  }
-
-  function startDraw(e: React.MouseEvent<HTMLCanvasElement>) {
-    drawingRef.current = true;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.beginPath();
-    ctx.moveTo((e.clientX - rect.left) * (canvas.width / rect.width), (e.clientY - rect.top) * (canvas.height / rect.height));
-  }
-
-  function draw(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (!drawingRef.current || !canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.strokeStyle = penColor;
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.lineTo((e.clientX - rect.left) * (canvas.width / rect.width), (e.clientY - rect.top) * (canvas.height / rect.height));
-    ctx.stroke();
-  }
-
-  function clearCanvas() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx?.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   return (
@@ -133,26 +198,32 @@ export default function TeacherBroadcastStudioPage() {
                 {activeSession ? activeSession.title_ar : 'قاعة البث المدرسي'}
               </h2>
               <p className="text-xs text-slate-300">
-                {activeSession?.school_name_ar} • {activeSession?.section_name} • رمز القاعة: {activeSession?.room_code}
+                {activeSession?.school_name_ar} • {activeSession?.section_name} • رمز القاعة:{' '}
+                {activeSession?.room_code}
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <button
+                type="button"
                 onClick={() => setLowBwMode(!lowBwMode)}
                 className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs"
               >
-                {lowBwMode ? '📶 وضع الإنترنت الضعيف: مفعّل (48 kbps)' : '📶 وضع الإنترنت الضعيف: متوقف (HD)'}
+                {lowBwMode
+                  ? '📶 وضع الإنترنت الضعيف: مفعّل (360p)'
+                  : '📶 وضع الإنترنت الضعيف: متوقف (HD)'}
               </button>
               {activeSession && (
                 <>
                   <button
+                    type="button"
                     onClick={() => handleStartBroadcast(activeSession)}
                     className="px-4 py-2 rounded-lg bg-[#168578] text-white font-bold text-xs"
                   >
                     ▶ بدء البث المباشر للحصة
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleEndBroadcast(activeSession)}
                     className="px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-xs"
                   >
@@ -170,31 +241,25 @@ export default function TeacherBroadcastStudioPage() {
           )}
 
           <div className="grid md:grid-cols-3 gap-6">
-            {/* Digital Whiteboard */}
-            <div className="md:col-span-2 space-y-2">
-              <div className="flex justify-between items-center text-xs">
-                <span className="font-bold text-[#E8C95A]">✏️ السبورة الرقمية المباشرة لطلاب الفصل</span>
-                <div className="flex gap-2">
-                  <button onClick={() => setPenColor('#0B2D5B')} className="px-2.5 py-1 rounded bg-white text-[#0B2D5B] font-bold">أزرق</button>
-                  <button onClick={() => setPenColor('#DC2626')} className="px-2.5 py-1 rounded bg-white text-red-600 font-bold">أحمر</button>
-                  <button onClick={clearCanvas} className="px-2.5 py-1 rounded bg-white text-slate-800 font-bold">مسح السبورة</button>
-                </div>
-              </div>
-              <canvas
-                ref={canvasRef}
-                width={700}
-                height={320}
-                onMouseDown={startDraw}
-                onMouseMove={draw}
-                onMouseUp={() => { drawingRef.current = false; }}
-                className="w-full h-72 bg-white rounded-xl border-2 border-[#D4AF37] cursor-crosshair"
+            {/* Live Video Broadcast Room (replaces Digital Whiteboard) */}
+            <div className="md:col-span-2">
+              <SharedClassRoom
+                key={activeSession?.session_id || 'no-session'}
+                session={activeSession}
+                lowBwMode={lowBwMode}
+                isLive={activeSession?.session_status === 'live'}
+                onStartLive={() =>
+                  activeSession ? handleStartBroadcast(activeSession) : Promise.resolve()
+                }
               />
             </div>
 
             {/* Teacher's Daily School Periods & Live Attendance */}
             <div className="space-y-4">
               <div className="bg-white/10 rounded-xl p-4 border border-white/15 space-y-2">
-                <h3 className="text-sm font-extrabold text-[#E8C95A]">📅 حصصي المجدولة في المدرسة</h3>
+                <h3 className="text-sm font-extrabold text-[#E8C95A]">
+                  📅 حصصي المجدولة في المدرسة
+                </h3>
                 {sessions.map((s) => (
                   <div
                     key={s.session_id}
