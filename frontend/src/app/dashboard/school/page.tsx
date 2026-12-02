@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import LearningReports from '@/components/LearningReports';
+import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -144,6 +145,7 @@ export default function SchoolPortalPage() {
         <SchoolWorkspace />
         <OfficialExamAdmin />
         <LearningReports />
+        <AccountReadiness />
         <SchoolManagement />
         <GuardianLinkReview />
 

@@ -8,6 +8,10 @@ import java.util.UUID;
 public class ActiveRoleService {
     public static final String VALID_SCOPE = """
         ur.valid_from <= NOW() AND (ur.valid_until IS NULL OR ur.valid_until > NOW())
+        AND (u.district_id IS NULL OR EXISTS(SELECT 1 FROM districts d WHERE d.id=u.district_id AND d.tenant_id=u.tenant_id AND d.is_active))
+        AND (u.school_id IS NULL OR EXISTS(SELECT 1 FROM schools s JOIN districts d ON d.id=s.district_id
+            WHERE s.id=u.school_id AND s.tenant_id=u.tenant_id AND s.status='active'
+            AND s.district_id=u.district_id AND d.tenant_id=u.tenant_id AND d.is_active))
         AND ((r.code IN ('governorate_admin','central_ops','exam_committee','noc_soc_engineer')
               AND ur.scope_type='governorate' AND ur.scope_id=u.tenant_id)
           OR (r.code IN ('district_director','supervisor') AND ur.scope_type='district' AND ur.scope_id=u.district_id)

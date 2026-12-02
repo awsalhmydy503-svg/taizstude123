@@ -3,6 +3,8 @@ package ye.gov.taiz.edu.enrollment;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import ye.gov.taiz.edu.security.ActiveRoleService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,27 +29,29 @@ public class EnrollmentController {
     private final EnrollmentRequestRepository requestRepository;
     private final SchoolRepository schoolRepository;
     private final AuditLogService auditLogService;
+    private final ActiveRoleService activeRoles;
 
     public EnrollmentController(EnrollmentRequestRepository requestRepository,
                                 SchoolRepository schoolRepository,
-                                AuditLogService auditLogService) {
+                                AuditLogService auditLogService, ActiveRoleService activeRoles) {
         this.requestRepository = requestRepository;
         this.schoolRepository = schoolRepository;
         this.auditLogService = auditLogService;
+        this.activeRoles=activeRoles;
     }
 
     public record SelfRegistrationPayload(
             @NotNull UUID schoolId,
-            @NotBlank String fullNameAr,
-            @NotBlank String phone,
-            @NotBlank String requestedGradeCode,
-            String guardianNameAr,
-            String guardianPhone
+            @NotBlank @Size(max=250) String fullNameAr,
+            @NotBlank @Size(max=30) String phone,
+            @NotBlank @Size(max=20) String requestedGradeCode,
+            @Size(max=250) String guardianNameAr,
+            @Size(max=30) String guardianPhone
     ) {}
 
     public record DecisionPayload(
             @NotBlank String decision,
-            String notes
+            @Size(max=1000) String notes
     ) {}
 
     @PostMapping
@@ -99,12 +103,12 @@ public class EnrollmentController {
             @PathVariable("id") UUID requestId,
             @Valid @RequestBody DecisionPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
-        EnrollmentRequestEntity req = requestRepository.findById(requestId)
-                .orElseThrow(() -> new IllegalArgumentException("طلب التسجيل غير موجود"));
-
-        if (!req.getSchoolId().equals(principal.schoolId()) || !req.getTenantId().equals(principal.tenantId())) {
-            throw new TenantAccessException("غير مصرح لك باعتماد أو مراجعة طلب تسجيل يتبع مدرسة أخرى");
-        }
+        if(principal==null||!"school_principal".equals(principal.roleCode())||principal.schoolId()==null||!activeRoles.isActive(principal))
+            throw new TenantAccessException("إدارة المدرسة غير مخولة أو غير نشطة");
+        EnrollmentRequestEntity req = requestRepository.findForReview(requestId,principal.tenantId(),principal.schoolId())
+                .orElseThrow(() -> new TenantAccessException("طلب التسجيل خارج نطاقك"));
+        if(!"pending".equals(req.getRequestStatus()))throw new IllegalArgumentException("سبق اتخاذ قرار بشأن هذا الطلب؛ لا يمكن تكرار الاعتماد");
+        if(payload.notes()!=null&&payload.notes().length()>1000)throw new IllegalArgumentException("الملاحظات طويلة جداً");
 
         String newStatus = switch (payload.decision()) {
             case "approved" -> "approved";

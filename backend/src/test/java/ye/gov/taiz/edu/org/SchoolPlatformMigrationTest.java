@@ -374,5 +374,36 @@ class SchoolPlatformMigrationTest {
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(learner));
         assertFalse(((java.util.List<?>)reports.schools(admin).get("schools")).isEmpty());
 
+
+        var roles=new ye.gov.taiz.edu.security.ActiveRoleService(db);
+        assertTrue(roles.isActive(principal));
+        assertTrue(roles.isActive(lecturer));
+        assertTrue(roles.isActive(learner));
+        assertFalse(roles.isActive(other));
+        var readiness=new ye.gov.taiz.edu.auth.AccountReadinessController(db,roles);
+        var readyRows=(java.util.List<java.util.Map<String,Object>>)readiness.overview(principal).get("schools");
+        assertEquals(1,readyRows.size());
+        assertEquals(principal.schoolId(),readyRows.getFirst().get("id"));
+        assertTrue(((Number)readyRows.getFirst().get("student_accounts")).longValue()>=2);
+        assertTrue(((Number)readyRows.getFirst().get("teacher_accounts")).longValue()>=1);
+        assertFalse(((java.util.List<?>)readiness.overview(admin).get("schools")).isEmpty());
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->readiness.overview(other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->readiness.overview(learner));
+        tx.executeWithoutResult(status->{
+            db.update("UPDATE schools SET status='suspended' WHERE id=?",principal.schoolId());
+            assertFalse(roles.isActive(principal));
+            assertFalse(roles.isActive(lecturer));
+            assertFalse(roles.isActive(learner));
+            assertTrue(roles.isActive(admin));
+            status.setRollbackOnly();
+        });
+        assertTrue(roles.isActive(principal));
+        tx.executeWithoutResult(status->{
+            db.update("UPDATE districts SET is_active=FALSE WHERE id=?",principal.districtId());
+            assertFalse(roles.isActive(principal));
+            assertFalse(roles.isActive(learner));
+            status.setRollbackOnly();
+        });
+
     }
 }
