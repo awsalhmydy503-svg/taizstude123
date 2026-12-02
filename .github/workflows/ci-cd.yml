@@ -45,6 +45,10 @@ jobs:
         working-directory: ./frontend
         run: npm install
 
+      - name: Test report export safety
+        working-directory: ./frontend
+        run: npm run test:reports
+
       - name: Build Next.js Production Bundle
         working-directory: ./frontend
         env:

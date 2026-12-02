@@ -87,7 +87,7 @@ public class LearningReportController {
               JOIN enrolled en ON en.student_id=a.student_id AND en.school_id=c.school_id AND en.class_section_id=c.class_section_id
               GROUP BY c.school_id
             ), official AS (
-              SELECT en.school_id,COUNT(*) AS published_results,
+              SELECT en.school_id,COUNT(*) AS published_results,COUNT(DISTINCT eg.student_id) AS distinct_result_students,
                 SUM(eg.final_score) AS marks_earned,SUM(e.total_marks) AS marks_possible
               FROM exam_grades eg JOIN exam_sessions es ON es.id=eg.exam_session_id AND es.student_id=eg.student_id AND es.school_id=eg.school_id
               JOIN enrolled en ON en.student_id=eg.student_id AND en.school_id=eg.school_id
@@ -104,13 +104,13 @@ public class LearningReportController {
               COALESCE(h.homework_count,0) AS homework_count,COALESCE(hs.homework_submitted,0) AS homework_submitted,
               COALESCE(hs.homework_graded,0) AS homework_graded,COALESCE(p.practice_attempts,0) AS practice_attempts,
               COALESCE(o.published_results,0) AS published_results,
-              CASE WHEN o.published_results>=5 THEN o.marks_earned END AS marks_earned,
-              CASE WHEN o.published_results>=5 THEN o.marks_possible END AS marks_possible
+              CASE WHEN o.distinct_result_students>=5 THEN o.marks_earned END AS marks_earned,
+              CASE WHEN o.distinct_result_students>=5 THEN o.marks_possible END AS marks_possible
             FROM scoped s LEFT JOIN enrollment_counts en ON en.school_id=s.id LEFT JOIN lessons l ON l.school_id=s.id
             LEFT JOIN attendance a ON a.school_id=s.id LEFT JOIN homework h ON h.school_id=s.id LEFT JOIN submissions hs ON hs.school_id=s.id
             LEFT JOIN practice p ON p.school_id=s.id LEFT JOIN official o ON o.school_id=s.id
             ORDER BY s.district_name,s.name_ar,s.id
             """,p.tenantId(),role,role,p.districtId(),role,p.schoolId(),role,p.districtId(),p.userId(),year.get("id"),p.tenantId(),p.tenantId());
-        return Map.of("academic_year",year,"schools",data,"scope",role);
+        return Map.of("academic_year",year,"schools",data,"scope",role,"generated_at",java.time.Instant.now().toString());
     }
 }
