@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
+import LessonVideos from '@/components/LessonVideos';
 
 interface ClassroomSession {
   session_id: string;
@@ -315,6 +316,7 @@ export default function TeacherBroadcastStudioPage() {
             </div>
           </div>
         </div>
+        <LessonVideos mode="teacher" />
         <SchoolLibrary />
       </main>
     </div>

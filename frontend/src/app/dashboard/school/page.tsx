@@ -5,6 +5,7 @@ import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
+import LessonVideos from '@/components/LessonVideos';
 import SchoolManagement from '@/components/SchoolManagement';
 import SchoolTimetable from '@/components/SchoolTimetable';
 import { SchoolWorkspace } from '@/components/PlatformRegistry';
@@ -274,6 +275,7 @@ export default function SchoolPortalPage() {
             </tbody>
           </table>
         </div>
+        <LessonVideos mode="principal" />
         <SchoolLibrary manage />
       </main>
     </div>
