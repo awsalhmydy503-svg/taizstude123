@@ -5,6 +5,7 @@ import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
+import LessonWhiteboard from '@/components/LessonWhiteboard';
 
 interface ClassroomSession {
   session_id: string;
@@ -209,6 +210,7 @@ export default function StudentPortalPage() {
             </div>
           ))}
         </div>
+        {joinedRoom&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         <LessonVideos mode="student" />
         <SchoolLibrary />
       </main>

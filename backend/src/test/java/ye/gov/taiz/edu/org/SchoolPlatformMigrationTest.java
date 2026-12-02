@@ -189,5 +189,25 @@ class SchoolPlatformMigrationTest {
         tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("withdrawn",false)));
         assertEquals("withdrawn",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
 
+
+        var board=new ye.gov.taiz.edu.academic.WhiteboardController(db,new com.fasterxml.jackson.databind.ObjectMapper());
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->board.read(sessionId,lecturer));
+        db.update("UPDATE live_sessions SET session_status='live' WHERE id=?",sessionId);
+        assertEquals(0,board.read(sessionId,lecturer).revision());
+        var stroke=new ye.gov.taiz.edu.academic.WhiteboardController.Stroke("#0B2D5B",3,java.util.List.of(new ye.gov.taiz.edu.academic.WhiteboardController.Point(100,100),new ye.gov.taiz.edu.academic.WhiteboardController.Point(200,200)));
+        var update=new ye.gov.taiz.edu.academic.WhiteboardController.Update(0,java.util.List.of(stroke));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->board.save(sessionId,principal,update)));
+        var savedBoard=tx.execute(status->board.save(sessionId,lecturer,update));
+        assertEquals(1,savedBoard.revision());
+        assertEquals(savedBoard,board.read(sessionId,principal));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->tx.execute(status->board.save(sessionId,lecturer,update)));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->board.read(sessionId,other));
+        var bad=new ye.gov.taiz.edu.academic.WhiteboardController.Update(1,java.util.List.of(new ye.gov.taiz.edu.academic.WhiteboardController.Stroke("#0B2D5B",3,java.util.List.of(new ye.gov.taiz.edu.academic.WhiteboardController.Point(-1,0)))));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->board.save(sessionId,lecturer,bad)));
+        tx.execute(status->board.save(sessionId,lecturer,new ye.gov.taiz.edu.academic.WhiteboardController.Update(1,java.util.List.of())));
+        assertTrue(board.read(sessionId,lecturer).strokes().isEmpty());
+        db.update("UPDATE live_sessions SET session_status='ended' WHERE id=?",sessionId);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->board.read(sessionId,lecturer));
+
     }
 }
