@@ -6,6 +6,7 @@ import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import SchoolManagement from '@/components/SchoolManagement';
+import SchoolTimetable from '@/components/SchoolTimetable';
 import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
 interface EnrollmentReq {
@@ -20,7 +21,7 @@ interface EnrollmentReq {
 interface AcademicOverview {
   school: { id: string; ministry_code: string; name_ar: string; district_name_ar: string };
   sections: { id: string; grade_code: string; grade_name_ar: string; section_name: string }[];
-  courses: { id: string; title_ar: string; section_name: string; teacher_name_ar: string; teacher_id: string }[];
+  courses: { id: string; title_ar: string; section_name: string; teacher_name_ar: string; teacher_id: string; class_section_id:string }[];
   timetable: {
     id: string;
     day_of_week: string;
@@ -30,6 +31,8 @@ interface AcademicOverview {
     course_title_ar: string;
     section_name: string;
     teacher_name_ar: string;
+    class_section_id:string;
+    teacher_id:string;
   }[];
 }
 
@@ -138,7 +141,7 @@ export default function SchoolPortalPage() {
         <SchoolManagement />
 
         {/* School Sections & Daily Bell Schedule */}
-        <section className="grid md:grid-cols-2 gap-6">
+        <section className="grid gap-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
               الشُعب الدراسية في المدرسة ({overview?.sections.length || 0})
@@ -175,34 +178,9 @@ export default function SchoolPortalPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
-              الجدول الدراسي اليومي للحصص المباشرة
-            </h3>
-            <div className="overflow-x-auto border rounded-lg">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-[#0B2D5B] text-white">
-                  <tr>
-                    <th className="p-2.5">الحصة</th>
-                    <th className="p-2.5">التوقيت</th>
-                    <th className="p-2.5">المادة والشعبة</th>
-                    <th className="p-2.5">معلم المدرسة</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview?.timetable.map((slot) => (
-                    <tr key={slot.id} className="border-b even:bg-slate-50">
-                      <td className="p-2.5 font-extrabold">الحصة {slot.period_number}</td>
-                      <td className="p-2.5 font-mono">{slot.start_time} - {slot.end_time}</td>
-                      <td className="p-2.5 font-bold text-[#0B2D5B]">{slot.course_title_ar}</td>
-                      <td className="p-2.5">{slot.teacher_name_ar}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </section>
+
+        {overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{void loadAll();}} />}
 
         {/* Live School Attendance Register */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">

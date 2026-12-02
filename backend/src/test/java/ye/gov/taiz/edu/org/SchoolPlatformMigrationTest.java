@@ -134,5 +134,27 @@ class SchoolPlatformMigrationTest {
         }
 
 
+
+        var timetable=new ye.gov.taiz.edu.academic.TimetableService(db,management,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var assigned=db.queryForList("""
+            SELECT c.id AS course_id,c.class_section_id,t.id AS teacher_id
+            FROM courses c JOIN teacher_assignments ta ON ta.course_id=c.id
+            JOIN teachers t ON t.id=ta.teacher_id AND t.school_id=c.school_id
+            JOIN users u ON u.id=t.user_id AND u.account_status='active'
+            JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_current
+            WHERE c.school_id=? AND c.is_active ORDER BY c.id LIMIT 1
+            """,principal.schoolId());
+        assertFalse(assigned.isEmpty());
+        var item=assigned.getFirst();
+        var payload=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload((UUID)item.get("class_section_id"),(UUID)item.get("course_id"),(UUID)item.get("teacher_id"),"thursday",8,"20:00","20:45");
+        var created=tx.execute(status->timetable.create(principal,payload));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM timetable_slots WHERE id=? AND school_id=?",Integer.class,created.get("id"),principal.schoolId()));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->timetable.create(principal,payload)));
+        var overlap=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",7,"20:30","21:00");
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->timetable.create(principal,overlap)));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->timetable.create(other,payload)));
+        var invalid=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",7,"25:00","26:00");
+        assertThrows(IllegalArgumentException.class,()->ye.gov.taiz.edu.academic.TimetableService.validate(invalid));
+
     }
 }
