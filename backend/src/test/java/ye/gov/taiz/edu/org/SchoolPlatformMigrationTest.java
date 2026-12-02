@@ -89,5 +89,25 @@ class SchoolPlatformMigrationTest {
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->ctl.download(other,id));
         tx.executeWithoutResult(status->ctl.remove(principal,id));
         assertFalse(ctl.list(principal).stream().anyMatch(b->id.equals(b.get("id"))));
+
+        var governor=db.queryForMap("SELECT id,tenant_id FROM users WHERE username='admin.taiz'");
+        var admin=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)governor.get("id"),"admin","اختبار","governorate_admin",(UUID)governor.get("tenant_id"),null,null);
+        var center=new ControlCenterController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var all=(java.util.List<?>)center.overview(admin).get("schools");
+        assertEquals(existing+1,all.size());
+        UUID districtId=db.queryForObject("SELECT district_id FROM schools WHERE id=?",UUID.class,school);
+        var director=new ye.gov.taiz.edu.security.TaizUserPrincipal(UUID.randomUUID(),"dir","اختبار","district_director",admin.tenantId(),districtId,null);
+        var scoped=(java.util.List<java.util.Map<String,Object>>)center.overview(director).get("schools");
+        assertFalse(scoped.isEmpty());
+        assertTrue(scoped.stream().allMatch(row->districtId.equals(row.get("district_id"))));
+        var outside=new ye.gov.taiz.edu.security.TaizUserPrincipal(UUID.randomUUID(),"other","اختبار","governorate_admin",UUID.randomUUID(),null,null);
+        assertTrue(((java.util.List<?>)center.overview(outside).get("schools")).isEmpty());
+        db.update("UPDATE schools SET status='pending' WHERE id=?",school);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->center.approve(school,director));
+        assertThrows(IllegalArgumentException.class,()->center.approve(school,outside));
+        tx.executeWithoutResult(status->center.approve(school,admin));
+        assertEquals("active",db.queryForObject("SELECT status FROM schools WHERE id=?",String.class,school));
+        assertThrows(IllegalArgumentException.class,()->center.approve(school,admin));
+
     }
 }

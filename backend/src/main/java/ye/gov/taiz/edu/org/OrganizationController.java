@@ -34,8 +34,8 @@ public class OrganizationController {
 
     public record CreateSchoolRequest(
             @NotNull UUID districtId,
-            @NotBlank String ministryCode,
-            @NotBlank String nameAr,
+            @NotBlank @jakarta.validation.constraints.Size(max=50) String ministryCode,
+            @NotBlank @jakarta.validation.constraints.Size(max=250) String nameAr,
             @NotBlank String schoolType,
             @NotBlank String educationStage
     ) {}
@@ -86,8 +86,8 @@ public class OrganizationController {
         SchoolEntity school = new SchoolEntity();
         school.setTenantId(principal.tenantId());
         school.setDistrictId(req.districtId());
-        school.setMinistryCode(req.ministryCode());
-        school.setNameAr(req.nameAr());
+        school.setMinistryCode(req.ministryCode().trim());
+        school.setNameAr(req.nameAr().trim());
         school.setSchoolType(req.schoolType());
         school.setEducationStage(req.educationStage());
         school.setStatus("governorate_admin".equals(principal.roleCode()) ? "active" : "pending");

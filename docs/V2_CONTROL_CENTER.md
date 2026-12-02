@@ -1,0 +1,5 @@
+# V2 central control center
+- Authenticated overview uses tenant and district scope on every school/district query. Principal accounts cannot call it. Counts are active registered accounts (not online users or enrolled students), provisioned studio workspaces (not live broadcasts), and stored book counts.
+- Governorate administrators may approve pending schools only, with scoped update and audit in a transaction; district/central operations can submit school registrations but cannot approve. No new suspension action is added because existing system-wide account/media enforcement is incomplete.
+- RTL responsive central dashboard: real metrics, search, district/status filtering, school summary, creation form, external registry, audit display. Unavailable data is not replaced with fabricated metrics.
+- Integration test exercises real PostgreSQL queries, district filtering, tenant isolation, and approval. Production requires full API authorization/RLS audit, load tests and browser acceptance. This change does not deploy or migrate any production service.
