@@ -15,6 +15,10 @@ import ye.gov.taiz.edu.security.JwtTokenProvider;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
+import ye.gov.taiz.edu.security.ActiveRoleService;
+import ye.gov.taiz.edu.security.TotpService;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,25 +31,33 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuditLogService auditLogService;
+    private final TotpService totp;
+    private final boolean requirePrivilegedMfa;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
-                          AuditLogService auditLogService) {
+                          AuditLogService auditLogService, TotpService totp,
+                          @Value("${taiz.security.require-privileged-mfa:true}") boolean requirePrivilegedMfa) {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.auditLogService = auditLogService;
+        this.totp=totp;
+        this.requirePrivilegedMfa=requirePrivilegedMfa;
     }
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password, String mfaCode) {}
 
     @PostMapping("/auth/login")
+    @Transactional
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req, HttpServletRequest httpReq) {
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
-                     "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code " +
+                     "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +
                      "JOIN user_roles ur ON ur.user_id = u.id " +
                      "JOIN roles r ON r.id = ur.role_id " +
-                     "WHERE u.username = :username LIMIT 1";
+                     "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
+                     "WHERE u.username = :username AND " + ActiveRoleService.VALID_SCOPE +
+                     " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery(sql)
@@ -85,11 +97,15 @@ public class AuthController {
             ));
         }
 
-        if (mfaEnabled && (req.mfaCode() == null || req.mfaCode().length() != 6)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
-                    "code", "MFA_REQUIRED",
-                    "message_ar", "يتطلب هذا الحساب الحساس إدخال رمز المصادقة الثنائية (MFA) المكون من 6 أرقام"
-            ));
+        if ((requirePrivilegedMfa && ActiveRoleService.privileged(roleCode)) || mfaEnabled) {
+            if (!mfaEnabled || row[10] == null) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code","MFA_SETUP_REQUIRED","message_ar","يجب تهيئة المصادقة الثنائية لهذا الحساب عبر المسؤول المخول"));
+            }
+            if (!totp.verifyAndConsume(userId,(String)row[10],req.mfaCode())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "code","MFA_INVALID","message_ar","رمز المصادقة غير صالح أو مستخدم مسبقاً"));
+            }
         }
 
         TaizUserPrincipal principal = new TaizUserPrincipal(

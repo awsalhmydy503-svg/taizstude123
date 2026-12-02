@@ -57,7 +57,9 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       TAIZ_CDN_BASE_URL: ${TAIZ_CDN_BASE_URL:-http://localhost:8888}
       TAIZ_WEBRTC_BASE_URL: ${TAIZ_WEBRTC_BASE_URL:-http://localhost:8889}
-      TAIZ_JWT_SECRET: ${TAIZ_JWT_SECRET:-TaizGovernorateMinistryOfEducationSuperSecretSigningKey2026ForProductionUseOnly!}
+      TAIZ_JWT_SECRET: ${TAIZ_JWT_SECRET:?Set a unique JWT secret}
+      TAIZ_MFA_ENCRYPTION_KEY: ${TAIZ_MFA_ENCRYPTION_KEY:-}
+      TAIZ_REQUIRE_PRIVILEGED_MFA: ${TAIZ_REQUIRE_PRIVILEGED_MFA:-true}
     ports:
       - "8080:8080"
 

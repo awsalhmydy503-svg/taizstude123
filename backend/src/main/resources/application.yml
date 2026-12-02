@@ -45,8 +45,11 @@ management:
       show-details: when_authorized
 
 taiz:
+  security:
+    mfa-key: ${TAIZ_MFA_ENCRYPTION_KEY:}
+    require-privileged-mfa: ${TAIZ_REQUIRE_PRIVILEGED_MFA:true}
   jwt:
-    secret: ${TAIZ_JWT_SECRET:TaizGovernorateMinistryOfEducationSuperSecretSigningKey2026ForProductionUseOnly!}
+    secret: ${TAIZ_JWT_SECRET}
     expiration-ms: 3600000
   streaming:
     cdn-base-url: ${TAIZ_CDN_BASE_URL:http://localhost:8888}

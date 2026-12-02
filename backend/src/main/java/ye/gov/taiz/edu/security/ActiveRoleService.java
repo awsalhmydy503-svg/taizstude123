@@ -1,0 +1,31 @@
+package ye.gov.taiz.edu.security;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import java.util.UUID;
+
+@Service
+public class ActiveRoleService {
+    public static final String VALID_SCOPE = """
+        ur.valid_from <= NOW() AND (ur.valid_until IS NULL OR ur.valid_until > NOW())
+        AND ((r.code IN ('governorate_admin','central_ops','exam_committee','noc_soc_engineer')
+              AND ur.scope_type='governorate' AND ur.scope_id=u.tenant_id)
+          OR (r.code IN ('district_director','supervisor') AND ur.scope_type='district' AND ur.scope_id=u.district_id)
+          OR (r.code IN ('school_principal','lecturer') AND ur.scope_type='school' AND ur.scope_id=u.school_id)
+          OR (r.code IN ('student','guardian') AND ur.scope_type='self' AND ur.scope_id=u.id))
+        """;
+    private final JdbcTemplate db;
+    public ActiveRoleService(JdbcTemplate db){this.db=db;}
+    public static boolean privileged(String role){return !"student".equals(role)&&!"guardian".equals(role);}
+    public boolean isActive(TaizUserPrincipal p) {
+        if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null)return false;
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM users u JOIN tenants ten ON ten.id=u.tenant_id
+              JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+              WHERE u.id=? AND u.tenant_id=? AND u.account_status='active' AND ten.is_active
+              AND u.district_id IS NOT DISTINCT FROM CAST(? AS uuid)
+              AND u.school_id IS NOT DISTINCT FROM CAST(? AS uuid) AND r.code=?
+              AND
+            """+VALID_SCOPE+")",Boolean.class,p.userId(),p.tenantId(),p.districtId(),p.schoolId(),p.roleCode()));
+    }
+}
