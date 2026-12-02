@@ -33,7 +33,7 @@ function SharedClassRoom({
   session: ClassroomSession | null;
   lowBwMode: boolean;
   isLive: boolean;
-  onStartLive: () => void;
+  onStartLive: () => Promise<void> | void;
 }) {
   const [joined, setJoined] = useState(false);
 
@@ -45,9 +45,9 @@ function SharedClassRoom({
   const displayName = session?.lecturer_name_ar || 'معلم';
   const resolutionConstraint = lowBwMode ? 360 : 720;
 
-  const jitsiUrl = `https://meet.jit.si/${safeRoom}#userInfo.displayName="${encodeURIComponent(
+  const jitsiUrl = `https://meet.ffmuc.net/${safeRoom}#userInfo.displayName="${encodeURIComponent(
     displayName
-  )}"&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.resolution=${resolutionConstraint}&config.prejoinPageEnabled=false`;
+  )}"&config.startWithAudioMuted=false&config.startWithVideoMuted=false&config.resolution=${resolutionConstraint}&config.prejoinPageEnabled=false&config.disableDeepLinking=true`;
 
   const handleJoinRoom = async () => {
     setJoined(true);
