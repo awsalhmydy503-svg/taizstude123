@@ -58,7 +58,7 @@ public class ExamController {
         if("student".equals(p.roleCode())){
             requireStudent(p);
             data=rows("SELECT e.id,e.exam_scope,e.title_ar,e.duration_minutes,e.total_marks,e.status,sub.name_ar,e.created_by,e.approved_by "+STUDENT_SCOPE+
-                " AND e.status='active' AND e.approved_by IS NOT NULL AND EXISTS(SELECT 1 FROM official_exam_items i WHERE i.exam_id=e.id) ORDER BY e.created_at DESC LIMIT 100",p.userId(),p.tenantId(),p.schoolId());
+                " AND e.status='active' AND e.approved_by IS NOT NULL AND e.opens_at IS NOT NULL AND EXISTS(SELECT 1 FROM official_exam_items i WHERE i.exam_id=e.id) ORDER BY e.created_at DESC LIMIT 100",p.userId(),p.tenantId(),p.schoolId());
         }else{
             data=rows("""
               SELECT e.id,e.exam_scope,e.title_ar,e.duration_minutes,e.total_marks,e.status,sub.name_ar,e.created_by,e.approved_by
@@ -110,11 +110,14 @@ public class ExamController {
         if(data.isEmpty())throw new TenantAccessException("الاختبار خارج نطاقك");
         var r=data.getFirst();
         if(Objects.equals(r[3],p.userId()))throw new TenantAccessException("لا يجوز لمنشئ الاختبار اعتماده بنفسه");
-        if(!List.of("governorate_admin","exam_committee","school_principal").contains(p.roleCode())||
+        if(!List.of("governorate_admin","school_principal").contains(p.roleCode())||
+           ("governorate_admin".equals(p.roleCode())&&!"central".equals(r[2]))||
            ("school_principal".equals(p.roleCode())&&(!"school".equals(r[2])||p.schoolId()==null||!Objects.equals(r[1],p.schoolId()))))
             throw new TenantAccessException("الاختبار خارج نطاق الاعتماد");
         if(!"under_review".equals(r[5]))throw new IllegalArgumentException("الاختبار ليس في مرحلة المراجعة");
         validatePaper(examId,paper(examId),(BigDecimal)r[6]);
+        if(rows("SELECT id,status FROM exams WHERE id=?1 AND opens_at>clock_timestamp() AND closes_at>=opens_at+make_interval(mins=>duration_minutes)",examId).isEmpty())
+            throw new IllegalArgumentException("موعد الاختبار غير صالح للاعتماد");
         if(update("UPDATE exams SET status='active',approved_by=?1 WHERE id=?2 AND status='under_review'",p.userId(),examId)!=1)
             throw new IllegalArgumentException("تغيرت حالة الاختبار");
         auditLogService.log(p.userId(),p.tenantId(),(UUID)r[1],"EXAM_APPROVED","exams",examId,"{}",null);
@@ -123,7 +126,7 @@ public class ExamController {
     private Object[] eligible(UUID id,TaizUserPrincipal p){
         requireStudent(p);
         var r=rows("SELECT e.id,e.title_ar,e.duration_minutes,e.total_marks,st.id,s.id,e.status "+STUDENT_SCOPE+
-            " AND e.id=?4 AND e.approved_by IS NOT NULL AND e.status='active' FOR UPDATE OF st",p.userId(),p.tenantId(),p.schoolId(),id);
+            " AND e.id=?4 AND e.approved_by IS NOT NULL AND e.status='active' AND e.opens_at<=clock_timestamp() AND e.closes_at IS NOT NULL FOR SHARE OF e FOR UPDATE OF st",p.userId(),p.tenantId(),p.schoolId(),id);
         if(r.isEmpty())throw new TenantAccessException("الاختبار غير متاح لقيدك الدراسي");
         return r.getFirst();
     }
@@ -144,9 +147,11 @@ public class ExamController {
         if(s==null){
             update("""
               INSERT INTO exam_sessions(exam_id,student_id,school_id,started_at,deadline_at,remaining_seconds)
-              VALUES (?1,?2,?3,NOW(),NOW()+make_interval(mins=>?4),?4*60)
+              SELECT ?1,?2,?3,clock_timestamp(),LEAST(e.closes_at,clock_timestamp()+make_interval(mins=>?4)),?4*60
+              FROM exams e WHERE e.id=?1 AND e.closes_at>clock_timestamp()
               """,examId,student,e[5],((Number)e[2]).intValue());
             s=session(examId,student);
+            if(s==null)throw new IllegalArgumentException("انتهت نافذة الاختبار");
         }
         if(!List.of("in_progress","interrupted_saved").contains(s[1]))throw new IllegalArgumentException("الجلسة مغلقة ولا يمكن إعادة فتحها");
         UUID sid=(UUID)s[0];int seconds=((Number)s[2]).intValue();
