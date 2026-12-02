@@ -38,7 +38,13 @@ export default function StudentPortalPage() {
   useEffect(() => {
     apiFetch<ClassroomSession[]>('/classrooms/my-schedule')
       .then(setSessions)
-      .catch((err) => setErrorMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)'));
+      .catch((err) =>
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)'
+        )
+      );
   }, []);
 
   async function handleJoinClass(sessionId: string, useLowBw: boolean) {
@@ -53,6 +59,14 @@ export default function StudentPortalPage() {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر دخول القاعة الصفية');
     }
   }
+
+  // توليد نفس معرّف غرفة البث المطابق لغرفة المعلم
+  const rawRoomKey =
+    joinedRoom?.room_code || joinedRoom?.session_id || 'default_class';
+  const safeRoom = `taiz_edu_${rawRoomKey}`.replace(/[^a-zA-Z0-9_]/g, '_');
+  const studentStreamUrl = `https://vdo.ninja/?view=${safeRoom}_teacher&solo&autostart${
+    lowBandwidth ? '&novideo=1' : ''
+  }`;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -72,6 +86,7 @@ export default function StudentPortalPage() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               const nextVal = !lowBandwidth;
               setLowBandwidth(nextVal);
@@ -81,7 +96,9 @@ export default function StudentPortalPage() {
             }}
             className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs shadow"
           >
-            {lowBandwidth ? '📶 وضع الإنترنت الضعيف: مفعّل (48 kbps صوت)' : '📶 التبديل لوضع الإنترنت الضعيف (48 kbps)'}
+            {lowBandwidth
+              ? '📶 وضع الإنترنت الضعيف: مفعّل (صوت فقط)'
+              : '📶 التبديل لوضع الإنترنت الضعيف (صوت فقط)'}
           </button>
         </div>
 
@@ -91,40 +108,73 @@ export default function StudentPortalPage() {
           </div>
         )}
 
-        {/* Active Classroom Live Player */}
+        {/* Active Classroom Live Video Player */}
         {joinedRoom && (
           <div className="rounded-2xl bg-[#071E3D] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/15 pb-3">
               <div>
-                <span className="text-xs font-bold text-emerald-300">✓ {joinedRoom.message_ar}</span>
+                <span className="text-xs font-bold text-emerald-300">
+                  ✓ {joinedRoom.message_ar}
+                </span>
                 <h3 className="text-xl font-extrabold mt-1">{joinedRoom.title_ar}</h3>
+                <p className="text-xs text-slate-300 font-mono">
+                  رمز القاعة: {joinedRoom.room_code}
+                </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
-                معدل البث: {joinedRoom.bitrate_kbps} kbps
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
+                  {lowBandwidth ? 'وضع الصوت فقط' : `معدل البث: ${joinedRoom.bitrate_kbps} kbps`}
+                </span>
+                <a
+                  href={studentStreamUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
+                >
+                  فتح البث في نافذة مستقلة ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setJoinedRoom(null)}
+                  className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold"
+                >
+                  مغادرة القاعة
+                </button>
+              </div>
             </div>
 
-            <div className="bg-black/40 rounded-xl p-6 border border-white/10 text-center space-y-3">
-              <div className="text-4xl">{lowBandwidth ? '🎙️' : '📺'}</div>
-              <div className="text-base font-bold text-[#E8C95A]">
-                {lowBandwidth
-                  ? 'وضع الصوت والسبورة التفاعلية فقط (مناسب لشبكات الجوال والريف في تعز)'
-                  : 'بث الفيديو التكيفي المباشر من قاعة المدرسة (LL-HLS)'}
-              </div>
-              <div className="text-xs font-mono text-slate-300 bg-black/50 p-2 rounded">
-                Stream Endpoint: {joinedRoom.active_stream_url}
-              </div>
+            <div className="relative w-full h-80 md:h-[450px] bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden">
+              <iframe
+                key={`${joinedRoom.session_id}-${lowBandwidth ? 'audio' : 'video'}`}
+                src={studentStreamUrl}
+                title="البث المباشر للحصة الدراسية"
+                className="w-full h-full border-0"
+                allow="autoplay; fullscreen; microphone; camera"
+                allowFullScreen
+              />
             </div>
+
+            <p className="text-xs text-slate-300 text-center">
+              {lowBandwidth
+                ? '🎙️ تم إيقاف الفيديو لتوفير الإنترنت، وتستمع الآن لصوت المعلم فقط.'
+                : '📺 إذا كانت الشاشة سوداء، فهذا يعني أن المعلم لم يشغّل الكاميرا أو مشاركة الشاشة بعد.'}
+            </p>
           </div>
         )}
 
         {/* List of Student's School Classes */}
         <div className="grid md:grid-cols-2 gap-5">
           {sessions.map((s) => (
-            <div key={s.session_id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div
+              key={s.session_id}
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3"
+            >
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
-                  {s.room_scope === 'central_shared' ? 'قاعة مركزية لمكتب التربية' : s.school_name_ar}
+                  {s.room_scope === 'central_shared'
+                    ? 'قاعة مركزية لمكتب التربية'
+                    : s.school_name_ar}
                 </span>
                 <span
                   className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
@@ -139,10 +189,12 @@ export default function StudentPortalPage() {
 
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">{s.title_ar}</h3>
               <p className="text-xs text-slate-600">
-                المعلم: <strong>{s.lecturer_name_ar}</strong> • الشعبة: <strong>{s.section_name}</strong>
+                المعلم: <strong>{s.lecturer_name_ar}</strong> • الشعبة:{' '}
+                <strong>{s.section_name}</strong>
               </p>
 
               <button
+                type="button"
                 onClick={() => handleJoinClass(s.session_id, lowBandwidth)}
                 className="w-full py-2.5 rounded-lg bg-[#168578] text-white font-extrabold text-sm hover:brightness-105 transition"
               >
