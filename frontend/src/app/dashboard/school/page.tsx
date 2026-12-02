@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
+import SchoolLibrary from '@/components/SchoolLibrary';
 import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
 interface EnrollmentReq {
@@ -297,6 +298,7 @@ export default function SchoolPortalPage() {
             </tbody>
           </table>
         </div>
+        <SchoolLibrary manage />
       </main>
     </div>
   );

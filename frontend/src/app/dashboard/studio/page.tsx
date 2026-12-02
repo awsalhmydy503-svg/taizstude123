@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
+import SchoolLibrary from '@/components/SchoolLibrary';
 
 interface ClassroomSession {
   session_id: string;
@@ -300,6 +301,7 @@ export default function TeacherBroadcastStudioPage() {
             </div>
           </div>
         </div>
+        <SchoolLibrary />
       </main>
     </div>
   );

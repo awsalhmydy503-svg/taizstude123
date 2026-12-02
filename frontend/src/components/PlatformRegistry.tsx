@@ -18,7 +18,7 @@ function Workspace({detail}:{detail:Detail}) {
         <p className="text-sm mt-2 text-slate-600">مساحة استوديو مهيأة؛ ربط غرف البث قيد التطوير.</p>
       </div>)}
     </div>
-    <p className="rounded-xl bg-slate-50 border p-4">{detail.libraryProvisioned?'تم إنشاء مساحة المكتبة المدرسية؛ إدارة الكتب والملفات قيد التطوير.':'لم يتم تهيئة المكتبة.'}</p>
+    <p className="rounded-xl bg-slate-50 border p-4">{detail.libraryProvisioned?'تم إنشاء المكتبة المدرسية؛ إدارة الكتب متاحة في بوابة المدرسة.':'لم يتم تهيئة المكتبة.'}</p>
   </div>;
 }
 

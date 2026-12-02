@@ -63,5 +63,31 @@ class SchoolPlatformMigrationTest {
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM school_platforms WHERE school_id=?",Integer.class,rolledBack));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM school_libraries WHERE school_id=?",Integer.class,rolledBack));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM school_studios WHERE school_id=?",Integer.class,rolledBack));
+
+        // Exercise V10 using seeded active users bound to their actual schools.
+        var principals=db.queryForList("""
+            SELECT u.id,u.tenant_id,u.school_id,u.district_id FROM users u
+            JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+            JOIN schools s ON s.id=u.school_id
+            WHERE r.code='school_principal' AND u.account_status='active' AND s.status='active'
+            ORDER BY u.id
+            """);
+        assertFalse(principals.isEmpty());
+        var a=principals.getFirst();
+        var principal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)a.get("id"),"test","اختبار","school_principal",(UUID)a.get("tenant_id"),(UUID)a.get("district_id"),(UUID)a.get("school_id"));
+        var ctl=new ye.gov.taiz.edu.library.SchoolLibraryController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        String grade=db.queryForObject("SELECT CASE education_stage WHEN 'secondary' THEN 'G10' ELSE 'G01' END FROM schools WHERE id=?",String.class,principal.schoolId());
+        byte[] bytes="%PDF-1.4 test fixture".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var file=new org.springframework.mock.web.MockMultipartFile("file","fixture.pdf","application/pdf",bytes);
+        UUID id=tx.execute(status -> {
+            try{return (UUID)ctl.upload(principal,"كتاب تجريبي","رياضيات",grade,1,file).getBody().get("id");}
+            catch(java.io.IOException e){throw new RuntimeException(e);}
+        });
+        assertTrue(ctl.list(principal).stream().anyMatch(b->id.equals(b.get("id"))));
+        assertArrayEquals(bytes,ctl.download(principal,id).getBody());
+        var other=new ye.gov.taiz.edu.security.TaizUserPrincipal(principal.userId(),"test","اختبار","school_principal",principal.tenantId(),principal.districtId(),school);
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->ctl.download(other,id));
+        tx.executeWithoutResult(status->ctl.remove(principal,id));
+        assertFalse(ctl.list(principal).stream().anyMatch(b->id.equals(b.get("id"))));
     }
 }
