@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
@@ -110,7 +111,8 @@ export default function SchoolPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#guardian-review","أولياء الأمور"],["#school-timetable","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -146,8 +148,8 @@ export default function SchoolPortalPage() {
         <OfficialExamAdmin />
         <LearningReports />
         <AccountReadiness />
-        <SchoolManagement />
-        <GuardianLinkReview />
+        <div id="school-management"><SchoolManagement /></div>
+        <div id="guardian-review"><GuardianLinkReview /></div>
 
         {/* School Sections & Daily Bell Schedule */}
         <section className="grid gap-6">
@@ -189,7 +191,7 @@ export default function SchoolPortalPage() {
 
         </section>
 
-        {overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{void loadAll();}} />}
+        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{void loadAll();}} />}</div>
 
         {/* Live School Attendance Register */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
@@ -284,7 +286,7 @@ export default function SchoolPortalPage() {
           </table>
         </div>
         <LessonVideos mode="principal" />
-        <SchoolLibrary manage />
+        <div id="school-library"><SchoolLibrary manage /></div>
       </main>
     </div>
   );

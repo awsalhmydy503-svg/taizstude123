@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
@@ -52,7 +53,7 @@ export default function StudentPortalPage() {
         setErrorMsg(
           err instanceof Error
             ? err.message
-            : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)'
+            : 'يرجى تسجيل الدخول بحساب الطالب'
         )
       );
   }, []);
@@ -82,7 +83,8 @@ export default function StudentPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
         <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
@@ -225,7 +227,7 @@ export default function StudentPortalPage() {
         <PracticeLearning />
         <StudyGuide />
         <div id="lesson-videos"><LessonVideos mode="student" /></div>
-        <SchoolLibrary />
+        <div id="student-library"><SchoolLibrary /></div>
       </main>
     </div>
   );

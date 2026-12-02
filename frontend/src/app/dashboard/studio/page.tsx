@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -236,7 +237,8 @@ export default function TeacherBroadcastStudioPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="استوديو المعلم" items={[["#official-exam-admin","إعداد الاختبارات"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/>
         <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
@@ -365,8 +367,8 @@ export default function TeacherBroadcastStudioPage() {
         <OfficialExamAdmin />
         <SchoolHomework teacher />
         <PracticeLearning teacher />
-        <LessonVideos mode="teacher" />
-        <SchoolLibrary />
+        <div id="teacher-videos"><LessonVideos mode="teacher" /></div>
+        <div id="teacher-library"><SchoolLibrary /></div>
       </main>
     </div>
   );

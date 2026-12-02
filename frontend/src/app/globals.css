@@ -34,3 +34,32 @@ h1, h2, h3, h4 { font-weight: 800; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* V2 presentation-ready identity and compact, accessible navigation */
+.teds-header {position:relative;z-index:50;color:#fff;background:#0B2D5B;border-bottom:2px solid #D4AF37;box-shadow:0 4px 18px #071e3d14}
+.teds-header-inner {max-width:80rem;margin:auto;padding:.55rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.teds-identity-bar {background:#071E3D;color:#F3D778;font-size:.72rem;font-weight:700}
+.teds-brand-row {min-height:76px;flex-wrap:wrap;padding-block:.9rem}
+.teds-official-emblem {width:64px;height:55px;background:white;border:1px solid #D4AF37;border-radius:12px;padding:4px;flex-shrink:0}
+.teds-navigation {background:white;color:#0B2D5B}
+.teds-nav-link {padding:.55rem .85rem;border-radius:.6rem;font-size:.85rem;font-weight:700}
+.teds-nav-link:hover,.teds-nav-link[aria-current=page] {background:#e8eff7;color:#0B2D5B}
+.teds-nav-button {border:1px solid #a9b9cd;border-radius:.65rem;padding:.5rem .7rem;font-size:.75rem;font-weight:700}
+.teds-header-login {background:#D4AF37;color:#071E3D;border-radius:.8rem;padding:.65rem .9rem;font-size:.8rem;font-weight:800}
+.teds-skip {position:absolute;top:-100px;right:12px;background:#fff;color:#0B2D5B;padding:10px;z-index:100}
+.teds-skip:focus {top:10px}
+.teds-brand-hero {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;padding:1.5rem;border:1px solid #ffffff29;border-radius:2rem;background:radial-gradient(circle at center,#ffffff17,transparent 70%)}
+.teds-hero-secondary {display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #ffffff80;border-radius:12px;padding:.7rem 1.1rem;font-weight:700;font-size:.9rem}
+.teds-hero-secondary:hover {background:#ffffff18}
+.teds-strategy {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:1.25rem;border:1px solid #dbe5ef;border-radius:24px;background:#fff}
+.teds-strategy>div:first-child {grid-column:1/-1}
+.teds-stat {display:flex;flex-direction:column;gap:.25rem;padding:.9rem;border-right:3px solid #D4AF37;background:#f4f7fb;border-radius:12px}
+.teds-stat strong {font-size:clamp(1.3rem,3vw,2.2rem);color:#0B2D5B;line-height:1.2;font-variant-numeric:tabular-nums}
+.teds-stat span {font-size:.8rem;color:#475569}
+.teds-panel {box-shadow:0 4px 18px #0b2d5b08}
+.teds-workspace-nav {display:grid;gap:1rem;background:white;border:1px solid #dbe5ef;border-radius:18px;padding:1.25rem;border-inline-start:4px solid #D4AF37}
+.teds-shortcut {display:flex;align-items:center;gap:.7rem;border:1px solid #dbe5ef;background:#f8fafc;border-radius:10px;padding:.65rem .85rem;font-size:.8rem;font-weight:700;color:#0B2D5B}
+.teds-shortcut:hover {border-color:#16A085;background:#e9f6f3}
+[id] {scroll-margin-top:1rem}
+@media(min-width:768px){.teds-strategy{grid-template-columns:repeat(4,minmax(0,1fr))}.teds-workspace-nav{grid-template-columns:minmax(160px,1fr) 3fr;align-items:center}}
+@media(max-width:639px){.teds-brand-row {gap:.5rem}.teds-brand-row>div:last-child{margin-inline-start:auto}.teds-official-emblem{width:49px;height:43px}.teds-header-inner{padding-inline:.8rem}}

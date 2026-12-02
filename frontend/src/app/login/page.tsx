@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
+  const [showPassword,setShowPassword]=useState(false);
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +75,9 @@ export default function LoginPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="max-w-2xl w-full bg-white rounded-2xl border-2 border-[#D4AF37] p-6 shadow-xl space-y-5">
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto grid lg:grid-cols-2 items-stretch gap-0 px-4 py-8 md:py-12">
+        <aside className="hidden lg:flex flex-col justify-center gap-6 bg-[#0B2D5B] text-white rounded-r-3xl border-y border-r border-[#D4AF37] p-12"><img src="/images/taiz-digital-mark.svg" alt="علامة المنصة" className="w-32 h-32"/><h2 className="text-4xl font-extrabold leading-tight">مدرستك الرقمية<br/><span className="text-[#F3D778]">أينما كنت</span></h2><p className="text-blue-100 leading-8">بوابة موحدة تربط الطالب والمعلم والأسرة وإدارة المدرسة في منظومة تعليمية واحدة.</p><p className="text-sm text-[#F3D778]">معاً .. نبني جيلاً متعلماً ومبدعاً</p></aside>
+        <div className="w-full bg-white rounded-3xl lg:rounded-r-none border border-slate-200 p-6 md:p-10 shadow-lg space-y-5">
           <div className="text-center space-y-2">
             <img
               src="/images/official-emblem.jpg"
@@ -87,7 +89,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-bold">
+            <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-bold">
               {error}
             </div>
           )}
@@ -98,6 +100,7 @@ export default function LoginPage() {
               <input
                 type="text"
                 required
+                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
@@ -106,13 +109,15 @@ export default function LoginPage() {
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
               <input
-                type="password"
+                type={showPassword?"text":"password"}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
+            <button type="button" className="text-xs font-bold text-[#0B2D5B] underline" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</button>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 رمز المصادقة الثنائية من تطبيق المصادقة (للحسابات المفعلة والإدارية)

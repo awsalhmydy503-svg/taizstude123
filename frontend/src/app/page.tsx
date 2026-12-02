@@ -23,6 +23,7 @@ interface School {
 export default function HomePage() {
   const [districts, setDistricts] = useState<District[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
+  const [search,setSearch]=useState('');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [fullNameAr, setFullNameAr] = useState('');
   const [schoolId, setSchoolId] = useState('');
@@ -40,20 +41,21 @@ export default function HomePage() {
         if (!active) return;
         setDistricts(d);
         setSchools(s);
-        setSchoolId(s[0]?.id || '');
+        setSchoolId('');
         setDirectoryState('ready');
       }).catch(() => { if (active) setDirectoryState('error'); });
     return () => { active = false; };
   }, []);
 
-  const filteredSchools = selectedDistrict
-    ? schools.filter((s) => s.districtId === selectedDistrict)
-    : schools;
+  const availableSchools=schools.filter(s=>s.status==='active'&&(!selectedDistrict||s.districtId===selectedDistrict));
+  const filteredSchools=availableSchools.filter(s=>!search.trim()||s.nameAr.includes(search.trim())||s.ministryCode.toLowerCase().includes(search.trim().toLowerCase()));
+  const chosenSchool=availableSchools.find(s=>s.id===schoolId);
+  const grades=Array.from({length:12},(_,i)=>i+1).filter(n=>!chosenSchool||chosenSchool.educationStage==='combined'||(chosenSchool.educationStage==='basic'&&n<=9)||(chosenSchool.educationStage==='secondary'&&n>=10));
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
-    if (!schoolId || submitting) return;
+    if (!chosenSchool || !grades.includes(Number(gradeCode.slice(1))) || submitting) return;
     setSubmitting(true);
     try {
       const res = await apiFetch<{ message_ar: string }>('/enrollment-requests', {
@@ -81,26 +83,20 @@ export default function HomePage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
 
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
         <section className="teds-hero">
           <div className="space-y-5 relative z-10">
             <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
             <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">تعليم رقمي<br /><span className="text-[#F3D778]">لمستقبل أفضل</span></h2>
             <p className="text-blue-50 max-w-xl leading-8">الإدارة العامة للمنصة الإلكترونية — منظومة موحدة لإدارة المدارس الرقمية، ودعم استمرارية التعليم والتعلم في جميع المراحل.</p>
-            <Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link>
+            <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
           <div className="teds-hero-art" aria-hidden="true">
-            <svg viewBox="0 0 300 240" fill="none" className="w-full max-w-xs mx-auto">
-              <circle cx="150" cy="120" r="104" stroke="#D4AF37" strokeOpacity=".5" strokeWidth="1"/>
-              <circle cx="150" cy="120" r="87" fill="white" fillOpacity=".06"/>
-              <path d="M150 168C120 140 83 138 48 145V74C87 65 121 76 150 100C179 76 213 65 252 74V145C217 138 180 140 150 168Z" fill="#F8FAFC" stroke="#D4AF37" strokeWidth="4" strokeLinejoin="round"/>
-              <path d="M150 100V168M67 94C91 91 117 100 133 112M67 113C91 110 117 119 133 131M167 112C184 100 209 91 233 94M167 131C184 119 209 110 233 113" stroke="#0B2D5B" strokeWidth="3" strokeLinecap="round"/>
-              <path d="M48 160C89 152 122 157 150 181C178 157 211 152 252 160" stroke="#D4AF37" strokeWidth="5" strokeLinecap="round"/>
-              <path d="M150 30L157 47L175 50L162 62L165 80L150 71L135 80L138 62L125 50L143 47Z" fill="#D4AF37"/>
-            </svg>
+            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xl font-extrabold text-white">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
+        <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
         <section aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
           <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
@@ -138,7 +134,7 @@ export default function HomePage() {
               onChange={(e) => {
                 const district = e.target.value;
                 setSelectedDistrict(district);
-                setSchoolId(schools.find(s => !district || s.districtId === district)?.id || '');
+                setSchoolId('');
               }}
               className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold"
             >
@@ -150,6 +146,8 @@ export default function HomePage() {
               ))}
             </select>
 
+            <label className="block text-sm font-bold">ابحث باسم المدرسة أو رمزها<input value={search} onChange={e=>setSearch(e.target.value)} className="w-full border rounded-lg px-3 py-2 mt-1" placeholder="اسم المدرسة أو الرمز الوزاري"/></label>
+            <p className="text-xs text-slate-600">{directoryState==="ready"?filteredSchools.length+" مدرسة نشطة مطابقة":"—"}</p>
             <div className="overflow-x-auto border rounded-lg max-h-72">
               <table className="w-full text-sm text-right">
                 <thead className="bg-[#0B2D5B] text-white">
@@ -196,16 +194,19 @@ export default function HomePage() {
                 required
                 value={fullNameAr}
                 onChange={(e) => setFullNameAr(e.target.value)}
+                aria-label="اسم الطالب الرباعي الكامل"
+                maxLength={250}
                 placeholder="اسم الطالب الرباعي الكامل"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               />
               <select
                 required
                 value={schoolId}
-                onChange={(e) => setSchoolId(e.target.value)}
+                onChange={(e) => {const id=e.target.value;setSchoolId(id);const s=availableSchools.find(x=>x.id===id);setGradeCode(s?.educationStage==='secondary'?'G10':'G01');}}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               >
-                {filteredSchools.map((s) => (
+                <option value="">اختر المدرسة</option>
+                {availableSchools.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.nameAr} ({s.ministryCode})
                   </option>
@@ -217,21 +218,15 @@ export default function HomePage() {
                   onChange={(e) => setGradeCode(e.target.value)}
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
                 >
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <option key={i + 1} value={`G0${i + 1}`}>الصف {i + 1} الأساسي</option>
-                  ))}
-                  <option value="G07">الصف السابع الأساسي</option>
-                  <option value="G08">الصف الثامن الأساسي</option>
-                  <option value="G09">الصف التاسع الأساسي</option>
-                  <option value="G10">الصف الأول الثانوي</option>
-                  <option value="G11">الصف الثاني الثانوي</option>
-                  <option value="G12">الصف الثالث الثانوي</option>
+                  {grades.map(n=><option key={n} value={'G'+String(n).padStart(2,'0')}>{n<=9?'الصف '+n+' الأساسي':'الصف '+(n-9)+' الثانوي'}</option>)}
                 </select>
                 <input
                   type="tel"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  aria-label="رقم الهاتف"
+                  maxLength={30}
                   placeholder="رقم الهاتف (77xxxxxxx)"
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
                 />
@@ -240,6 +235,8 @@ export default function HomePage() {
                 type="text"
                 value={guardianName}
                 onChange={(e) => setGuardianName(e.target.value)}
+                aria-label="اسم ولي الأمر"
+                maxLength={250}
                 placeholder="اسم ولي الأمر (لربط الحساب الأسري بعد التحقق)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               />

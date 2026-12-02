@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 
 interface ExamSummary {
@@ -154,7 +155,7 @@ export default function SecureExamsPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">منظومة الاختبارات المركزية والمدرسية</span>
           <h2 className="text-2xl font-extrabold mt-1">بوابة الاختبارات الإلكترونية وحفظ الإجابات</h2>
@@ -288,7 +289,10 @@ export default function SecureExamsPortalPage() {
             </table>
           </div>
         </section>
+        <ExamManagementEntry />
       </main>
     </div>
   );
 }
+
+function ExamManagementEntry(){const [role,setRole]=useState('');useEffect(()=>{try{setRole(JSON.parse(localStorage.getItem('taiz_edu_user')||'{}').role_code||'');}catch{}},[]);return ['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:null;}
