@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
@@ -146,6 +147,7 @@ export default function SchoolPortalPage() {
 
         <SchoolWorkspace />
         <OfficialExamAdmin />
+        <InspectionFollowups mode="school"/>
         <LearningReports />
         <AccountReadiness />
         <div id="school-management"><SchoolManagement /></div>

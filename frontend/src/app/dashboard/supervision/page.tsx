@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import InspectionFollowups from '@/components/InspectionFollowups';
 import LearningReports from '@/components/LearningReports';
 import { apiFetch } from '@/lib/api';
 
@@ -220,6 +221,7 @@ export default function SupervisionPortalPage() {
             </div>
           ))}
         </section>
+        <InspectionFollowups mode="supervisor"/>
         <LearningReports />
       </main>
     </div>

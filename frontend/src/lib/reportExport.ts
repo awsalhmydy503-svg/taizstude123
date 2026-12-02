@@ -3,7 +3,7 @@ export type Cell=string|number|null;
 export function csvCell(value:Cell):string{
  if(value===null)return '""';
  if(typeof value==='number')return Number.isFinite(value)?String(value):'""';
- const safe=/^[\s\u0000-\u001f]*[=+\-@]/u.test(value)||/^[\t\r\n]/u.test(value)?"'"+value:value;
+ const safe=/^[\s\u0000-\u001f]*[=+\-@]/.test(value)||/^[\t\r\n]/.test(value)?"'"+value:value;
  return '"'+safe.replace(/"/g,'""')+'"';
 }
 export function reportCsv(rows:Cell[][]):string{
