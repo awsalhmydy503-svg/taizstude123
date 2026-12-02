@@ -27,11 +27,13 @@ public class AcademicController {
     private final AuditLogService auditLogService;
     private final SchoolManagementController management;
     private final TimetableService timetableService;
+    private final LessonSchedulingService scheduling;
 
-    public AcademicController(AuditLogService auditLogService, SchoolManagementController management,TimetableService timetableService) {
+    public AcademicController(AuditLogService auditLogService, SchoolManagementController management,TimetableService timetableService,LessonSchedulingService scheduling) {
         this.auditLogService = auditLogService;
         this.management=management;
         this.timetableService=timetableService;
+        this.scheduling=scheduling;
     }
 
     public record CreateSectionPayload(@NotBlank String gradeCode, @NotBlank String sectionName) {}
@@ -206,5 +208,13 @@ public class AcademicController {
             @Valid @RequestBody CreateTimetableSlotPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(timetableService.create(principal,payload));
+    }
+
+    public record ScheduleLesson(@NotNull java.time.LocalDate date){}
+    @PostMapping("/timetable/{id}/schedule")
+    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    public Map<String,Object> scheduleLesson(@PathVariable UUID id,@Valid @RequestBody ScheduleLesson req,
+            @AuthenticationPrincipal TaizUserPrincipal principal){
+        return scheduling.schedule(principal,id,req.date());
     }
 }

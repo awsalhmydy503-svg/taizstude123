@@ -156,5 +156,19 @@ class SchoolPlatformMigrationTest {
         var invalid=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",7,"25:00","26:00");
         assertThrows(IllegalArgumentException.class,()->ye.gov.taiz.edu.academic.TimetableService.validate(invalid));
 
+
+        var scheduling=new ye.gov.taiz.edu.academic.LessonSchedulingService(db,management,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        UUID slot=(UUID)created.get("id");
+        var next=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Aden")).with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.THURSDAY));
+        // Keep the seeded academic year valid for deterministic CI runs in later calendar years.
+        db.update("UPDATE academic_years SET end_date=GREATEST(end_date,?),start_date=LEAST(start_date,?) WHERE tenant_id=? AND is_current",next,next,principal.tenantId());
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->scheduling.schedule(principal,slot,next.minusDays(1))));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->scheduling.schedule(other,slot,next)));
+        var session=tx.execute(status->scheduling.schedule(principal,slot,next));
+        assertEquals("scheduled",session.get("session_status"));
+        assertEquals(session.get("session_id"),tx.execute(status->scheduling.schedule(principal,slot,next)).get("session_id"));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM live_sessions WHERE timetable_slot_id=? AND lesson_date=?",Integer.class,slot,next));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id WHERE ls.id=? AND vc.school_id=? AND vc.lecturer_id=? AND ls.actual_start IS NULL",Integer.class,session.get("session_id"),principal.schoolId(),payload.teacherId()));
+
     }
 }

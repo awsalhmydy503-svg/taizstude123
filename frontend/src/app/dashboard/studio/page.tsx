@@ -12,6 +12,8 @@ interface ClassroomSession {
   room_scope: string;
   title_ar: string;
   session_status: string;
+  scheduled_start: string;
+  scheduled_end: string;
   school_name_ar: string;
   section_name: string;
   lecturer_name_ar: string;
@@ -136,6 +138,7 @@ export default function TeacherBroadcastStudioPage() {
     try {
       const data = await apiFetch<ClassroomSession[]>('/classrooms/my-schedule');
       setSessions(data);
+      if (data.length === 0) setActiveSession(null);
       if (data.length > 0) {
         setActiveSession((prev) => {
           if (!prev) return data[0];
@@ -284,9 +287,10 @@ export default function TeacherBroadcastStudioPage() {
                     }`}
                   >
                     <div className="font-bold">{s.title_ar}</div>
+                    <p className="text-xs">{new Date(s.scheduled_start).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p>
                     <div className="flex justify-between text-slate-300">
                       <span>{s.section_name}</span>
-                      <span className="font-bold text-[#E8C95A]">{s.session_status}</span>
+                      <span className="font-bold text-[#E8C95A]">{s.session_status==='live'?'مفتوحة':'مجدولة'}</span>
                     </div>
                   </div>
                 ))}

@@ -62,7 +62,8 @@ public class StreamingClassroomController {
                        COALESCE(cs.section_name, 'عام لجميع المدارس') AS section_name,
                        u.full_name_ar AS lecturer_name,
                        vc.school_id, vc.class_section_id,
-                       CASE WHEN g.sort_order BETWEEN 1 AND 6 THEN 'primary' WHEN g.sort_order BETWEEN 7 AND 9 THEN 'middle' WHEN g.sort_order BETWEEN 10 AND 12 THEN 'secondary' ELSE 'shared' END
+                       CASE WHEN g.sort_order BETWEEN 1 AND 6 THEN 'primary' WHEN g.sort_order BETWEEN 7 AND 9 THEN 'middle' WHEN g.sort_order BETWEEN 10 AND 12 THEN 'secondary' ELSE 'shared' END,
+                       ls.scheduled_start,ls.scheduled_end
                 FROM live_sessions ls
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
                 LEFT JOIN schools sc ON sc.id = vc.school_id
@@ -70,7 +71,7 @@ public class StreamingClassroomController {
                 LEFT JOIN grades g ON g.id = cs.grade_id
                 JOIN teachers t ON t.id = vc.lecturer_id
                 JOIN users u ON u.id = t.user_id
-                WHERE u.tenant_id = :tid AND (
+                WHERE u.tenant_id = :tid AND ls.session_status IN ('scheduled','live') AND (ls.session_status='live' OR ls.scheduled_end>NOW()) AND (
                     (:role = 'lecturer' AND t.user_id = :uid AND (vc.school_id = :schoolId OR vc.room_scope = 'central_shared'))
                     OR (:role = 'school_principal' AND vc.school_id = :schoolId)
                     OR (:role = 'student' AND (vc.room_scope = 'central_shared' OR
@@ -109,7 +110,9 @@ public class StreamingClassroomController {
                     Map.entry("lecturer_name_ar", r[9]),
                     Map.entry("school_id", r[10] != null ? r[10] : ""),
                     Map.entry("class_section_id", r[11] != null ? r[11] : ""),
-                    Map.entry("studio_stage", r[12])
+                    Map.entry("studio_stage", r[12]),
+                    Map.entry("scheduled_start",r[13].toString()),
+                    Map.entry("scheduled_end",r[14].toString())
             ));
         }
         return result;
@@ -227,9 +230,9 @@ public class StreamingClassroomController {
         Object[] room = requireSessionManager(sessionId, principal);
         String roomCode = (String) room[0];
         String titleAr = (String) room[1];
-        int changed=em.createNativeQuery("UPDATE live_sessions SET session_status='live', actual_start=NOW() WHERE id=:id AND session_status='scheduled'")
+        int changed=em.createNativeQuery("UPDATE live_sessions SET session_status='live', actual_start=NOW() WHERE id=:id AND session_status='scheduled' AND scheduled_start<=NOW()+INTERVAL '15 minutes' AND scheduled_end>NOW()")
                 .setParameter("id",sessionId).executeUpdate();
-        if (changed!=1 && !"live".equals(room[2])) throw new IllegalArgumentException("لا يمكن بدء حصة منتهية أو ملغاة");
+        if (changed!=1 && !"live".equals(room[2])) throw new IllegalArgumentException("لا يمكن بدء الحصة خارج موعدها؛ يسمح بالبدء قبل الموعد بخمس عشرة دقيقة");
 
         return ResponseEntity.ok(Map.of(
                 "session_id", sessionId,
@@ -237,7 +240,7 @@ public class StreamingClassroomController {
                 "title_ar", titleAr,
                 "session_status", "live",
                 "hls_ingest_endpoint", cdnBaseUrl + "/live/" + roomCode + "/master.m3u8",
-                "message_ar", "تم بدء البث المباشر للحصة بنجاح وإشعار طلاب الشعبة"
+                "message_ar", "تم فتح جلسة الحصة في النظام؛ شغّل الكاميرا أو مشاركة الشاشة من الاستوديو"
         ));
     }
 

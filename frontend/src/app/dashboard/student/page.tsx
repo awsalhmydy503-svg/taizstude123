@@ -12,6 +12,8 @@ interface ClassroomSession {
   room_scope: string;
   title_ar: string;
   session_status: string;
+  scheduled_start: string;
+  scheduled_end: string;
   school_name_ar: string;
   section_name: string;
   lecturer_name_ar: string;
@@ -184,7 +186,7 @@ export default function StudentPortalPage() {
                       : 'bg-slate-100 text-slate-700'
                   }`}
                 >
-                  {s.session_status === 'live' ? '● مباشر الآن' : 'مجدولة'}
+                  {s.session_status === 'live' ? '● جلسة مفتوحة' : 'مجدولة'}
                 </span>
               </div>
 
@@ -194,12 +196,14 @@ export default function StudentPortalPage() {
                 <strong>{s.section_name}</strong>
               </p>
 
+              <p className="text-xs text-slate-600">{new Date(s.scheduled_start).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p>
               <button
                 type="button"
+                disabled={s.session_status!=='live'}
                 onClick={() => handleJoinClass(s.session_id, lowBandwidth)}
                 className="w-full py-2.5 rounded-lg bg-[#168578] text-white font-extrabold text-sm hover:brightness-105 transition"
               >
-                ▶ دخول قاعة الدرس وتسجيل الحضور
+                {s.session_status==='live'?'دخول قاعة الدرس وتسجيل الحضور':'بانتظار بدء المعلم'}
               </button>
             </div>
           ))}
