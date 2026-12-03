@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 
 interface ExamSummary {
@@ -43,109 +44,130 @@ interface PublishedResult {
 }
 
 export default function SecureExamsPortalPage() {
+  const [role,setRole]=useState<string|null>(null);
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [activeSession, setActiveSession] = useState<ExamSessionData | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [remainingSec, setRemainingSec] = useState<number>(2700);
-  const [powerOutageSimulated, setPowerOutageSimulated] = useState(false);
+  const [busy,setBusy]=useState(false);
+  const [online,setOnline]=useState(true);
+  const draft=useRef<Record<string,string>>({});
+  const deadline=useRef(0);
+  const inFlight=useRef(false);
+  const operationLock=useRef(false);
+  const [syncBusy,setSyncBusy]=useState(false);
+  const submitted=useRef(false);
+  const dirty=useRef(false);
   const [heartbeatStatus, setHeartbeatStatus] = useState<string>('جاهز للحفظ اللحظي');
   const [results, setResults] = useState<PublishedResult[]>([]);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
 
   async function loadData() {
     try {
-      const list = await apiFetch<ExamSummary[]>('/exams');
+      const list = await apiFetch<ExamSummary[]>('/exams',{cache:'no-store'});
       setExams(list);
-      const resList = await apiFetch<PublishedResult[]>('/results').catch(() => []);
+      const resList = await apiFetch<PublishedResult[]>('/results',{cache:'no-store'}).catch(() => []);
       setResults(resList);
     } catch (err: unknown) {
-      setBannerMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)');
+      setBannerMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب');
     }
   }
 
   useEffect(() => {
-    loadData();
+    try{setRole(JSON.parse(localStorage.getItem('taiz_edu_user')||'{}').role_code||'');}catch{setRole('');}
   }, []);
+  useEffect(()=>{if(role==='student')void loadData();},[role]);
 
-  useEffect(() => {
-    if (!activeSession || powerOutageSimulated) return;
-    const timer = setInterval(() => {
-      setRemainingSec((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [activeSession, powerOutageSimulated]);
-
-  async function handleStartOrResume(examId: string) {
-    setBannerMsg(null);
-    setPowerOutageSimulated(false);
-    try {
-      const sess = await apiFetch<ExamSessionData>(`/exams/${examId}/start`, { method: 'POST' });
-      setActiveSession(sess);
-      setRemainingSec(sess.remaining_seconds);
-      setAnswers(sess.saved_answers || {});
-      setBannerMsg(sess.message_ar);
-    } catch (err: unknown) {
-      setBannerMsg(err instanceof Error ? err.message : 'تعذر بدء الاختبار');
-    }
+  useEffect(()=>{
+    const update=()=>setOnline(navigator.onLine);
+    update();window.addEventListener('online',update);window.addEventListener('offline',update);
+    return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+  },[]);
+  function payload(values:Record<string,string>){
+    return Object.entries(values).map(([questionVersionId,selectedOption])=>({questionVersionId,selectedOption}));
   }
-
-  async function handleSelectAnswer(qvid: string, optKey: string) {
-    const updated = { ...answers, [qvid]: optKey };
-    setAnswers(updated);
-    localStorage.setItem(`taiz_exam_${activeSession?.exam_id}`, JSON.stringify(updated));
-
-    if (!activeSession || powerOutageSimulated) {
-      setHeartbeatStatus('⚠️ محفوظ محلياً أثناء انقطاع الاتصال (سيُزامن فور العودة)');
-      return;
-    }
-
-    try {
-      const payload = Object.entries(updated).map(([questionVersionId, selectedOption]) => ({
-        questionVersionId,
-        selectedOption,
-      }));
-      await apiFetch(`/exams/${activeSession.exam_id}/sessions/heartbeat`, {
-        method: 'POST',
-        body: JSON.stringify({ answers: payload, remainingSeconds: remainingSec }),
-      });
-      setHeartbeatStatus('✓ تم الحفظ التلقائي في خادم الاختبارات الآن');
-    } catch {
-      setHeartbeatStatus('⚠️ محفوظ محلياً — تعذر الوصول للخادم مؤقتاً');
-    }
+  function storageKey(session:ExamSessionData){return 'taiz_exam_draft_v2_'+session.session_id;}
+  function cache(session:ExamSessionData){
+    try{sessionStorage.setItem(storageKey(session),JSON.stringify({answers:draft.current,dirty:dirty.current}));return true;}catch{return false;}
   }
-
-  async function handleSubmitExam() {
-    if (!activeSession) return;
-    try {
-      const payload = Object.entries(answers).map(([questionVersionId, selectedOption]) => ({
-        questionVersionId,
-        selectedOption,
-      }));
-      const res = await apiFetch<{ final_score: number; message_ar: string }>(
-        `/exams/${activeSession.exam_id}/submit`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ answers: payload }),
+  async function sync(session:ExamSessionData){
+    if(inFlight.current||operationLock.current||submitted.current||!navigator.onLine||deadline.current<=Date.now())return;
+    inFlight.current=true;setSyncBusy(true);
+    const snapshot={...draft.current};const stamp=JSON.stringify(snapshot);
+    try{
+      const res=await apiFetch<{remaining_seconds:number}>(`/exams/${session.exam_id}/sessions/heartbeat`,{method:'POST',body:JSON.stringify({answers:payload(snapshot)})});
+      if(submitted.current)return;
+      deadline.current=Date.now()+res.remaining_seconds*1000;
+      if(JSON.stringify(draft.current)===stamp){dirty.current=false;cache(session);setHeartbeatStatus('تم تأكيد حفظ الإجابات في الخادم');}
+      else setHeartbeatStatus('توجد تغييرات تنتظر المزامنة');
+    }catch{if(!submitted.current)setHeartbeatStatus('لم يؤكد الخادم الحفظ؛ ستتم إعادة المحاولة أثناء الوقت المتاح');}
+    finally{inFlight.current=false;setSyncBusy(false);}
+  }
+  useEffect(()=>{
+    if(!activeSession)return;
+    const session=activeSession;
+    const timer=window.setInterval(()=>setRemainingSec(Math.max(0,Math.floor((deadline.current-Date.now())/1000))),1000);
+    const retry=window.setInterval(()=>{void sync(session);},5000);
+    const reconnect=()=>{void sync(session);};
+    window.addEventListener('online',reconnect);
+    return()=>{window.clearInterval(timer);window.clearInterval(retry);window.removeEventListener('online',reconnect);};
+  },[activeSession]);
+  async function handleStartOrResume(examId:string){
+    if(operationLock.current||busy||activeSession||inFlight.current||!navigator.onLine||!exams.some(e=>e.id===examId&&e.status==='active'))return;
+    operationLock.current=true;setBusy(true);setBannerMsg(null);
+    try{
+      const sess=await apiFetch<ExamSessionData>(`/exams/${examId}/start`,{method:'POST'});
+      const valid=new Map(sess.questions.map(q=>[q.question_version_id,new Set(q.options.map(o=>o.key))]));
+      let restored:Record<string,string>={};
+      try{
+        const stored=JSON.parse(sessionStorage.getItem(storageKey(sess))||'null');
+        if(stored?.dirty&&stored.answers&&typeof stored.answers==='object'){
+          for(const [id,v] of Object.entries(stored.answers))if(typeof v==='string'&&valid.get(id)?.has(v))restored[id]=v;
         }
-      );
-      setBannerMsg(`${res.message_ar} — الدرجة المستحقة: ${res.final_score} من ${activeSession.total_marks}`);
-      setActiveSession(null);
-      loadData();
-    } catch (err: unknown) {
-      setBannerMsg(err instanceof Error ? err.message : 'تعذر تسليم الاختبار');
-    }
+      }catch{}
+      const merged={...sess.saved_answers,...restored};
+      draft.current=merged;dirty.current=Object.keys(restored).length>0;submitted.current=false;
+      deadline.current=Date.now()+sess.remaining_seconds*1000;
+      setRemainingSec(sess.remaining_seconds);setAnswers(merged);setActiveSession(sess);
+      setHeartbeatStatus(dirty.current?'تم استعادة مسودة محلية غير مؤكدة':'تم استعادة الإجابات التي أكد الخادم حفظها');
+      setBannerMsg(sess.message_ar);
+      // The active-session interval retries dirty drafts after the operation unlocks.
+    }catch(e){setBannerMsg(e instanceof Error?e.message:'تعذر بدء الاختبار');}finally{operationLock.current=false;setBusy(false);}
+  }
+  function handleSelectAnswer(qvid:string,optKey:string){
+    if(!activeSession||busy||operationLock.current||submitted.current||deadline.current<=Date.now()||!activeSession.questions.some(q=>q.question_version_id===qvid&&q.options.some(o=>o.key===optKey)))return;
+    const updated={...draft.current,[qvid]:optKey};
+    draft.current=updated;dirty.current=true;setAnswers(updated);
+    const cached=cache(activeSession);
+    setHeartbeatStatus(cached?'حُفظت مسودة في تبويب المتصفح؛ بانتظار تأكيد الخادم':'الإجابة في الذاكرة فقط؛ بانتظار تأكيد الخادم');
+    void sync(activeSession);
+  }
+  async function handleSubmitExam(){
+    if(!activeSession||busy||operationLock.current||submitted.current||inFlight.current||!navigator.onLine)return;
+    const expired=deadline.current<=Date.now();
+    if(!window.confirm(expired?'انتهى الوقت. تسليم الإجابات التي سبق حفظها في الخادم فقط؟':'تسليم الاختبار نهائياً؟'))return;
+    operationLock.current=true;setBusy(true);submitted.current=true;
+    try{
+      const res=await apiFetch<{message_ar:string}>(`/exams/${activeSession.exam_id}/submit`,{method:'POST',body:JSON.stringify({answers:expired?[]:payload(draft.current)})});
+      try{sessionStorage.removeItem(storageKey(activeSession));}catch{}
+      setBannerMsg(res.message_ar);setActiveSession(null);draft.current={};dirty.current=false;void loadData();
+    }catch(e){submitted.current=false;setBannerMsg(e instanceof Error?e.message:'تعذر تأكيد التسليم؛ أعد المحاولة');}finally{operationLock.current=false;setBusy(false);}
   }
 
   const mins = Math.floor(remainingSec / 60);
   const secs = remainingSec % 60;
 
+  if(role!=='student')return <div className="flex-1 flex flex-col"><MinisterialHeader/><main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+    <section className="teds-hero"><div><p className="text-xs font-bold text-[#F3D778]">منظومة الاختبارات المدرسية والمركزية</p><h2 className="text-3xl font-extrabold mt-2">إدارة الاختبارات والتقويم</h2><p className="text-sm text-blue-100 mt-3">إعداد الأوراق • المراجعة • الاعتماد • نشر النتائج</p></div></section>
+    {role===null?<p role="status">جارٍ تحميل مساحة العمل...</p>:['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:<p className="teds-panel p-5">لا تتاح إدارة الاختبارات لهذا الدور. انتقل إلى مساحة عملك من القائمة الرئيسية.</p>}
+  </main></div>;
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
-          <span className="text-xs font-bold text-[#E8C95A]">الفصل 13 • منظومة الاختبارات المركزية والمدرسية المؤمّنة</span>
-          <h2 className="text-2xl font-extrabold mt-1">بوابة الاختبارات الإلكترونية والحفظ التلقائي ضد انقطاع الكهرباء</h2>
+          <span className="text-xs font-bold text-[#E8C95A]">منظومة الاختبارات المركزية والمدرسية</span>
+          <h2 className="text-2xl font-extrabold mt-1">بوابة الاختبارات الإلكترونية وحفظ الإجابات</h2>
         </div>
 
         {bannerMsg && (
@@ -166,30 +188,11 @@ export default function SecureExamsPortalPage() {
                 <span className="px-3 py-1.5 rounded-lg bg-red-100 text-red-800 font-mono font-extrabold text-sm">
                   ⏱️ {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
                 </span>
-                <button
-                  onClick={() => setPowerOutageSimulated(true)}
-                  className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs"
-                >
-                  ⚡ محاكاة انقطاع الكهرباء والإنترنت
-                </button>
+                <span className="text-xs">{online?'الاتصال متاح':'الاتصال منقطع'}</span>
               </div>
             </div>
-
-            {powerOutageSimulated ? (
-              <div className="p-6 rounded-xl bg-red-50 border-2 border-red-400 text-center space-y-3">
-                <h4 className="text-lg font-extrabold text-red-800">⚠️ انقطع الاتصال والكهرباء فجأة!</h4>
-                <p className="text-sm text-slate-700">
-                  تم تجميد المؤقت وحفظ جميع إجاباتك في الخادم والمخزن المحلي. اضغط أدناه لمحاكاة عودة الكهرباء واستعادة جلستك:
-                </p>
-                <button
-                  onClick={() => handleStartOrResume(activeSession.exam_id)}
-                  className="px-5 py-2.5 rounded-xl bg-[#0B2D5B] text-white font-extrabold text-sm"
-                >
-                  🔄 استعادة الجلسة الاختبارية وإجاباتي المحفوظة
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
+            <p className="text-sm text-slate-700">الوقت يستمر عند انقطاع الاتصال. تحفظ المسودة في التبويب نفسه إذا سمح المتصفح؛ لا يُعتمد إلا ما استلمه الخادم قبل الموعد. عند انتهاء الوقت يمكنك تسليم الإجابات المحفوظة سابقاً.</p>
+            <div className="space-y-4">
                 {activeSession.questions.map((q, idx) => (
                   <div key={q.question_version_id} className="p-4 rounded-xl bg-slate-50 border space-y-3">
                     <div className="flex justify-between font-bold text-[#0B2D5B]">
@@ -209,6 +212,7 @@ export default function SecureExamsPortalPage() {
                           <input
                             type="radio"
                             name={q.question_version_id}
+                            disabled={busy||remainingSec<=0}
                             checked={answers[q.question_version_id] === opt.key}
                             onChange={() => handleSelectAnswer(q.question_version_id, opt.key)}
                           />
@@ -221,14 +225,14 @@ export default function SecureExamsPortalPage() {
 
                 <div className="flex justify-end">
                   <button
+                    disabled={busy||syncBusy||!online}
                     onClick={handleSubmitExam}
                     className="px-6 py-3 rounded-xl bg-[#168578] text-white font-extrabold text-sm shadow"
                   >
-                    ✅ تسليم الاختبار واعتماد الإجابات
+                    {syncBusy?'جارٍ تأكيد حفظ الإجابات...':remainingSec<=0?'تسليم المحفوظ في الخادم':'تسليم الاختبار نهائياً'}
                   </button>
                 </div>
               </div>
-            )}
           </section>
         )}
 
@@ -250,10 +254,11 @@ export default function SecureExamsPortalPage() {
               </p>
               {ex.status === 'active' && (
                 <button
+                  disabled={busy||!online||!!activeSession}
                   onClick={() => handleStartOrResume(ex.id)}
                   className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
                 >
-                  ▶ دخول الاختبار المؤمّن (أو استعادة الجلسة)
+                  دخول الاختبار أو استعادة الجلسة
                 </button>
               )}
             </div>
@@ -285,7 +290,7 @@ export default function SecureExamsPortalPage() {
                 {results.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-4 text-center text-slate-500 text-xs">
-                      سجّل الدخول بحساب الطالب (student.ahmed) لعرض النتائج المعتمدة.
+                      لا توجد نتائج منشورة معروضة.
                     </td>
                   </tr>
                 )}
@@ -297,3 +302,4 @@ export default function SecureExamsPortalPage() {
     </div>
   );
 }
+

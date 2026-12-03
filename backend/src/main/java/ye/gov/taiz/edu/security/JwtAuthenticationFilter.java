@@ -17,9 +17,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider tokenProvider;
+    private final ActiveRoleService activeRoleService;
 
-    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider) {
+    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, ActiveRoleService activeRoleService) {
         this.tokenProvider = tokenProvider;
+        this.activeRoleService=activeRoleService;
     }
 
     @Override
@@ -31,6 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             try {
                 TaizUserPrincipal principal = tokenProvider.parseToken(token);
+                if (!activeRoleService.isActive(principal)) throw new IllegalStateException("Inactive account or role");
                 var authority = new SimpleGrantedAuthority("ROLE_" + principal.roleCode().toUpperCase());
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(authority));
                 auth.setDetails(principal);

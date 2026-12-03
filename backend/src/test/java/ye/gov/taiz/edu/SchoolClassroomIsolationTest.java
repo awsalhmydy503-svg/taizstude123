@@ -40,6 +40,7 @@ class SchoolClassroomIsolationTest {
         UUID sessionId = UUID.randomUUID();
         UUID classroomId = UUID.randomUUID();
         UUID sectionId = UUID.randomUUID();
+        UUID lecturerUserId = UUID.randomUUID();
 
         Query mockQuery = Mockito.mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(mockQuery);
@@ -47,7 +48,7 @@ class SchoolClassroomIsolationTest {
 
         Object[] sessionRow = new Object[]{
                 sessionId, classroomId, schoolA, sectionId,
-                "school", "ROOM-TZ01-G09A-MATH", "الرياضيات - الصف التاسع (أ)", "live"
+                "school", "ROOM-TZ01-G09A-MATH", "الرياضيات - الصف التاسع (أ)", "live", lecturerUserId
         };
         when(mockQuery.getResultList()).thenReturn(List.<Object[]>of(sessionRow));
 
@@ -59,5 +60,7 @@ class SchoolClassroomIsolationTest {
         assertThrows(TenantAccessException.class, () ->
                 controller.joinLiveSession(sessionId, false, studentFromSchoolB)
         );
+        Mockito.verify(mockQuery, Mockito.never()).executeUpdate();
+        Mockito.verify(em, Mockito.times(1)).createNativeQuery(anyString());
     }
 }

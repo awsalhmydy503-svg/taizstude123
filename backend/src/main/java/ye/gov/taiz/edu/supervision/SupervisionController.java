@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import ye.gov.taiz.edu.audit.AuditLogService;
 import ye.gov.taiz.edu.common.TenantAccessException;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
+import ye.gov.taiz.edu.security.ActiveRoleService;
 
 import java.util.*;
 
@@ -26,6 +27,7 @@ public class SupervisionController {
     private EntityManager em;
 
     private final AuditLogService auditLogService;
+    private final ActiveRoleService roles;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final List<String> REQUIRED_AXES = List.of(
@@ -41,8 +43,12 @@ public class SupervisionController {
             "learning_environment"
     );
 
-    public SupervisionController(AuditLogService auditLogService) {
+    public SupervisionController(AuditLogService auditLogService, ActiveRoleService roles) {
         this.auditLogService = auditLogService;
+        this.roles=roles;
+    }
+    private void active(TaizUserPrincipal p){
+        if(p==null||!roles.isActive(p))throw new TenantAccessException("الحساب أو نطاقه غير نشط");
     }
 
     public record CreateInspectionVisitPayload(
@@ -59,23 +65,25 @@ public class SupervisionController {
     @GetMapping("/supervision/my-schools")
     @PreAuthorize("hasAnyRole('SUPERVISOR', 'GOVERNORATE_ADMIN', 'CENTRAL_OPS', 'DISTRICT_DIRECTOR')")
     public List<Map<String, Object>> getAssignedSchools(@AuthenticationPrincipal TaizUserPrincipal principal) {
+        active(principal);
         String sql = """
                 SELECT sc.id, sc.ministry_code, sc.name_ar, d.name_ar AS district_name
                 FROM schools sc
                 JOIN districts d ON d.id = sc.district_id
-                WHERE :roleCode IN ('governorate_admin', 'central_ops')
+                WHERE sc.tenant_id=:tenant AND sc.status='active' AND d.tenant_id=sc.tenant_id AND d.is_active AND (:roleCode IN ('governorate_admin', 'central_ops')
                    OR (:roleCode = 'district_director' AND sc.district_id = :distId)
-                   OR sc.id IN (
+                   OR (:roleCode='supervisor' AND sc.district_id=:distId AND sc.id IN (
                        SELECT sa.school_id
                        FROM supervisor_assignments sa
                        JOIN supervisors sup ON sup.id = sa.supervisor_id
                        WHERE sup.user_id = :uid
-                   )
+                   )))
                 ORDER BY sc.name_ar ASC
                 """;
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(sql)
+                .setParameter("tenant",principal.tenantId())
                 .setParameter("roleCode", principal.roleCode())
                 .setParameter("distId", principal.districtId())
                 .setParameter("uid", principal.userId())
@@ -103,6 +111,8 @@ public class SupervisionController {
             @Valid @RequestBody CreateInspectionVisitPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
 
+        active(principal);
+        if(!"supervisor".equals(principal.roleCode()))throw new TenantAccessException("الموجه فقط");
         @SuppressWarnings("unchecked")
         List<UUID> supIds = em.createNativeQuery(
                 "SELECT id FROM supervisors WHERE user_id = :uid")
@@ -116,15 +126,17 @@ public class SupervisionController {
 
         // التحقق من أن المدرسة ضمن نطاق تكليف الموجه
         Number assignedCount = (Number) em.createNativeQuery(
-                "SELECT COUNT(*) FROM supervisor_assignments WHERE supervisor_id = :supId AND school_id = :schId")
+                "SELECT COUNT(*) FROM supervisor_assignments sa JOIN schools s ON s.id=sa.school_id JOIN districts d ON d.id=s.district_id WHERE sa.supervisor_id=:supId AND sa.school_id=:schId AND s.tenant_id=:tenant AND s.district_id=:district AND s.status='active' AND d.tenant_id=s.tenant_id AND d.is_active")
                 .setParameter("supId", supervisorId)
                 .setParameter("schId", payload.schoolId())
+                .setParameter("tenant",principal.tenantId()).setParameter("district",principal.districtId())
                 .getSingleResult();
 
         if (assignedCount.intValue() == 0) {
             throw new TenantAccessException("غير مصرح لك بتقييم هذه المدرسة؛ المدرسة خارج نطاق تكليفك التوجيهي");
         }
 
+        if(payload.visitType()==null||!Set.of("field","virtual").contains(payload.visitType())||payload.axesScores()==null||!payload.axesScores().keySet().equals(new HashSet<>(REQUIRED_AXES))||payload.recommendations()==null||payload.recommendations().isBlank()||payload.recommendations().length()>4000||(payload.evidenceNotes()!=null&&payload.evidenceNotes().length()>4000))throw new IllegalArgumentException("تحقق من بيانات الزيارة والمحاور والتوصيات");
         // التحقق من اكتمال المحاور العشرة المستقلة
         for (String axis : REQUIRED_AXES) {
             Integer val = payload.axesScores().get(axis);
@@ -172,6 +184,7 @@ public class SupervisionController {
     @GetMapping("/inspection-visits")
     @PreAuthorize("hasAnyRole('SUPERVISOR', 'GOVERNORATE_ADMIN', 'CENTRAL_OPS', 'DISTRICT_DIRECTOR', 'SCHOOL_PRINCIPAL')")
     public List<Map<String, Object>> listInspectionVisits(@AuthenticationPrincipal TaizUserPrincipal principal) {
+        active(principal);
         String sql = """
                 SELECT iv.id, sc.name_ar AS school_name, u.full_name_ar AS supervisor_name,
                        iv.visit_type, iv.scheduled_date, CAST(iv.axes_scores AS text),
@@ -180,15 +193,17 @@ public class SupervisionController {
                 JOIN schools sc ON sc.id = iv.school_id
                 JOIN supervisors sup ON sup.id = iv.supervisor_id
                 JOIN users u ON u.id = sup.user_id
-                WHERE :roleCode IN ('governorate_admin', 'central_ops')
+                JOIN districts d ON d.id=sc.district_id
+                WHERE sc.tenant_id=:tenant AND sc.status='active' AND d.tenant_id=sc.tenant_id AND d.is_active AND (:roleCode IN ('governorate_admin', 'central_ops')
                    OR (:roleCode = 'school_principal' AND iv.school_id = :schId)
                    OR (:roleCode = 'district_director' AND sc.district_id = :distId)
-                   OR (:roleCode = 'supervisor' AND sup.user_id = :uid)
-                ORDER BY iv.scheduled_date DESC
+                   OR (:roleCode = 'supervisor' AND sc.district_id=:distId AND EXISTS(SELECT 1 FROM supervisor_assignments sa JOIN supervisors ss ON ss.id=sa.supervisor_id WHERE sa.school_id=sc.id AND ss.user_id=:uid)))
+                ORDER BY iv.scheduled_date DESC,iv.id LIMIT 200
                 """;
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(sql)
+                .setParameter("tenant",principal.tenantId())
                 .setParameter("roleCode", principal.roleCode())
                 .setParameter("schId", principal.schoolId())
                 .setParameter("distId", principal.districtId())

@@ -1,0 +1,34 @@
+name: Mobile Flutter verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile-flutter/**'
+      - '.github/workflows/mobile-ci.yml'
+  push:
+    branches: ['develop/taiz-digital-schools-v2']
+    paths:
+      - 'mobile-flutter/**'
+      - '.github/workflows/mobile-ci.yml'
+permissions:
+  contents: read
+jobs:
+  flutter-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile-flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - name: Resolve Flutter packages
+        run: flutter pub get
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Run offline book and encrypted storage tests
+        run: flutter test

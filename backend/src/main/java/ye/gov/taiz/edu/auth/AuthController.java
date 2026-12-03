@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +16,11 @@ import ye.gov.taiz.edu.security.JwtTokenProvider;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
+import ye.gov.taiz.edu.security.ActiveRoleService;
+import ye.gov.taiz.edu.security.DemoAccountPolicy;
+import ye.gov.taiz.edu.security.TotpService;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,25 +33,53 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuditLogService auditLogService;
+    private final TotpService totp;
+    private final boolean requirePrivilegedMfa;
+    private final String dummyPasswordHash;
+    private final LoginRateLimiter loginRateLimiter;
+    private final DemoAccountPolicy demoPolicy;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
-                          AuditLogService auditLogService) {
+                          AuditLogService auditLogService, TotpService totp, LoginRateLimiter loginRateLimiter, DemoAccountPolicy demoPolicy,
+                          @Value("${taiz.security.require-privileged-mfa:true}") boolean requirePrivilegedMfa) {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.auditLogService = auditLogService;
+        this.totp=totp;
+        this.loginRateLimiter=loginRateLimiter;
+        this.demoPolicy=demoPolicy;
+        this.requirePrivilegedMfa=requirePrivilegedMfa;
+        this.dummyPasswordHash=passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    public record LoginRequest(@NotBlank String username, @NotBlank String password, String mfaCode) {}
+    public record LoginRequest(@NotBlank @Size(max=128) String username, @NotBlank @Size(max=256) String password, @Size(max=16) String mfaCode) {}
 
     @PostMapping("/auth/login")
+    @Transactional
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req, HttpServletRequest httpReq) {
+        var admission = loginRateLimiter.admit(httpReq.getRemoteAddr(), req.username().trim());
+        if (admission == LoginRateLimiter.Decision.UNAVAILABLE) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After","30")
+                .body(Map.of("code","LOGIN_TEMPORARILY_UNAVAILABLE","message_ar","خدمة تسجيل الدخول غير متاحة مؤقتاً؛ حاول لاحقاً"));
+        }
+        if (admission == LoginRateLimiter.Decision.LIMITED) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","60")
+                .body(Map.of("code","LOGIN_RATE_LIMITED","message_ar","محاولات دخول كثيرة؛ يرجى المحاولة لاحقاً"));
+        }
+        if (!demoPolicy.permits(req.username().trim())) {
+            passwordEncoder.matches(req.password(), dummyPasswordHash);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
+        }
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
-                     "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code " +
+                     "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +
                      "JOIN user_roles ur ON ur.user_id = u.id " +
                      "JOIN roles r ON r.id = ur.role_id " +
-                     "WHERE u.username = :username LIMIT 1";
+                     "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
+                     "WHERE u.username = :username AND " + ActiveRoleService.VALID_SCOPE +
+                     " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery(sql)
@@ -53,6 +87,7 @@ public class AuthController {
                 .getResultList();
 
         if (rows.isEmpty()) {
+            passwordEncoder.matches(req.password(), dummyPasswordHash);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "code", "INVALID_CREDENTIALS",
                     "message_ar", "اسم المستخدم أو كلمة المرور غير صحيحة"
@@ -71,13 +106,6 @@ public class AuthController {
         UUID schoolId = (UUID) row[8];
         String roleCode = (String) row[9];
 
-        if (!"active".equals(accountStatus)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                    "code", "ACCOUNT_NOT_ACTIVE",
-                    "message_ar", "الحساب قيد التحقق والاعتماد من الجهة المختصة"
-            ));
-        }
-
         if (!passwordEncoder.matches(req.password(), passwordHash)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "code", "INVALID_CREDENTIALS",
@@ -85,11 +113,22 @@ public class AuthController {
             ));
         }
 
-        if (mfaEnabled && (req.mfaCode() == null || req.mfaCode().length() != 6)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
-                    "code", "MFA_REQUIRED",
-                    "message_ar", "يتطلب هذا الحساب الحساس إدخال رمز المصادقة الثنائية (MFA) المكون من 6 أرقام"
+        if (!"active".equals(accountStatus)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_NOT_ACTIVE",
+                    "message_ar", "الحساب قيد التحقق والاعتماد من الجهة المختصة"
             ));
+        }
+
+        if ((requirePrivilegedMfa && ActiveRoleService.privileged(roleCode)) || mfaEnabled) {
+            if (!mfaEnabled || row[10] == null) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code","MFA_SETUP_REQUIRED","message_ar","يجب تهيئة المصادقة الثنائية لهذا الحساب عبر المسؤول المخول"));
+            }
+            if (!totp.verifyAndConsume(userId,(String)row[10],req.mfaCode())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "code","MFA_INVALID","message_ar","رمز المصادقة غير صالح أو مستخدم مسبقاً"));
+            }
         }
 
         TaizUserPrincipal principal = new TaizUserPrincipal(

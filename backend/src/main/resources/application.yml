@@ -4,12 +4,16 @@ server:
     context-path: /api/v1
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: taiz-elearning-core
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/taiz_elearning}
     username: ${SPRING_DATASOURCE_USERNAME:taiz_edu_app}
-    password: ${SPRING_DATASOURCE_PASSWORD:TaizStrongDbPassword2026!}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:10}
       minimum-idle: ${DB_POOL_MIN:2}
@@ -41,8 +45,11 @@ management:
       show-details: when_authorized
 
 taiz:
+  security:
+    mfa-key: ${TAIZ_MFA_ENCRYPTION_KEY:}
+    require-privileged-mfa: ${TAIZ_REQUIRE_PRIVILEGED_MFA:true}
   jwt:
-    secret: ${TAIZ_JWT_SECRET:TaizGovernorateMinistryOfEducationSuperSecretSigningKey2026ForProductionUseOnly!}
+    secret: ${TAIZ_JWT_SECRET}
     expiration-ms: 3600000
   streaming:
     cdn-base-url: ${TAIZ_CDN_BASE_URL:http://localhost:8888}

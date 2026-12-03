@@ -1,0 +1,5 @@
+# Use only with docker-compose.preview.yml in the disposable CI environment.
+services:
+  backend:
+    build:
+      dockerfile: Dockerfile.preview-ci

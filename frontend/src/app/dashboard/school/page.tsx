@@ -1,9 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import InspectionFollowups from '@/components/InspectionFollowups';
+import WorkspaceNav from '@/components/WorkspaceNav';
+import LearningReports from '@/components/LearningReports';
+import AccountReadiness from '@/components/AccountReadiness';
+import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
+import SchoolLibrary from '@/components/SchoolLibrary';
+import LessonVideos from '@/components/LessonVideos';
+import SchoolManagement from '@/components/SchoolManagement';
+import GuardianLinkReview from '@/components/GuardianLinkReview';
+import SchoolTimetable from '@/components/SchoolTimetable';
+import { SchoolWorkspace } from '@/components/PlatformRegistry';
 
 interface EnrollmentReq {
   id: string;
@@ -17,7 +28,7 @@ interface EnrollmentReq {
 interface AcademicOverview {
   school: { id: string; ministry_code: string; name_ar: string; district_name_ar: string };
   sections: { id: string; grade_code: string; grade_name_ar: string; section_name: string }[];
-  courses: { id: string; title_ar: string; section_name: string; teacher_name_ar: string; teacher_id: string }[];
+  courses: { id: string; title_ar: string; section_name: string; teacher_name_ar: string; teacher_id: string; class_section_id:string }[];
   timetable: {
     id: string;
     day_of_week: string;
@@ -27,6 +38,8 @@ interface AcademicOverview {
     course_title_ar: string;
     section_name: string;
     teacher_name_ar: string;
+    class_section_id:string;
+    teacher_id:string;
   }[];
 }
 
@@ -39,34 +52,55 @@ interface AttendanceItem {
   recorded_at: string;
 }
 
+function canReview(requests:EnrollmentReq[],id:string,decision:string){
+  return requests.some(r=>r.id===id&&r.requestStatus==='pending')&&['approved','returned_for_correction'].includes(decision);
+}
+function validSection(overview:AcademicOverview|null,grade:string,name:string){
+  const trimmed=name.trim();
+  return !!overview&&/^G(0[1-9]|1[0-2])$/.test(grade)&&trimmed.length>0&&trimmed.length<=50&&!overview.sections.some(s=>s.grade_code===grade&&s.section_name.trim()===trimmed);
+}
 export default function SchoolPortalPage() {
   const [requests, setRequests] = useState<EnrollmentReq[]>([]);
   const [overview, setOverview] = useState<AcademicOverview | null>(null);
   const [attendance, setAttendance] = useState<AttendanceItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error,setError]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+  const actionLock=useRef(false),loadLock=useRef(false),loadVersion=useRef(0);
   const [newGradeCode, setNewGradeCode] = useState('G09');
   const [newSectionName, setNewSectionName] = useState('شعبة (ج)');
 
   async function loadAll() {
+    const version=++loadVersion.current;
+    loadLock.current=true;setLoading(true);setError(null);
+    setRequests([]);setOverview(null);setAttendance([]);
     try {
       const [reqs, ov, att] = await Promise.all([
-        apiFetch<EnrollmentReq[]>('/enrollment-requests'),
-        apiFetch<AcademicOverview>('/schools/me/overview'),
-        apiFetch<AttendanceItem[]>('/attendance/register'),
+        apiFetch<EnrollmentReq[]>('/enrollment-requests',{cache:'no-store'}),
+        apiFetch<AcademicOverview>('/schools/me/overview',{cache:'no-store'}),
+        apiFetch<AttendanceItem[]>('/attendance/register',{cache:'no-store'}),
       ]);
+      if(version!==loadVersion.current)return false;
       setRequests(reqs);
       setOverview(ov);
-      setAttendance(att);
+      setAttendance(att);return true;
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول كمدير مدرسة أولاً');
+      if(version===loadVersion.current)setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المدرسة');
+      return false;
+    } finally {
+      if(version===loadVersion.current){loadLock.current=false;setLoading(false);}
     }
   }
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
+    return ()=>{loadVersion.current++;loadLock.current=false;};
   }, []);
 
   async function handleDecision(id: string, decision: 'approved' | 'returned_for_correction') {
+    if(actionLock.current||loadLock.current||!overview||!canReview(requests,id,decision))return;
+    if(!window.confirm(decision==='approved'?'اعتماد الطلب للمراجعة الإدارية دون إنشاء حساب؟':'إرجاع الطلب لاستكمال البيانات؟'))return;
+    actionLock.current=true;setBusy(true);setError(null);setMsg(null);
     try {
       const res = await apiFetch<{ message_ar: string }>(`/enrollment-requests/${id}/approve`, {
         method: 'POST',
@@ -76,37 +110,42 @@ export default function SchoolPortalPage() {
         }),
       });
       setMsg(res.message_ar);
-      loadAll();
+      await loadAll();
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'فشل تنفيذ الإجراء');
-    }
+      await loadAll();
+      setError((err instanceof Error ? err.message : 'فشل تنفيذ الإجراء')+' — تحقق من حالة الطلب قبل إعادة المحاولة.');
+    } finally {actionLock.current=false;setBusy(false);}
   }
 
   async function handleCreateSection(e: React.FormEvent) {
     e.preventDefault();
+    if(actionLock.current||loadLock.current||!validSection(overview,newGradeCode,newSectionName))return;
+    actionLock.current=true;setBusy(true);setError(null);setMsg(null);
     try {
       const res = await apiFetch<{ message_ar: string }>('/schools/me/sections', {
         method: 'POST',
-        body: JSON.stringify({ gradeCode: newGradeCode, sectionName: newSectionName }),
+        body: JSON.stringify({ gradeCode: newGradeCode, sectionName: newSectionName.trim() }),
       });
       setMsg(res.message_ar);
-      loadAll();
+      await loadAll();
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'تعذر إنشاء الشعبة');
-    }
+      await loadAll();
+      setError((err instanceof Error ? err.message : 'تعذر إنشاء الشعبة')+' — تحقق من القائمة قبل إعادة المحاولة.');
+    } finally {actionLock.current=false;setBusy(false);}
   }
 
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#guardian-review","أولياء الأمور"],["#school-timetable","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
-              بوابة المدرسة المستقلة • {overview?.school.ministry_code || 'SCH-TZ01-001'} • مديرية {overview?.school.district_name_ar || 'المظفر'}
+              بوابة المدرسة المستقلة • {overview?.school.ministry_code || '—'} • مديرية {overview?.school.district_name_ar || '—'}
             </span>
             <h2 className="text-2xl font-extrabold mt-1">
-              {overview?.school.name_ar || 'مدرسة الثورة الأساسية الثانوية'} — الإدارة المدرسية والجدول
+              {overview?.school.name_ar || 'المدرسة المرتبطة بحسابك'} — الإدارة المدرسية والجدول
             </h2>
           </div>
           <div className="flex gap-2">
@@ -117,7 +156,8 @@ export default function SchoolPortalPage() {
               🎥 قاعات البث المباشر للمدرسة
             </Link>
             <button
-              onClick={loadAll}
+              disabled={busy||loading}
+              onClick={()=>{if(!actionLock.current&&!loadLock.current){setMsg(null);void loadAll();}}}
               className="px-4 py-2 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-sm"
             >
               تحديث البيانات
@@ -125,41 +165,55 @@ export default function SchoolPortalPage() {
           </div>
         </div>
 
+        {loading&&<p role="status" className="text-sm text-slate-600">جارٍ تحديث بيانات المدرسة...</p>}
+        {busy&&<p role="status" className="text-sm text-slate-600">جارٍ حفظ الإجراء الإداري...</p>}
+        {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {msg && (
-          <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold">
+          <div role="status" className="p-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-bold">
             {msg}
           </div>
         )}
 
+        <SchoolWorkspace />
+        <OfficialExamAdmin />
+        <InspectionFollowups mode="school"/>
+        <LearningReports />
+        <AccountReadiness />
+        <div id="school-management"><SchoolManagement /></div>
+        <div id="guardian-review"><GuardianLinkReview /></div>
+
         {/* School Sections & Daily Bell Schedule */}
-        <section className="grid md:grid-cols-2 gap-6">
+        <section className="grid gap-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
-              الشُعب الدراسية في المدرسة ({overview?.sections.length || 0})
+              الشُعب الدراسية في المدرسة ({overview?.sections.length ?? '—'})
             </h3>
-            <form onSubmit={handleCreateSection} className="flex gap-2">
+            <form onSubmit={handleCreateSection} className="flex flex-wrap gap-2">
               <select
+                disabled={busy||loading||!overview}
+                aria-label="الصف الدراسي"
                 value={newGradeCode}
                 onChange={(e) => setNewGradeCode(e.target.value)}
                 className="border rounded-lg px-3 py-2 text-sm"
               >
-                <option value="G07">السابع الأساسي</option>
-                <option value="G08">الثامن الأساسي</option>
-                <option value="G09">التاسع الأساسي</option>
-                <option value="G10">الأول الثانوي</option>
-                <option value="G12">الثالث الثانوي</option>
+                {Array.from({length:12},(_,i)=><option key={i} value={'G'+String(i+1).padStart(2,'0')}>الصف {i+1}</option>)}
               </select>
               <input
                 type="text"
+                required
+                maxLength={50}
+                disabled={busy||loading||!overview}
+                aria-label="اسم الشعبة"
                 value={newSectionName}
                 onChange={(e) => setNewSectionName(e.target.value)}
                 placeholder="اسم الشعبة"
                 className="flex-1 border rounded-lg px-3 py-2 text-sm"
               />
-              <button type="submit" className="px-4 py-2 rounded-lg bg-[#0B2D5B] text-white text-xs font-bold">
+              <button type="submit" disabled={busy||loading||!validSection(overview,newGradeCode,newSectionName)} className="disabled:opacity-50 px-4 py-2 rounded-lg bg-[#0B2D5B] text-white text-xs font-bold">
                 + إضافة شعبة
               </button>
             </form>
+            {overview&&overview.sections.some(s=>s.grade_code===newGradeCode&&s.section_name.trim()===newSectionName.trim())&&<p role="status" className="text-xs text-amber-800">اسم الشعبة موجود في هذا الصف بالفعل.</p>}
 
             <div className="space-y-2">
               {overview?.sections.map((s) => (
@@ -173,43 +227,18 @@ export default function SchoolPortalPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
-              الجدول الدراسي اليومي للحصص المباشرة
-            </h3>
-            <div className="overflow-x-auto border rounded-lg">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-[#0B2D5B] text-white">
-                  <tr>
-                    <th className="p-2.5">الحصة</th>
-                    <th className="p-2.5">التوقيت</th>
-                    <th className="p-2.5">المادة والشعبة</th>
-                    <th className="p-2.5">معلم المدرسة</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview?.timetable.map((slot) => (
-                    <tr key={slot.id} className="border-b even:bg-slate-50">
-                      <td className="p-2.5 font-extrabold">الحصة {slot.period_number}</td>
-                      <td className="p-2.5 font-mono">{slot.start_time} - {slot.end_time}</td>
-                      <td className="p-2.5 font-bold text-[#0B2D5B]">{slot.course_title_ar}</td>
-                      <td className="p-2.5">{slot.teacher_name_ar}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </section>
+
+        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
 
         {/* Live School Attendance Register */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <div className="flex justify-between items-center border-b pb-2">
             <h3 className="text-lg font-extrabold text-[#0B2D5B]">
-              سجل الحضور الآلي لطلاب المدرسة في القاعات المباشرة ({attendance.length})
+              أحدث سجلات الحضور المعروضة ({overview?attendance.length:'—'})
             </h3>
             <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#168578]/15 text-[#168578]">
-              يُحدّث تلقائياً عند دخول الطالب لحصته
+              سجل دخول الحصص — حدّث البيانات لعرض الأحدث
             </span>
           </div>
           <div className="overflow-x-auto border rounded-lg">
@@ -230,15 +259,15 @@ export default function SchoolPortalPage() {
                     <td className="p-2.5">{a.lesson_title_ar}</td>
                     <td className="p-2.5">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#168578]/15 text-[#168578]">
-                        حاضر ✓
+                        {a.status === 'present' ? 'حاضر' : a.status === 'late' ? 'متأخر' : a.status === 'absent' ? 'غائب' : a.status === 'excused' ? 'بعذر' : a.status}
                       </span>
                     </td>
                   </tr>
                 ))}
-                {attendance.length === 0 && (
+                {overview && attendance.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-4 text-center text-slate-500 text-xs">
-                      لم ينضم أي طالب لحصص اليوم بعد — جرّب الدخول بحساب الطالب (student.ahmed) إلى حصته.
+                      لا توجد سجلات حضور معروضة.
                     </td>
                   </tr>
                 )}
@@ -250,7 +279,7 @@ export default function SchoolPortalPage() {
         {/* Enrollment Requests Queue */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="p-4 border-b">
-            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طابور اعتماد تسجيل الطلاب الجدد وربط أولياء الأمور</h3>
+            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات تسجيل الطلاب — مراجعة الطلب لا تنشئ حساباً</h3>
           </div>
           <table className="w-full text-sm text-right">
             <thead className="bg-[#0B2D5B] text-white">
@@ -264,6 +293,7 @@ export default function SchoolPortalPage() {
               </tr>
             </thead>
             <tbody>
+              {overview&&requests.length===0&&<tr><td colSpan={6} className="p-4 text-center text-slate-600">لا توجد طلبات تسجيل معروضة.</td></tr>}
               {requests.map((r) => (
                 <tr key={r.id} className="border-b even:bg-slate-50">
                   <td className="p-3 font-bold">{r.fullNameAr}</td>
@@ -272,28 +302,32 @@ export default function SchoolPortalPage() {
                   <td className="p-3">{r.guardianNameAr || '—'}</td>
                   <td className="p-3">
                     <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
-                      {r.requestStatus}
+                      {({pending:'قيد المراجعة',approved:'معتمد إدارياً',rejected:'مرفوض',returned_for_correction:'معاد للتصحيح'} as Record<string,string>)[r.requestStatus]||'حالة غير معروفة'}
                     </span>
                   </td>
-                  <td className="p-3 flex gap-2">
-                    <button
+                  <td className="p-3"><div className="flex flex-wrap gap-2">
+                    {r.requestStatus==='pending'?<><button
+                      disabled={busy||loading||!overview}
                       onClick={() => handleDecision(r.id, 'approved')}
                       className="px-3 py-1.5 rounded-lg bg-[#168578] text-white text-xs font-bold"
                     >
-                      اعتماد وتفعيل
+                      اعتماد الطلب
                     </button>
                     <button
+                      disabled={busy||loading||!overview}
                       onClick={() => handleDecision(r.id, 'returned_for_correction')}
                       className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold"
                     >
                       إرجاع للتصحيح
-                    </button>
+                    </button></>:<span className="text-xs text-slate-600">لا يوجد إجراء متاح</span>}</div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <LessonVideos mode="principal" />
+        <div id="school-library"><SchoolLibrary manage /></div>
       </main>
     </div>
   );

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="علامة منصة تعز الرقمية">
+<defs><linearGradient id="n" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#071E3D"/><stop offset="1" stop-color="#16447A"/></linearGradient></defs>
+<rect x="4" y="4" width="152" height="152" rx="36" fill="url(#n)" stroke="#D4AF37" stroke-width="2"/>
+<path d="M80 112C60 96 40 94 24 98V49C44 45 64 49 80 64C96 49 116 45 136 49V98C120 94 100 96 80 112Z" fill="#F8FAFC" stroke="#D4AF37" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M80 64V112M36 63C51 62 63 66 70 73M36 76C51 75 63 79 70 86M90 73C97 66 109 62 124 63M90 86C97 79 109 75 124 76" fill="none" stroke="#0B2D5B" stroke-width="3" stroke-linecap="round"/>
+<path d="M26 111C44 105 65 110 80 124C95 110 116 105 134 111" fill="none" stroke="#D4AF37" stroke-width="4" stroke-linecap="round"/>
+<path d="M80 20L86 31L99 33L90 42L92 54L80 48L68 54L70 42L61 33L74 31Z" fill="#D4AF37"/>
+<path d="M36 34H48L56 42M124 34H112L104 42" stroke="#16A085" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<circle cx="33" cy="34" r="3.5" fill="#16A085"/><circle cx="127" cy="34" r="3.5" fill="#16A085"/>
+</svg>

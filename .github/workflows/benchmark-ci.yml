@@ -1,0 +1,15 @@
+name: Local benchmark helper tests
+on:
+  pull_request:
+    branches: [main]
+    paths: ['loadtest/**', '.github/workflows/benchmark-ci.yml']
+permissions:
+  contents: read
+jobs:
+  helpers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test benchmark calculations without network
+        working-directory: loadtest/python
+        run: python3 -m unittest -v

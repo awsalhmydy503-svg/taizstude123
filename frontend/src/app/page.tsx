@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
 
@@ -19,41 +20,62 @@ interface School {
   status: string;
 }
 
+function validRegistration(school:School|undefined,grade:string,name:string,phone:string,guardian:string){
+ if(!school||school.status!=='active'||!/^G(0[1-9]|1[0-2])$/.test(grade))return false;
+ const n=Number(grade.slice(1));
+ if(!(school.educationStage==='combined'||(school.educationStage==='basic'&&n<=9)||(school.educationStage==='secondary'&&n>=10)))return false;
+ return name.trim().length>0&&name.trim().length<=250&&phone.trim().length>0&&phone.trim().length<=30&&guardian.trim().length<=250;
+}
 export default function HomePage() {
   const [districts, setDistricts] = useState<District[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
+  const [search,setSearch]=useState('');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [fullNameAr, setFullNameAr] = useState('');
   const [schoolId, setSchoolId] = useState('');
   const [phone, setPhone] = useState('');
-  const [gradeCode, setGradeCode] = useState('G09');
+  const [gradeCode, setGradeCode] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [directoryState, setDirectoryState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    apiFetch<District[]>('/districts').then(setDistricts).catch(() => {});
-    apiFetch<School[]>('/schools').then((data) => {
-      setSchools(data);
-      if (data.length > 0) setSchoolId(data[0].id);
-    }).catch(() => {});
-  }, []);
+  const loadLock=useRef(false),submitLock=useRef(false),version=useRef(0);
+  const [feedbackError,setFeedbackError]=useState(false);
+  async function loadDirectory(){
+    const current=++version.current;
+    loadLock.current=true;setDirectoryState('loading');setDistricts([]);setSchools([]);
+    try{
+      const [d,s]=await Promise.all([apiFetch<District[]>('/districts',{cache:'no-store'}),apiFetch<School[]>('/schools',{cache:'no-store'})]);
+      if(current!==version.current)return;
+      setDistricts(d);setSchools(s);setSchoolId('');setGradeCode('');
+      setSelectedDistrict(prev=>d.some(x=>x.id===prev)?prev:'');
+      setDirectoryState('ready');
+    }catch{if(current===version.current){setSchoolId('');setGradeCode('');setDirectoryState('error');}}
+    finally{if(current===version.current)loadLock.current=false;}
+  }
+  useEffect(()=>{void loadDirectory();return()=>{version.current++;loadLock.current=false;};},[]);
 
-  const filteredSchools = selectedDistrict
-    ? schools.filter((s) => s.districtId === selectedDistrict)
-    : schools;
+  const availableSchools=schools.filter(s=>s.status==='active'&&(!selectedDistrict||s.districtId===selectedDistrict));
+  const filteredSchools=availableSchools.filter(s=>!search.trim()||s.nameAr.includes(search.trim())||s.ministryCode.toLowerCase().includes(search.trim().toLowerCase()));
+  const chosenSchool=availableSchools.find(s=>s.id===schoolId);
+  const grades=Array.from({length:12},(_,i)=>i+1).filter(n=>!chosenSchool||chosenSchool.educationStage==='combined'||(chosenSchool.educationStage==='basic'&&n<=9)||(chosenSchool.educationStage==='secondary'&&n>=10));
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
-    setFeedback(null);
+    if(submitLock.current||loadLock.current||submitting||directoryState!=='ready')return;
+    setFeedback(null);setFeedbackError(false);
+    if(!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)){setFeedbackError(true);setFeedback('تحقق من المدرسة والصف وبيانات التسجيل المطلوبة.');return;}
+    submitLock.current=true;setSubmitting(true);
     try {
       const res = await apiFetch<{ message_ar: string }>('/enrollment-requests', {
         method: 'POST',
         body: JSON.stringify({
           schoolId,
-          fullNameAr,
-          phone,
+          fullNameAr:fullNameAr.trim(),
+          phone:phone.trim(),
           requestedGradeCode: gradeCode,
-          guardianNameAr: guardianName,
+          guardianNameAr: guardianName.trim(),
         }),
       });
       setFeedback(res.message_ar);
@@ -61,7 +83,9 @@ export default function HomePage() {
       setPhone('');
       setGuardianName('');
     } catch (err: unknown) {
-      setFeedback(err instanceof Error ? err.message : 'تعذر إرسال الطلب');
+      setFeedbackError(true);setFeedback((err instanceof Error?err.message:'تعذر تأكيد إرسال الطلب')+' — تحقق مع المدرسة من حالة الطلب قبل إعادة إرساله.');
+    } finally {
+      submitLock.current=false;setSubmitting(false);
     }
   }
 
@@ -69,54 +93,64 @@ export default function HomePage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
 
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
-        <section className="rounded-2xl bg-gradient-to-l from-[#071E3D] via-[#0B2D5B] to-[#16447A] text-white p-8 border-2 border-[#D4AF37] shadow-xl grid md:grid-cols-3 gap-6 items-center">
-          <div className="md:col-span-2 space-y-4">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
-              محافظة تعز • المنظومة التعليمية الرقمية الموحدة
-            </span>
-            <h2 className="text-3xl md:text-4xl font-black leading-snug">
-              تعليم رقمي .. <span className="text-[#E8C95A]">لمستقبل أفضل</span>
-            </h2>
-            <p className="text-slate-200 text-sm md:text-base max-w-2xl">
-              منصة رسمية متكاملة تربط مكتب التربية والتعليم بالمحافظة والمديريات الـ 23 والمدارس والمعلمين والطلاب وأولياء الأمور في بيئة آمنة ومعزولة المؤسسات.
-            </p>
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
+        <section className="teds-hero">
+          <div className="space-y-5 relative z-10">
+            <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
+            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">تعليم رقمي<br /><span className="text-[#F3D778]">لمستقبل أفضل</span></h2>
+            <p className="text-blue-50 max-w-xl leading-8">الإدارة العامة للمنصة الإلكترونية — منظومة موحدة لإدارة المدارس الرقمية، ودعم استمرارية التعليم والتعلم في جميع المراحل.</p>
+            <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
-          <div className="bg-white/10 backdrop-blur border border-[#D4AF37]/50 rounded-xl p-4 grid grid-cols-2 gap-3 text-center">
-            <div className="bg-[#071E3D]/70 p-3 rounded-lg">
-              <div className="text-2xl font-extrabold text-[#E8C95A]">{districts.length || 23}</div>
-              <div className="text-xs text-slate-300">مديرية تعليمية</div>
-            </div>
-            <div className="bg-[#071E3D]/70 p-3 rounded-lg">
-              <div className="text-2xl font-extrabold text-[#E8C95A]">{schools.length || 5}</div>
-              <div className="text-xs text-slate-300">مدرسة تجريبية مفعّلة</div>
-            </div>
-            <div className="bg-[#071E3D]/70 p-3 rounded-lg">
-              <div className="text-2xl font-extrabold text-[#E8C95A]">700K</div>
-              <div className="text-xs text-slate-300">طالب مستهدف</div>
-            </div>
-            <div className="bg-[#071E3D]/70 p-3 rounded-lg">
-              <div className="text-2xl font-extrabold text-[#E8C95A]">1,000</div>
-              <div className="text-xs text-slate-300">قاعة بث متزامنة</div>
-            </div>
+          <div className="teds-hero-art" aria-hidden="true">
+            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xl font-extrabold text-white">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
-        <section className="grid md:grid-cols-2 gap-6">
+        <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
+        <section aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
+          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
+            <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
+            <h3 className="text-2xl font-extrabold text-[#0B2D5B]">إدارة وتحكم منصات المدارس</h3>
+            <p className="text-slate-600 leading-7">المركز الرئيسي لإدارة المدارس والمديريات ومتابعة العملية التعليمية، مع تطوير منصات مدرسية مستقلة ضمن المنظومة المركزية.</p>
+            <Link href="/login" className="teds-primary-button">الدخول إلى المنظومة</Link>
+            <a href="#schools-directory" className="block text-sm font-bold text-[#0B2D5B] underline underline-offset-4">دليل المدارس والتسجيل</a>
+          </article>
+          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#D4AF37]">
+            <p className="text-sm font-bold text-slate-600">البوابة الثانية • مرحلة مستقبلية</p>
+            <h3 className="text-2xl font-extrabold text-[#0B2D5B]">منصة التعليم الإلكتروني الشاملة</h3>
+            <p className="text-slate-600 leading-7">مساحة مخصصة للمنصة التعليمية الشاملة لجميع المراحل. لم يتم تفعيلها بعد، وفق خطة التطوير المرحلية.</p>
+            <p className="text-sm text-slate-600 border border-slate-200 rounded-xl p-3">غير متاحة حالياً — قيد التخطيط</p>
+          </article>
+        </section>
+
+        <section aria-label="البيانات التشغيلية" className="grid grid-cols-2 gap-4">
+          <div className="teds-panel p-5"><p className="text-sm text-slate-600">المديريات المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? districts.length : '—'}</p></div>
+          <div className="teds-panel p-5"><p className="text-sm text-slate-600">المدارس المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? schools.length : '—'}</p></div>
+          {directoryState === 'error' && <p role="alert" className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">تعذر الاتصال بخدمات دليل المدارس. لا يمكن عرض بيانات تشغيلية أو تسجيل طلب جديد حتى عودة الاتصال. <button type="button" className="teds-shortcut mt-2" onClick={()=>{if(!loadLock.current&&!submitLock.current)void loadDirectory();}}>إعادة المحاولة</button></p>}
+          {directoryState === 'loading' && <p role="status" className="col-span-2 text-slate-600 text-sm">جارٍ تحميل دليل المدارس...</p>}
+        </section>
+
+        <section id="schools-directory" className="grid md:grid-cols-2 gap-6 scroll-mt-40">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">دليل المديريات والمدارس المفعّلة</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
-                بيانات حية من PostgreSQL
+                {directoryState === 'ready' ? 'متصل بالدليل' : 'البيانات غير متاحة بعد'}
               </span>
             </div>
 
             <select
+              aria-label="تصفية المدارس حسب المديرية"
+              disabled={directoryState!=='ready'||submitting}
               value={selectedDistrict}
-              onChange={(e) => setSelectedDistrict(e.target.value)}
+              onChange={(e) => {
+                const district = e.target.value;
+                setSelectedDistrict(district);
+                setSchoolId('');setGradeCode('');
+              }}
               className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold"
             >
-              <option value="">جميع مديريات محافظة تعز (23 مديرية)</option>
+              <option value="">جميع المديريات</option>
               {districts.map((d) => (
                 <option key={d.id} value={d.id}>
                   مديرية {d.nameAr} ({d.code})
@@ -124,13 +158,16 @@ export default function HomePage() {
               ))}
             </select>
 
+            <label className="block text-sm font-bold">ابحث باسم المدرسة أو رمزها<input disabled={directoryState!=='ready'||submitting} value={search} onChange={e=>setSearch(e.target.value)} className="w-full border rounded-lg px-3 py-2 mt-1" placeholder="اسم المدرسة أو الرمز الوزاري"/></label>
+            <p className="text-xs text-slate-600">{directoryState==="ready"?filteredSchools.length+" مدرسة نشطة مطابقة":"—"}</p>
+            {directoryState==='ready'&&filteredSchools.length===0&&<p role="status" className="text-sm text-slate-600">لا توجد مدارس مطابقة للبحث.</p>}
             <div className="overflow-x-auto border rounded-lg max-h-72">
               <table className="w-full text-sm text-right">
                 <thead className="bg-[#0B2D5B] text-white">
                   <tr>
                     <th className="p-2.5">الرمز</th>
                     <th className="p-2.5">المدرسة</th>
-                    <th className="p-2.5">الحالة</th>
+                    <th className="p-2.5">الحالة</th><th className="p-2.5">التسجيل</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -140,9 +177,9 @@ export default function HomePage() {
                       <td className="p-2.5 font-bold">{s.nameAr}</td>
                       <td className="p-2.5">
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#168578]/15 text-[#168578]">
-                          معتمدة
+                          {s.status === "active" ? "نشطة" : s.status}
                         </span>
-                      </td>
+                      </td><td className="p-2.5"><button type="button" disabled={submitting||directoryState!=='ready'} className="teds-shortcut" aria-label={'اختيار '+s.nameAr+' للتسجيل'} onClick={()=>{if(!submitLock.current&&!loadLock.current){setSchoolId(s.id);setGradeCode('');setFeedback(null);}}}>اختيار</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -159,27 +196,32 @@ export default function HomePage() {
             </div>
 
             {feedback && (
-              <div className="p-3 rounded-lg bg-[#168578]/15 border border-[#168578] text-[#168578] text-sm font-bold">
+              <div role={feedbackError?'alert':'status'} className={'p-3 rounded-lg border text-sm font-bold '+(feedbackError?'bg-red-50 border-red-300 text-red-800':'bg-emerald-50 border-emerald-300 text-emerald-800')}>
                 {feedback}
               </div>
             )}
 
             <form onSubmit={handleRegister} className="space-y-3">
+              <fieldset disabled={submitting||directoryState!=='ready'} className="space-y-3 min-w-0">
               <input
                 type="text"
                 required
                 value={fullNameAr}
                 onChange={(e) => setFullNameAr(e.target.value)}
+                aria-label="اسم الطالب الرباعي الكامل"
+                maxLength={250}
                 placeholder="اسم الطالب الرباعي الكامل"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               />
               <select
                 required
+                aria-label="مدرسة التسجيل"
                 value={schoolId}
-                onChange={(e) => setSchoolId(e.target.value)}
+                onChange={(e) => {setSchoolId(e.target.value);setGradeCode('');}}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               >
-                {schools.map((s) => (
+                <option value="">اختر المدرسة</option>
+                {availableSchools.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.nameAr} ({s.ministryCode})
                   </option>
@@ -187,22 +229,21 @@ export default function HomePage() {
               </select>
               <div className="grid grid-cols-2 gap-3">
                 <select
+                  aria-label="الصف الدراسي" required disabled={!chosenSchool}
                   value={gradeCode}
                   onChange={(e) => setGradeCode(e.target.value)}
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
                 >
-                  <option value="G07">الصف السابع الأساسي</option>
-                  <option value="G08">الصف الثامن الأساسي</option>
-                  <option value="G09">الصف التاسع الأساسي</option>
-                  <option value="G10">الصف الأول الثانوي</option>
-                  <option value="G11">الصف الثاني الثانوي</option>
-                  <option value="G12">الصف الثالث الثانوي</option>
+                  <option value="">اختر الصف</option>
+                  {grades.map(n=><option key={n} value={'G'+String(n).padStart(2,'0')}>{n<=9?'الصف '+n+' الأساسي':'الصف '+(n-9)+' الثانوي'}</option>)}
                 </select>
                 <input
                   type="tel"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  aria-label="رقم الهاتف" dir="ltr" autoComplete="tel"
+                  maxLength={30}
                   placeholder="رقم الهاتف (77xxxxxxx)"
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
                 />
@@ -211,19 +252,27 @@ export default function HomePage() {
                 type="text"
                 value={guardianName}
                 onChange={(e) => setGuardianName(e.target.value)}
+                aria-label="اسم ولي الأمر"
+                maxLength={250}
                 placeholder="اسم ولي الأمر (لربط الحساب الأسري بعد التحقق)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               />
+              </fieldset>
               <button
                 type="submit"
+                disabled={directoryState!=='ready'||submitting||!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)}
                 className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D] transition"
               >
-                إرسال طلب التسجيل للمدرسة
+                {submitting ? 'جارٍ الإرسال...' : 'إرسال طلب التسجيل للمدرسة'}
               </button>
             </form>
           </div>
         </section>
       </main>
+      <footer className="bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]">
+        <p className="font-bold">معاً .. نبني جيلاً متعلماً ومبدعاً</p>
+        <p className="text-sm text-blue-100 mt-2">مكتب التربية والتعليم بمحافظة تعز — الإدارة العامة للمنصة الإلكترونية</p>
+      </footer>
     </div>
   );
 }

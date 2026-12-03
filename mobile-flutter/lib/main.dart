@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'mobile_library.dart';
+import 'mobile_homework.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -31,7 +32,8 @@ class TaizElearningApp extends StatelessWidget {
           primary: const Color(0xFF0B2D5B),
           secondary: const Color(0xFFD4AF37),
         ),
-        textTheme: GoogleFonts.ibmPlexSansArabicTextTheme(),
+        // Use installed device fonts; no external font download on weak connections.
+        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
       ),
       home: const MobileLoginScreen(),
     );
@@ -46,15 +48,26 @@ class MobileLoginScreen extends StatefulWidget {
 }
 
 class _MobileLoginScreenState extends State<MobileLoginScreen> {
-  final _userCtrl = TextEditingController(text: 'student.ahmed');
-  final _passCtrl = TextEditingController(text: 'TaizEdu@2026');
+  final _userCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _loading = false;
+  bool _showPassword=false;
   String? _error;
 
-  // ملاحظة: على محاكي أندرويد استخدم 10.0.2.2 بدلاً من localhost
-  static const String apiBase = 'http://10.0.2.2:8080/api/v1';
+  // Configure an approved HTTPS API endpoint at build time.
+  static const String apiBase = String.fromEnvironment('TAIZ_API_BASE');
+  @override
+  void dispose(){_userCtrl.dispose();_passCtrl.dispose();super.dispose();}
+
 
   Future<void> _login() async {
+    if (_loading) return;
+    final uri = Uri.tryParse(apiBase);
+    if (uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||uri.hasQuery||uri.hasFragment) {
+      setState(()=>_error='يلزم إعداد عنوان خادم HTTPS المعتمد في نسخة التطبيق');
+      return;
+    }
+    if(_userCtrl.text.trim().isEmpty||_passCtrl.text.isEmpty){setState(()=>_error='أدخل اسم المستخدم وكلمة المرور');return;}
     setState(() {
       _loading = true;
       _error = null;
@@ -67,24 +80,28 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
           'username': _userCtrl.text.trim(),
           'password': _passCtrl.text,
         }),
-      );
+      ).timeout(const Duration(seconds:20));
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (res.statusCode == 200) {
         if (!mounted) return;
+        if(data['user']['role_code']!='student'){setState(()=>_error='هذه النسخة من التطبيق مخصصة للطلاب فقط');return;}
+        _passCtrl.clear();
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (_) => StudentMobileHome(
               token: data['access_token'],
               fullName: data['user']['full_name_ar'],
+              accountId: data['user']['id'].toString(),
+              schoolId: data['user']['school_id'].toString(),
             ),
           ),
         );
       } else {
-        setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
+        if(mounted)setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
       }
     } catch (e) {
-      setState(() => _error = 'تعذر الاتصال بالخادم: $e');
+      if(mounted)setState(() => _error = 'تعذر الاتصال بالخادم');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -118,7 +135,10 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   'وزارة التربية والتعليم — مكتب تعز',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0B2D5B)),
                 ),
+                const SizedBox(height: 8),
+                const Text('تعليم رقمي .. لمستقبل أفضل',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
                 const SizedBox(height: 16),
+                if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
                 if (_error != null)
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -128,13 +148,17 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   ),
                 TextField(
                   controller: _userCtrl,
+                  autocorrect: false,
+                  maxLength: 100,
                   decoration: const InputDecoration(labelText: 'اسم المستخدم', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder()),
+                  obscureText: !_showPassword,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  decoration: InputDecoration(labelText: 'كلمة المرور', suffixIcon:IconButton(tooltip:_showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور',icon:Icon(_showPassword?Icons.visibility_off:Icons.visibility),onPressed:()=>setState(()=>_showPassword=!_showPassword))),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -145,7 +169,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    onPressed: _loading ? null : _login,
+                    onPressed: _loading || apiBase.isEmpty ? null : _login,
                     child: Text(_loading ? 'جاري التحقق...' : 'تسجيل الدخول الموحد'),
                   ),
                 ),
@@ -161,7 +185,9 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 class StudentMobileHome extends StatefulWidget {
   final String token;
   final String fullName;
-  const StudentMobileHome({super.key, required this.token, required this.fullName});
+  final String accountId;
+  final String schoolId;
+  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId});
 
   @override
   State<StudentMobileHome> createState() => _StudentMobileHomeState();
@@ -169,7 +195,8 @@ class StudentMobileHome extends StatefulWidget {
 
 class _StudentMobileHomeState extends State<StudentMobileHome> {
   List<dynamic> _sessions = [];
-  bool _lowBandwidth = true; // مفعّل افتراضياً على الهاتف لتوفير البيانات في تعز
+  int _tab=0;
+  bool _loadingSchedule=false;
   String? _statusMessage;
 
   @override
@@ -179,22 +206,17 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
   }
 
   Future<void> _fetchSchedule() async {
-    final res = await http.get(
-      Uri.parse('${_MobileLoginScreenState.apiBase}/classrooms/my-schedule'),
-      headers: {'Authorization': 'Bearer ${widget.token}'},
-    );
-    if (res.statusCode == 200) {
-      setState(() => _sessions = jsonDecode(utf8.decode(res.bodyBytes)));
-    }
-  }
-
-  Future<void> _joinSession(String sessionId) async {
-    final res = await http.post(
-      Uri.parse('${_MobileLoginScreenState.apiBase}/live-sessions/$sessionId/join?low_bandwidth=$_lowBandwidth'),
-      headers: {'Authorization': 'Bearer ${widget.token}'},
-    );
-    final data = jsonDecode(utf8.decode(res.bodyBytes));
-    setState(() => _statusMessage = data['message_ar']);
+    if(_loadingSchedule)return;
+    setState(()=>_loadingSchedule=true);
+    try{
+      final res=await http.get(Uri.parse('${_MobileLoginScreenState.apiBase}/classrooms/my-schedule'),headers:{'Authorization':'Bearer ${widget.token}'}).timeout(const Duration(seconds:20));
+      if(!mounted)return;
+      setState((){
+        if(res.statusCode==200){_sessions=jsonDecode(utf8.decode(res.bodyBytes)) as List;_statusMessage=null;}
+        else{_sessions=[];_statusMessage='تعذر تحميل الجدول؛ تحقق من الدخول';}
+      });
+    }catch(_){if(mounted)setState(()=>_statusMessage='تعذر الاتصال؛ يمكنك فتح المكتبة والكتب المحفوظة مؤقتاً');}
+    finally{if(mounted)setState(()=>_loadingSchedule=false);}
   }
 
   @override
@@ -204,18 +226,16 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
         backgroundColor: const Color(0xFF0B2D5B),
         foregroundColor: Colors.white,
         title: Text('مرحباً، ${widget.fullName}', style: const TextStyle(fontSize: 15)),
+        actions:[IconButton(tooltip:'تسجيل الخروج',icon:const Icon(Icons.logout),onPressed:()=>Navigator.pushReplacement(context,MaterialPageRoute<void>(builder:(_)=>const MobileLoginScreen())))],
       ),
-      body: Padding(
+      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الحصص'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة'),NavigationDestination(icon:Icon(Icons.assignment),label:'الواجبات')]),
+      body: IndexedStack(index:_tab,children:[Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            SwitchListTile(
-              title: const Text('وضع الإنترنت الضعيف (48 kbps صوت فقط)', style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('يوفر استهلاك البيانات ويمنع تقطيع البث في الريف وشبكات الجوال'),
-              value: _lowBandwidth,
-              activeColor: const Color(0xFF168578),
-              onChanged: (v) => setState(() => _lowBandwidth = v),
-            ),
+            FilledButton.icon(onPressed:_loadingSchedule?null:_fetchSchedule,icon:const Icon(Icons.refresh),label:const Text('تحديث جدول الحصص')),
+            const Text('مشاهدة البث من منصة الويب حالياً؛ التطبيق يعرض المواعيد فقط.'),
+            if(_loadingSchedule)const LinearProgressIndicator(),
             if (_statusMessage != null)
               Container(
                 width: double.infinity,
@@ -237,11 +257,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
                     child: ListTile(
                       title: Text(s['title_ar'], style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0B2D5B))),
                       subtitle: Text('${s['school_name_ar']} • ${s['lecturer_name_ar']}'),
-                      trailing: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF168578), foregroundColor: Colors.white),
-                        onPressed: () => _joinSession(s['session_id']),
-                        child: const Text('دخول الحصة'),
-                      ),
+                      trailing: Text(s['session_status']=='live'?'مباشرة':'مجدولة'),
                     ),
                   );
                 },
@@ -249,7 +265,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
             ),
           ],
         ),
-      ),
+      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)]),
     );
   }
 }

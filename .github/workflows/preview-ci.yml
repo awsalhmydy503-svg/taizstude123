@@ -1,0 +1,109 @@
+name: Isolated preview browser smoke
+on:
+  pull_request:
+    branches: [main]
+    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/preview-student-flow.cjs', 'loadtest/python/**', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
+permissions:
+  contents: read
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Set up cached JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+      - name: Package preview backend with cached dependencies
+        working-directory: backend
+        run: bash ../scripts/retry-dependency-download.sh mvn -B package -DskipTests
+      - name: Start disposable local stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          {
+            echo "PREVIEW_DB_PASSWORD=$(openssl rand -hex 24)"
+            echo "PREVIEW_JWT_SECRET=$(openssl rand -hex 48)"
+            echo "PREVIEW_MFA_KEY=$(openssl rand -base64 32)"
+          } > "$RUNNER_TEMP/taiz-preview.env"
+          bash scripts/retry-dependency-download.sh docker compose -p taiz-ci-preview --env-file "$RUNNER_TEMP/taiz-preview.env" -f docker-compose.preview.yml -f docker-compose.preview-ci.yml up -d --build
+      - name: Wait for local services and check public API
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for i in $(seq 1 90); do
+            if curl --fail --silent --max-time 3 http://127.0.0.1:8080/api/v1/actuator/health | grep -q '"UP"' && curl --fail --silent --max-time 3 http://127.0.0.1:3000/ >/dev/null; then ready=true; break; fi
+            sleep 2
+          done
+          test "$ready" = true
+          curl --fail --silent http://127.0.0.1:8080/api/v1/schools | python3 -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
+          curl --fail --silent http://127.0.0.1:8080/api/v1/districts | python3 -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
+      - name: Verify authenticated synthetic student workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TAIZ_FIXTURE_A="$(openssl rand -hex 24)"
+          export TAIZ_FIXTURE_B="$(openssl rand -hex 24)"
+          echo "::add-mask::$TAIZ_FIXTURE_A"
+          echo "::add-mask::$TAIZ_FIXTURE_B"
+          # Rotate only the two existing synthetic student fixtures inside this disposable DB.
+          {
+            printf "UPDATE users SET password_hash=crypt('%s',gen_salt('bf',10)) WHERE username='student.ahmed';\n" "$TAIZ_FIXTURE_A"
+            printf "UPDATE users SET password_hash=crypt('%s',gen_salt('bf',10)) WHERE username='student.shaab';\n" "$TAIZ_FIXTURE_B"
+          } | docker compose -p taiz-ci-preview --env-file "$RUNNER_TEMP/taiz-preview.env" -f docker-compose.preview.yml -f docker-compose.preview-ci.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 -U taiz_preview -d taiz_preview
+          node scripts/preview-student-flow.cjs
+      - name: Install pinned browser test runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/taiz-browser" playwright@1.51.1
+          "$RUNNER_TEMP/taiz-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check desktop and mobile
+        run: NODE_PATH="$RUNNER_TEMP/taiz-browser/node_modules" node scripts/preview-smoke.cjs
+      - name: Measure bounded read-only API pilot on isolated stack
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p preview-evidence
+          # Fixed loopback-only endpoint set; 90 requests at each concurrency.
+          # Run all three profiles even if one misses the acceptance threshold.
+          failed=0
+          for workers in 1 5 25; do
+            if ! python3 loadtest/python/run_load_benchmark.py --rounds 30 --concurrency "$workers" > "preview-evidence/api-pilot-${workers}.json"; then
+              failed=1
+            fi
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for workers in (1, 5, 25):
+              report = json.loads(Path(f"preview-evidence/api-pilot-{workers}.json").read_text())
+              assert report["configured_concurrency"] == workers
+              assert report["total_requests"] == 90
+              assert set(report["endpoint_results"]) == {"/actuator/health", "/schools", "/districts"}
+              assert all(row["samples"] == 30 for row in report["endpoint_results"].values())
+              print(f"Local pilot workers={workers}: passed={report['pilot_passed']}, requests={report['total_requests']}, successful={report['successful_requests']}, requests/sec={report['requests_per_second']:.2f}")
+          PY
+          test "$failed" = 0
+      - name: Save local preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: taiz-preview-screenshots
+          path: preview-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove isolated stack
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/taiz-preview.env"; then
+            docker compose -p taiz-ci-preview --env-file "$RUNNER_TEMP/taiz-preview.env" -f docker-compose.preview.yml -f docker-compose.preview-ci.yml down -v --remove-orphans
+            rm -f "$RUNNER_TEMP/taiz-preview.env"
+          fi

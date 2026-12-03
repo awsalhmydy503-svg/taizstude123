@@ -36,7 +36,7 @@ class ExamSeparationOfDutiesTest {
 
         Query mockQuery = Mockito.mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(mockQuery);
-        when(mockQuery.setParameter(anyString(), Mockito.any())).thenReturn(mockQuery);
+        when(mockQuery.setParameter(Mockito.anyInt(), Mockito.any())).thenReturn(mockQuery);
 
         Object[] examRow = new Object[]{
                 examId, schoolId, "school", creatorUserId, "اختبار الفيزياء الشهري"

@@ -1,8 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import { apiFetch } from '@/lib/api';
+import SchoolLibrary from '@/components/SchoolLibrary';
+import LessonVideos from '@/components/LessonVideos';
+import LessonWhiteboard from '@/components/LessonWhiteboard';
+import LessonInteractions from '@/components/LessonInteractions';
+import SchoolHomework from '@/components/SchoolHomework';
+import PracticeLearning from '@/components/PracticeLearning';
+import StudyGuide from '@/components/StudyGuide';
 
 interface ClassroomSession {
   session_id: string;
@@ -11,6 +19,8 @@ interface ClassroomSession {
   room_scope: string;
   title_ar: string;
   session_status: string;
+  scheduled_start: string;
+  scheduled_end: string;
   school_name_ar: string;
   section_name: string;
   lecturer_name_ar: string;
@@ -29,34 +39,56 @@ interface JoinResponse {
   message_ar: string;
 }
 
+function validJoinResponse(response: JoinResponse, sessionId: string): boolean {
+  return Boolean(response && response.session_id === sessionId &&
+    typeof response.room_code === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(response.room_code) &&
+    typeof response.title_ar === 'string' && response.title_ar.trim() &&
+    typeof response.attendance_recorded === 'boolean');
+}
+
 export default function StudentPortalPage() {
   const [sessions, setSessions] = useState<ClassroomSession[]>([]);
   const [joinedRoom, setJoinedRoom] = useState<JoinResponse | null>(null);
   const [lowBandwidth, setLowBandwidth] = useState(false);
+  const [showWhiteboard,setShowWhiteboard]=useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [scheduleState, setScheduleState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [scheduleRevision, setScheduleRevision] = useState(0);
+  const [joining, setJoining] = useState<string | null>(null);
+  const joinLock = useRef(false);
+
   useEffect(() => {
-    apiFetch<ClassroomSession[]>('/classrooms/my-schedule')
-      .then(setSessions)
-      .catch((err) =>
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'يرجى تسجيل الدخول بحساب الطالب (student.ahmed)'
-        )
-      );
-  }, []);
+    let active = true;
+    setScheduleState('loading');
+    setScheduleError(null);
+    apiFetch<ClassroomSession[]>('/classrooms/my-schedule', { cache: 'no-store' })
+      .then(next => { if (active) { setSessions(next); setScheduleState('ready'); } })
+      .catch(err => { if (active) { setSessions([]); setScheduleState('error'); setScheduleError(err instanceof Error ? err.message : 'تعذر تحميل جدول الحصص'); } });
+    return () => { active = false; };
+  }, [scheduleRevision]);
 
   async function handleJoinClass(sessionId: string, useLowBw: boolean) {
+    if (joinLock.current || scheduleState !== 'ready' || !sessions.some(s => s.session_id === sessionId && s.session_status === 'live')) return;
+    if (joinedRoom?.session_id === sessionId && lowBandwidth === useLowBw && joinedRoom.attendance_recorded === true) return;
+    joinLock.current = true;
+    setJoining(sessionId);
     setErrorMsg(null);
     try {
       const res = await apiFetch<JoinResponse>(
         `/live-sessions/${sessionId}/join?low_bandwidth=${useLowBw}`,
         { method: 'POST' }
       );
+      if (!validJoinResponse(res, sessionId)) throw new Error('تعذر التحقق من استجابة القاعة المطلوبة');
       setJoinedRoom(res);
+      setLowBandwidth(useLowBw);
+      if (joinedRoom?.session_id !== sessionId) setShowWhiteboard(false);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر دخول القاعة الصفية');
+    } finally {
+      joinLock.current = false;
+      setJoining(null);
     }
   }
 
@@ -71,7 +103,8 @@ export default function StudentPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
         <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
@@ -81,18 +114,19 @@ export default function StudentPortalPage() {
               جدول حصصي المباشرة اليوم في مدرستي
             </h2>
             <p className="text-xs text-slate-500">
-              عند دخولك لحصة معلمك يتم تسجيل حضورك آلياً في كشف المدرسة ويمكنك التبديل إلى وضع الصوت (48 kbps) عند ضعف الإنترنت
+              شاهد شرح معلمك بالصوت والصورة على السبورة العادية أو الدفتر. يمكنك اختيار وضع الصوت عند ضعف الإنترنت، ثم مراجعة التسجيل عبر أرشيف الدروس.
             </p>
           </div>
 
           <button
             type="button"
+            disabled={joining !== null || (Boolean(joinedRoom) && scheduleState !== 'ready')}
+            aria-pressed={lowBandwidth}
             onClick={() => {
+              if (joinLock.current) return;
               const nextVal = !lowBandwidth;
-              setLowBandwidth(nextVal);
-              if (joinedRoom) {
-                handleJoinClass(joinedRoom.session_id, nextVal);
-              }
+              if (joinedRoom) void handleJoinClass(joinedRoom.session_id, nextVal);
+              else setLowBandwidth(nextVal);
             }}
             className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs shadow"
           >
@@ -102,8 +136,14 @@ export default function StudentPortalPage() {
           </button>
         </div>
 
+        {scheduleState === 'loading' && <p role="status" className="text-sm text-slate-600">جارٍ تحميل جدول الحصص...</p>}
+        {scheduleState === 'error' && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
+          <p>{scheduleError}</p><button type="button" disabled={joining !== null} onClick={() => setScheduleRevision(v => v + 1)} className="mt-2 font-bold underline">إعادة تحميل الجدول</button>
+        </div>}
+        {scheduleState === 'ready' && sessions.length === 0 && <p role="status" className="teds-panel p-4 text-slate-600">لا توجد حصص في الجدول المتاح حالياً. يمكنك مراجعة الدروس المسجلة والواجبات.</p>}
+        {joining !== null && <p role="status" className="text-sm text-slate-600">جارٍ الاتصال بالقاعة...</p>}
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm font-bold">
+          <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm font-bold">
             🔒 {errorMsg}
           </div>
         )}
@@ -113,9 +153,11 @@ export default function StudentPortalPage() {
           <div className="rounded-2xl bg-[#071E3D] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/15 pb-3">
               <div>
-                <span className="text-xs font-bold text-emerald-300">
-                  ✓ {joinedRoom.message_ar}
-                </span>
+                <p className="text-xs font-bold text-slate-200">تم قبول طلب الانضمام إلى القاعة؛ تحقق من تشغيل البث أدناه.</p>
+                <p role="status" className={`text-xs font-bold mt-1 ${joinedRoom.attendance_recorded === true ? 'text-emerald-300' : 'text-amber-200'}`}>
+                  {joinedRoom.attendance_recorded === true ? '✓ الحضور مؤكد في السجل' : 'لم يُؤكد تسجيل الحضور؛ يمكنك إعادة التحقق أو مراجعة إدارة المدرسة.'}
+                </p>
+                {joinedRoom.attendance_recorded !== true && <button type="button" disabled={joining !== null || scheduleState !== 'ready' || !sessions.some(s => s.session_id === joinedRoom.session_id && s.session_status === 'live')} onClick={() => void handleJoinClass(joinedRoom.session_id, lowBandwidth)} className="text-xs text-amber-200 underline mt-1">إعادة التحقق من الحضور</button>}
                 <h3 className="text-xl font-extrabold mt-1">{joinedRoom.title_ar}</h3>
                 <p className="text-xs text-slate-300 font-mono">
                   رمز القاعة: {joinedRoom.room_code}
@@ -124,7 +166,7 @@ export default function StudentPortalPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
-                  {lowBandwidth ? 'وضع الصوت فقط' : `معدل البث: ${joinedRoom.bitrate_kbps} kbps`}
+                  {lowBandwidth ? 'وضع الصوت فقط' : `مشاهدة شرح المعلم`}
                 </span>
                 <a
                   href={studentStreamUrl}
@@ -136,7 +178,8 @@ export default function StudentPortalPage() {
                 </a>
                 <button
                   type="button"
-                  onClick={() => setJoinedRoom(null)}
+                  disabled={joining !== null}
+                  onClick={() => { if (!joinLock.current) { setJoinedRoom(null); setShowWhiteboard(false); } }}
                   className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold"
                 >
                   مغادرة القاعة
@@ -150,7 +193,7 @@ export default function StudentPortalPage() {
                 src={studentStreamUrl}
                 title="البث المباشر للحصة الدراسية"
                 className="w-full h-full border-0"
-                allow="autoplay; fullscreen; microphone; camera"
+                allow="autoplay; fullscreen"
                 allowFullScreen
               />
             </div>
@@ -158,11 +201,12 @@ export default function StudentPortalPage() {
             <p className="text-xs text-slate-300 text-center">
               {lowBandwidth
                 ? '🎙️ تم إيقاف الفيديو لتوفير الإنترنت، وتستمع الآن لصوت المعلم فقط.'
-                : '📺 إذا كانت الشاشة سوداء، فهذا يعني أن المعلم لم يشغّل الكاميرا أو مشاركة الشاشة بعد.'}
+                : '📺 تابع شرح المعلم على السبورة العادية أو الدفتر. يمكنك تكبير الفيديو إلى ملء الشاشة لقراءة الكتابة. إذا لم تظهر الصورة، تحقق من الاتصال وانتظر تشغيل كاميرا المعلم.'}
             </p>
           </div>
         )}
 
+        {joinedRoom&&sessions.find(s=>s.session_id===joinedRoom.session_id)?.room_scope==='school'&&<LessonInteractions key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         {/* List of Student's School Classes */}
         <div className="grid md:grid-cols-2 gap-5">
           {sessions.map((s) => (
@@ -183,7 +227,7 @@ export default function StudentPortalPage() {
                       : 'bg-slate-100 text-slate-700'
                   }`}
                 >
-                  {s.session_status === 'live' ? '● مباشر الآن' : 'مجدولة'}
+                  {s.session_status === 'live' ? '● جلسة مفتوحة' : 'مجدولة'}
                 </span>
               </div>
 
@@ -193,16 +237,27 @@ export default function StudentPortalPage() {
                 <strong>{s.section_name}</strong>
               </p>
 
+              <p className="text-xs text-slate-600">{new Date(s.scheduled_start).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p>
               <button
                 type="button"
+                disabled={scheduleState !== 'ready' || joining !== null || s.session_status !== 'live' || joinedRoom?.session_id === s.session_id}
                 onClick={() => handleJoinClass(s.session_id, lowBandwidth)}
                 className="w-full py-2.5 rounded-lg bg-[#168578] text-white font-extrabold text-sm hover:brightness-105 transition"
               >
-                ▶ دخول قاعة الدرس وتسجيل الحضور
+                {joining === s.session_id ? 'جارٍ الاتصال...' : joinedRoom?.session_id === s.session_id ? 'أنت داخل القاعة' : s.session_status === 'live' ? 'دخول قاعة الدرس وتسجيل الحضور' : 'بانتظار بدء المعلم'}
               </button>
             </div>
           ))}
         </div>
+        {joinedRoom&&sessions.find(s=>s.session_id===joinedRoom.session_id)?.room_scope==='school'&&<section className="teds-panel p-4 space-y-3">
+          <button type="button" aria-expanded={showWhiteboard} className="text-sm font-bold underline text-[#0B2D5B]" onClick={()=>setShowWhiteboard(v=>!v)}>{showWhiteboard?'إخفاء السبورة الإلكترونية':'عرض السبورة الإلكترونية إذا استخدمها المعلم (اختياري)'}</button>
+          {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
+        </section>}
+        <SchoolHomework />
+        <PracticeLearning />
+        <StudyGuide />
+        <div id="lesson-videos"><LessonVideos mode="student" /></div>
+        <div id="student-library"><SchoolLibrary /></div>
       </main>
     </div>
   );
