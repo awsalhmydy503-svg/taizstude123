@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MinisterialHeader from '@/components/MinisterialHeader';
-import { apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin } from '@/lib/api';
+import { ApiError, apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,6 +11,12 @@ export default function LoginPage() {
   const [showPassword,setShowPassword]=useState(false);
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  function resetVerification() {
+    setNeedsCode(false);
+    setMfaCode('');
+    setError(null);
+  }
   const [roleCode, setRoleCode] = useState('student');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +91,11 @@ export default function LoginPage() {
           router.push('/dashboard/central');
       }
     } catch (err: unknown) {
-      setError(controller.signal.aborted ? 'انتهت مهلة الاتصال (15 ثانية). قد يكون الخادم في طور الاستيقاظ؛ تحقق من الإنترنت وأعد المحاولة برمز مصادقة جديد.' : err instanceof TypeError ? 'تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت ثم أعد المحاولة.' : err instanceof Error ? err.message : 'فشل تسجيل الدخول');
+      if (err instanceof ApiError && err.code === 'MFA_INVALID' && !needsCode) {
+        setNeedsCode(true);
+        return;
+      }
+      setError(controller.signal.aborted ? 'انتهت مهلة الاتصال (15 ثانية). قد يكون الخادم في طور الاستيقاظ؛ تحقق من الإنترنت وأعد المحاولة.' : err instanceof TypeError ? 'تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت ثم أعد المحاولة.' : err instanceof Error ? err.message : 'فشل تسجيل الدخول');
     } finally {
       window.clearTimeout(deadline);
       setBusy(false);
@@ -94,6 +104,7 @@ export default function LoginPage() {
 
   function fillPreset(user: string, mfa = '') {
     if (!demoEnabled) return;
+    resetVerification();
     setUsername(user);
     setPassword('TaizEdu@2026');
     setMfaCode(mfa);
@@ -132,7 +143,8 @@ export default function LoginPage() {
                 maxLength={128}
                 spellCheck={false}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                disabled={busy}
+                onChange={(e) => { resetVerification(); setUsername(e.target.value); }}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -144,17 +156,19 @@ export default function LoginPage() {
                 maxLength={256}
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                disabled={busy}
+                onChange={(e) => { resetVerification(); setPassword(e.target.value); }}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
             <button type="button" className="text-xs font-bold text-[#0B2D5B] underline" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</button>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                رمز المصادقة الثنائية من تطبيق المصادقة (للحسابات المفعلة والإدارية)
+            {needsCode && <div>
+              <label htmlFor="verification-code" className="block text-xs font-bold text-slate-700 mb-1">
+                أدخل الرمز المكوّن من 6 أرقام من مولّد الرموز الخاص بحسابك
               </label>
               <input
                 type="text"
+                id="verification-code" required autoFocus pattern="[0-9]{6}"
                 maxLength={6}
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
@@ -163,17 +177,17 @@ export default function LoginPage() {
                 placeholder="رمز تطبيق المصادقة"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
-            </div>
+            </div>}
             {username.trim() === "demo.taiz" && <div>
               <label htmlFor="demo-role" className="block text-xs font-bold text-slate-700 mb-1">البوابة التجريبية</label>
-              <select id="demo-role" value={roleCode} onChange={e=>setRoleCode(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <select id="demo-role" value={roleCode} disabled={busy} onChange={e=>{resetVerification();setRoleCode(e.target.value);}} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 {Object.entries({student:"الطالب",guardian:"ولي الأمر",lecturer:"المعلم",school_principal:"مدير المدرسة",supervisor:"الموجه التربوي",district_director:"إدارة المديرية",governorate_admin:"مكتب التربية",central_ops:"إدارة التعليم الإلكتروني",exam_committee:"لجنة الاختبارات",noc_soc_engineer:"الدعم الفني"}).map(([code,label])=><option key={code} value={code}>{label}</option>)}
               </select>
             </div>}
             {preparingDemo && <p role="status" className="text-xs text-slate-600">
-              {demoStatus === 'starting' && 'جارٍ تهيئة خادم التجربة. ولّد رمز المصادقة عند استعداد الخادم.'}
-              {demoStatus === 'ready' && 'خادم التجربة جاهز. أدخل رمز مصادقة جديدًا ثم سجّل الدخول.'}
-              {demoStatus === 'unavailable' && 'لم يُؤكد استعداد خادم التجربة. يمكنك محاولة تسجيل الدخول برمز جديد.'}
+              {demoStatus === 'starting' && 'جارٍ تهيئة خادم التجربة.'}
+              {demoStatus === 'ready' && 'خادم التجربة جاهز. يمكنك تسجيل الدخول.'}
+              {demoStatus === 'unavailable' && 'لم يُؤكد استعداد خادم التجربة. يمكنك محاولة تسجيل الدخول.'}
             </p>}
             <button
               type="submit"
@@ -186,8 +200,8 @@ export default function LoginPage() {
 
           {hasIsolatedDemoLogin && <section className="rounded-xl border border-[#D4AF37] bg-slate-50 p-4 space-y-2 text-right" aria-label="تجربة المنصة">
             <h3 className="font-extrabold text-sm text-[#0B2D5B]">تجربة المنصة التعليمية</h3>
-            <p className="text-xs leading-6 text-slate-600">اختر إحدى البوابات العشر، وأدخل كلمة مرور الحساب التجريبي ورمز المصادقة الثنائي.</p>
-            <button type="button" onClick={()=>{setUsername("demo.taiz");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام الحساب التجريبي هنا</button>
+            <p className="text-xs leading-6 text-slate-600">اختر إحدى البوابات العشر، وأدخل كلمة مرور الحساب التجريبي.</p>
+            <button type="button" disabled={busy} onClick={()=>{resetVerification();setUsername("demo.taiz");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام الحساب التجريبي هنا</button>
           </section>}
 
           {demoEnabled && !isProductionPortal && <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
