@@ -2,7 +2,7 @@ name: Isolated preview browser smoke
 on:
   pull_request:
     branches: [main]
-    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/preview-student-flow.cjs', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
+    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/preview-student-flow.cjs', 'loadtest/python/**', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -66,6 +66,32 @@ jobs:
           "$RUNNER_TEMP/taiz-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Check desktop and mobile
         run: NODE_PATH="$RUNNER_TEMP/taiz-browser/node_modules" node scripts/preview-smoke.cjs
+      - name: Measure bounded read-only API pilot on isolated stack
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p preview-evidence
+          # Fixed loopback-only endpoint set; 90 requests at each concurrency.
+          # Run all three profiles even if one misses the acceptance threshold.
+          failed=0
+          for workers in 1 5 25; do
+            if ! python3 loadtest/python/run_load_benchmark.py --rounds 30 --concurrency "$workers" > "preview-evidence/api-pilot-${workers}.json"; then
+              failed=1
+            fi
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for workers in (1, 5, 25):
+              report = json.loads(Path(f"preview-evidence/api-pilot-{workers}.json").read_text())
+              assert report["configured_concurrency"] == workers
+              assert report["total_requests"] == 90
+              assert set(report["endpoint_results"]) == {"/actuator/health", "/schools", "/districts"}
+              assert all(row["samples"] == 30 for row in report["endpoint_results"].values())
+              print(f"Local pilot workers={workers}: passed={report['pilot_passed']}, requests={report['total_requests']}, successful={report['successful_requests']}, requests/sec={report['requests_per_second']:.2f}")
+          PY
+          test "$failed" = 0
       - name: Save local preview evidence
         if: always()
         uses: actions/upload-artifact@v4
