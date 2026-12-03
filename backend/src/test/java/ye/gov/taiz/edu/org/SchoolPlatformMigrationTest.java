@@ -390,6 +390,60 @@ class SchoolPlatformMigrationTest {
         assertTrue(roles.isActive(lecturer));
         assertTrue(roles.isActive(learner));
         assertFalse(roles.isActive(other));
+        // Real PostgreSQL role-state checks; every mutation is rolled back.
+        assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
+            principal.userId(),"test","اختبار","school_principal",UUID.randomUUID(),principal.districtId(),principal.schoolId())));
+        assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
+            principal.userId(),"test","اختبار","school_principal",principal.tenantId(),UUID.randomUUID(),principal.schoolId())));
+        assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
+            principal.userId(),"test","اختبار","governorate_admin",principal.tenantId(),null,null)));
+        for(String accountState:java.util.List.of("locked","disabled","pending_verification")){
+            tx.executeWithoutResult(status->{
+                assertEquals(1,db.update("UPDATE users SET account_status=? WHERE id=?",accountState,principal.userId()));
+                assertFalse(roles.isActive(principal));
+                assertTrue(roles.isActive(lecturer));
+                status.setRollbackOnly();
+            });
+            assertTrue(roles.isActive(principal));
+        }
+        tx.executeWithoutResult(status->{
+            assertTrue(db.update("""
+                UPDATE user_roles SET valid_from=NOW()-INTERVAL '2 days',valid_until=NOW()-INTERVAL '1 day'
+                WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='school_principal')
+                """,principal.userId())>0);
+            assertFalse(roles.isActive(principal));
+            assertTrue(roles.isActive(lecturer));
+            status.setRollbackOnly();
+        });
+        assertTrue(roles.isActive(principal));
+        tx.executeWithoutResult(status->{
+            assertTrue(db.update("""
+                UPDATE user_roles SET valid_from=NOW()+INTERVAL '1 day',valid_until=NULL
+                WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='school_principal')
+                """,principal.userId())>0);
+            assertFalse(roles.isActive(principal));
+            status.setRollbackOnly();
+        });
+        assertTrue(roles.isActive(principal));
+        tx.executeWithoutResult(status->{
+            assertTrue(db.update("""
+                UPDATE user_roles SET scope_id=gen_random_uuid()
+                WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='school_principal')
+                """,principal.userId())>0);
+            assertFalse(roles.isActive(principal));
+            status.setRollbackOnly();
+        });
+        assertTrue(roles.isActive(principal));
+        tx.executeWithoutResult(status->{
+            assertEquals(1,db.update("UPDATE tenants SET is_active=FALSE WHERE id=?",principal.tenantId()));
+            assertFalse(roles.isActive(principal));
+            assertFalse(roles.isActive(lecturer));
+            assertFalse(roles.isActive(learner));
+            assertFalse(roles.isActive(admin));
+            status.setRollbackOnly();
+        });
+        assertTrue(roles.isActive(principal));
+        assertTrue(roles.isActive(admin));
         var readiness=new ye.gov.taiz.edu.auth.AccountReadinessController(db,roles);
         var readyRows=(java.util.List<java.util.Map<String,Object>>)readiness.overview(principal).get("schools");
         assertEquals(1,readyRows.size());
