@@ -180,13 +180,23 @@ class SchoolPlatformMigrationTest {
         db.update("UPDATE live_sessions SET session_status='ended' WHERE id=?",sessionId);
         tx.execute(status->videos.submit(lecturer,sessionId,video));
         assertEquals("pending",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
-        var publish=new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",true);
+        var publish=new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",true,video.videoId());
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->videos.review(other,sessionId,publish)));
-        assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",false))));
-        tx.execute(status->videos.review(principal,sessionId,publish));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",false,video.videoId()))));
+        // The teacher replaced the link after the principal reviewed the original.
+        var replacement=new ye.gov.taiz.edu.academic.LessonVideoController.Video("ZyXwVu98765");
+        tx.execute(status->videos.submit(lecturer,sessionId,replacement));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.review(principal,sessionId,publish)));
+        assertEquals("pending",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
+        assertEquals(replacement.videoId(),db.queryForObject("SELECT youtube_video_id FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",true,null))));
+        var publishReplacement=new ye.gov.taiz.edu.academic.LessonVideoController.Review("published",true,replacement.videoId());
+        tx.execute(status->videos.review(principal,sessionId,publishReplacement));
         assertEquals("published",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.submit(lecturer,sessionId,video)));
-        tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("withdrawn",false)));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("withdrawn",false,video.videoId()))));
+        assertEquals("published",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
+        tx.execute(status->videos.review(principal,sessionId,new ye.gov.taiz.edu.academic.LessonVideoController.Review("withdrawn",false,replacement.videoId())));
         assertEquals("withdrawn",db.queryForObject("SELECT review_status FROM lesson_video_archive WHERE session_id=?",String.class,sessionId));
 
 
