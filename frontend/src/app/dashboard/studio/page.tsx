@@ -169,6 +169,38 @@ function SharedClassRoom({
   );
 }
 
+function LocalCameraTest() {
+  const video=useRef<HTMLVideoElement>(null);
+  const stream=useRef<MediaStream|null>(null);
+  const generation=useRef(0);
+  const [running,setRunning]=useState(false),[pending,setPending]=useState(false),[error,setError]=useState('');
+  function stop(){generation.current++;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(video.current)video.current.srcObject=null;setRunning(false);setPending(false);}
+  useEffect(()=>()=>{generation.current++;stream.current?.getTracks().forEach(t=>t.stop());},[]);
+  async function open(screen:boolean){
+    stop();const id=generation.current;setPending(true);setError('');
+    try{
+      if(!navigator.mediaDevices)throw new Error('يتطلب اختبار التصوير اتصال HTTPS ومتصفحاً يدعم الكاميرا');
+      const media=screen?await navigator.mediaDevices.getDisplayMedia({video:true,audio:true}):await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+      if(id!==generation.current){media.getTracks().forEach(t=>t.stop());return;}
+      stream.current=media;if(video.current)video.current.srcObject=media;
+      media.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(id===generation.current)stop();},{once:true}));
+      setRunning(true);
+    }catch(e){if(id===generation.current)setError(e instanceof Error&&e.name==='NotAllowedError'?'لم يتم السماح بالتصوير. راجع أذونات الكاميرا والميكروفون في المتصفح.':e instanceof Error?e.message:'تعذر فتح جهاز التصوير');}
+    finally{if(id===generation.current)setPending(false);}
+  }
+  return <section className="rounded-xl border border-white/20 p-4 space-y-3">
+    <h3 className="font-bold text-[#E8C95A]">اختبار الكاميرا والشاشة دون حصة</h3>
+    <p className="text-xs text-slate-200">معاينة محلية على جهازك فقط؛ لا تُرسل الصورة أو الصوت إلى الطلاب.</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={pending||running} onClick={()=>void open(false)} className="px-3 py-2 rounded-lg bg-emerald-700 text-white disabled:opacity-50">اختبار الكاميرا والميكروفون</button>
+      <button type="button" disabled={pending||running} onClick={()=>void open(true)} className="px-3 py-2 rounded-lg bg-slate-700 text-white disabled:opacity-50">اختبار مشاركة الشاشة</button>
+      {(running||pending)&&<button type="button" onClick={stop} className="px-3 py-2 rounded-lg bg-red-700 text-white">إيقاف المعاينة</button>}
+    </div>
+    {error&&<p role="alert" className="text-sm text-red-200">{error}</p>}
+    <video ref={video} muted autoPlay playsInline className={running?'w-full max-h-80 bg-black rounded-lg':'hidden'}/>
+  </section>;
+}
+
 export default function TeacherBroadcastStudioPage() {
   const [sessions, setSessions] = useState<ClassroomSession[]>([]);
   const [activeSession, setActiveSession] = useState<ClassroomSession | null>(null);
@@ -180,6 +212,8 @@ export default function TeacherBroadcastStudioPage() {
   const [loadingSchedule,setLoadingSchedule]=useState(true),[scheduleError,setScheduleError]=useState(''),[attendanceError,setAttendanceError]=useState('');
   const [busy,setBusy]=useState(false);
   const [showWhiteboard,setShowWhiteboard]=useState(false);
+  const [demoTeacher,setDemoTeacher]=useState(false);
+  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem("taiz_edu_user")||"{}");setDemoTeacher(u.username==="demo.taiz"&&u.role_code==="lecturer");}catch{setDemoTeacher(false);}},[]);
   const visible = sessions.filter(s => stage === "all" || s.studio_stage === stage);
 
   async function loadSchedule(){
@@ -210,6 +244,20 @@ export default function TeacherBroadcastStudioPage() {
     void loadSchedule();
     return ()=>{scheduleVersion.current++;scheduleLock.current=false;};
   },[]);
+
+  async function handleDemoTest(){
+    if(!demoTeacher||actionLock.current||scheduleLock.current)return;
+    actionLock.current=true;setBusy(true);setStatusMsg(null);
+    try{
+      const result=await apiFetch<{session_id:string;message_ar:string}>('/classrooms/demo-test',{method:'POST'});
+      const data=await loadSchedule();
+      const lesson=data?.find(s=>s.session_id===result.session_id&&s.session_status==='live');
+      if(!lesson)throw new Error('لم يتم التحقق من ظهور الحصة التجريبية في الجدول');
+      setStage('all');setActiveSession(lesson);
+      setStatusMsg('تم فتح جلسة الاختبار. اضغط فتح الكاميرا والميكروفون لتجربة إرسال الوسائط.');
+    }catch(e){setStatusMsg(e instanceof Error?e.message:'تعذر فتح جلسة الاختبار');}
+    finally{actionLock.current=false;setBusy(false);}
+  }
 
   async function handleStartBroadcast(session: ClassroomSession) {
     if (actionLock.current || scheduleLock.current || activeSession?.session_id!==session.session_id || activeSession.session_status!=='scheduled') return false;
@@ -314,6 +362,11 @@ export default function TeacherBroadcastStudioPage() {
             </div>
           )}
 
+          <LocalCameraTest />
+          {demoTeacher&&<div className="rounded-lg border border-[#D4AF37] p-3 space-y-2">
+            <button type="button" disabled={busy||loadingSchedule} onClick={()=>void handleDemoTest()} className="px-4 py-2 rounded-lg bg-[#168578] text-white font-bold disabled:opacity-50">إنشاء حصة بث تجريبية الآن</button>
+            <p className="text-xs text-slate-200">جلسة اختبار في المدرسة الاصطناعية فقط. لا تعرض بيانات شخصية. أوقف المعاينة المحلية قبل تشغيل البث الخارجي.</p>
+          </div>}
           <div className="grid md:grid-cols-3 gap-6">
             {/* Live Video Broadcast Room (replaces Digital Whiteboard) */}
             <div className="md:col-span-2">
