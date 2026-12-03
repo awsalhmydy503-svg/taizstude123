@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MinisterialHeader from '@/components/MinisterialHeader';
-import { ApiError, apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin } from '@/lib/api';
+import { ApiError, apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin, isPublicDemoPhone, normalizeLoginUsername } from '@/lib/api';
 
 import FirstRegistration from '@/components/FirstRegistration';
 export default function LoginPage() {
@@ -25,7 +25,8 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const demoEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
-  const preparingDemo = hasIsolatedDemoLogin && username.trim() === 'demo.taiz';
+  const isDemo = username.trim() === 'demo.taiz' || (hasIsolatedDemoLogin && isPublicDemoPhone(username));
+  const preparingDemo = hasIsolatedDemoLogin && isDemo;
   const [demoStatus, setDemoStatus] = useState<'idle' | 'starting' | 'ready' | 'unavailable'>('idle');
 
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function LoginPage() {
       }>('/auth/login', {
         method: 'POST',
         signal: controller.signal,
-        body: JSON.stringify({ username: username.trim().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/^(?:\+967|00967)(7\d{8})$/,'$1'), password, mfaCode: mfaCode || null, roleCode: username.trim() === 'demo.taiz' ? roleCode : null }),
+        body: JSON.stringify({ username: normalizeLoginUsername(username), password, mfaCode: mfaCode || null, roleCode: isDemo ? roleCode : null }),
       });
 
       localStorage.setItem('taiz_registered','1');
@@ -184,7 +185,7 @@ export default function LoginPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>}
-            {username.trim() === "demo.taiz" && <div>
+            {isDemo && <div>
               <label htmlFor="demo-role" className="block text-xs font-bold text-slate-700 mb-1">البوابة التجريبية</label>
               <select id="demo-role" value={roleCode} disabled={busy} onChange={e=>{resetVerification();setRoleCode(e.target.value);}} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 {Object.entries({student:"الطالب",guardian:"ولي الأمر",lecturer:"المعلم",school_principal:"مدير المدرسة",supervisor:"الموجه التربوي",district_director:"إدارة المديرية",governorate_admin:"مكتب التربية",central_ops:"إدارة التعليم الإلكتروني",exam_committee:"لجنة الاختبارات",noc_soc_engineer:"الدعم الفني"}).map(([code,label])=><option key={code} value={code}>{label}</option>)}
@@ -207,7 +208,7 @@ export default function LoginPage() {
           {hasIsolatedDemoLogin && <section className="rounded-xl border border-[#D4AF37] bg-slate-50 p-4 space-y-2 text-right" aria-label="تجربة المنصة">
             <h3 className="font-extrabold text-sm text-[#0B2D5B]">تجربة المنصة التعليمية</h3>
             <p className="text-xs leading-6 text-slate-600">اختر إحدى البوابات العشر، وأدخل كلمة مرور الحساب التجريبي.</p>
-            <button type="button" disabled={busy} onClick={()=>{resetVerification();setUsername("demo.taiz");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام الحساب التجريبي هنا</button>
+            <button type="button" disabled={busy} onClick={()=>{resetVerification();setUsername("739386046");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام حساب الاختبار العام</button>
           </section>}
 
           {demoEnabled && !isProductionPortal && <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
