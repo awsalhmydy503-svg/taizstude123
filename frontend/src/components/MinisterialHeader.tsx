@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import LearningAlerts from '@/components/LearningAlerts';
@@ -16,33 +16,48 @@ const roles:Record<string,{name:string;links:[string,string][]}>={
  supervisor:{name:'التوجيه التربوي',links:[['/dashboard/supervision','الإشراف والتوجيه']]},
  noc_soc_engineer:{name:'التشغيل التقني',links:[['/dashboard/noc','مركز العمليات']]}
 };
+function readStoredUser(raw:string|null,token:string|null):StoredUser|null{
+ if(!raw||!token?.trim())return null;
+ try{
+  const value=JSON.parse(raw);
+  return value&&typeof value.username==='string'&&value.username.trim()&&typeof value.full_name_ar==='string'&&typeof value.role_code==='string'&&Object.prototype.hasOwnProperty.call(roles,value.role_code)?value:null;
+ }catch{return null;}
+}
 export default function MinisterialHeader(){
  const router=useRouter(),pathname=usePathname();
  const [user,setUser]=useState<StoredUser|null>(null),[menu,setMenu]=useState(false);
+ const menuButton=useRef<HTMLButtonElement>(null);
+ const [ready,setReady]=useState(false);
  useEffect(()=>{
-   const read=()=>{try{const raw=localStorage.getItem('taiz_edu_user');setUser(raw&&localStorage.getItem('taiz_edu_token')?JSON.parse(raw):null);}catch{setUser(null);}};
+   const read=()=>{try{setUser(readStoredUser(localStorage.getItem('taiz_edu_user'),localStorage.getItem('taiz_edu_token')));}catch{setUser(null);}finally{setReady(true);}};
    read();setMenu(false);window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);
  },[pathname]);
+ useEffect(()=>{
+  if(!menu)return;
+  const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){setMenu(false);menuButton.current?.focus();}};
+  window.addEventListener('keydown',close);
+  return()=>window.removeEventListener('keydown',close);
+ },[menu]);
  const role=user?roles[user.role_code]:null;
  function logout(){localStorage.removeItem('taiz_edu_token');localStorage.removeItem('taiz_edu_user');setUser(null);setMenu(false);router.replace('/login');}
  return <header className="teds-header">
  <a className="teds-skip" href="#main-content">انتقل إلى المحتوى</a>
  <div className="teds-identity-bar"><div className="teds-header-inner"><span>الجمهورية اليمنية • وزارة التربية والتعليم</span><span className="hidden sm:inline">تعليم رقمي .. لمستقبل أفضل</span></div></div>
  <div className="teds-header-inner teds-brand-row">
- <Link href="/" className="flex items-center gap-3 min-w-0">
+ <Link href="/" className="teds-brand-link flex items-center gap-3 min-w-0">
  <div className="teds-official-emblem"><img src="/images/official-emblem.jpg" alt="الشعار الرسمي" className="w-full h-full object-contain"/></div>
  <div className="min-w-0"><h1 className="text-sm sm:text-lg font-extrabold leading-tight">مكتب التربية والتعليم بمحافظة تعز</h1><p className="text-[11px] sm:text-xs text-blue-100 mt-1">الإدارة العامة للمنصة الإلكترونية</p></div>
  </Link>
- <div className="flex items-center gap-2">
- <img src="/images/taiz-digital-mark.svg" className="w-10 h-10 sm:w-12 sm:h-12" alt="علامة المنصة الرقمية"/>
- {user?<><LearningAlerts key={user.username} role={user.role_code}/><div className="hidden lg:block text-right max-w-40"><p className="text-xs truncate font-bold">{user.full_name_ar||user.username}</p><p className="text-[11px] text-[#F3D778]">{role?.name||'حساب مسجل'}</p></div><button onClick={logout} className="teds-nav-button">خروج</button></>:<Link href="/login" className="teds-header-login">الدخول الموحد</Link>}
+ <div className="teds-header-actions flex items-center gap-2">
+ <img src="/images/taiz-digital-mark.svg" className="w-10 h-10 sm:w-12 sm:h-12" alt="علامة منصة رؤية تعز"/>
+ {!ready?<span role="status" className="text-xs text-blue-100">جارٍ تحميل بيانات الحساب...</span>:user?<><LearningAlerts key={user.username} role={user.role_code}/><div className="hidden lg:block text-right max-w-40"><p className="text-xs truncate font-bold">{user.full_name_ar||user.username}</p><p className="text-[11px] text-[#F3D778]">{role?.name||'حساب مسجل'}</p></div><button type="button" onClick={logout} className="teds-nav-button">خروج</button></>:<Link href="/login" className="teds-header-login">الدخول الموحد</Link>}
  </div></div>
  <div className="teds-navigation"><div className="teds-header-inner flex-wrap gap-2">
- <button type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
+ <button ref={menuButton} type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
  <nav id="portal-navigation" aria-label="التنقل الرئيسي" className={(menu?'flex':'hidden')+' sm:flex flex-wrap items-center gap-1 w-full sm:w-auto'}>
- <Link href="/" aria-current={pathname==='/'?'page':undefined} className="teds-nav-link">الرئيسية</Link>
- {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} className="teds-nav-link">{label}</Link>)}
- {!user&&<Link href="/#schools-directory" className="teds-nav-link">دليل المدارس والتسجيل</Link>}
- </nav><span className="hidden md:block text-xs text-slate-500">{user?role?.name:'المنظومة التعليمية الرقمية'}</span>
+ <Link href="/" aria-current={pathname==='/'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">الرئيسية</Link>
+ {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">{label}</Link>)}
+ {ready&&!user&&<Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس والتسجيل</Link>}
+ </nav><span className="teds-role-label text-xs text-slate-600">{user?role?.name:ready?'المنظومة التعليمية الرقمية':''}</span>
  </div></div></header>;
 }
