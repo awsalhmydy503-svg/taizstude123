@@ -3,6 +3,19 @@ const API_BASE = configuredBase === 'https://taiz-edu-api.onrender.com' ? config
 const DEMO_API = 'https://taiz-education-v2-api-preview.onrender.com/api/v1';
 export const isProductionPortal = API_BASE === 'https://taiz-edu-api.onrender.com/api/v1';
 
+export const hasIsolatedDemoLogin = isProductionPortal || API_BASE === DEMO_API;
+
+export async function prepareDemoLogin(signal: AbortSignal): Promise<void> {
+  const response = await fetch(DEMO_API + '/actuator/health', {
+    credentials: 'omit',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok || (await response.json()).status !== 'UP') {
+    throw new Error('Demo API is not ready');
+  }
+}
+
 function requestBase(path: string, options: RequestInit, token: string | null): string {
   if (!isProductionPortal || typeof window === 'undefined') return API_BASE;
   try {
