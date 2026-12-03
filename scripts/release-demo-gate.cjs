@@ -1,0 +1,63 @@
+// Run only against the disposable local demo environment, never a real server.
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const BASE='http://127.0.0.1:8180/api/v1';
+const roles={
+ student:['/practice/quizzes','/homework','/school-library/books','/classrooms/my-schedule'],
+ guardian:['/guardians/my-children'],
+ lecturer:['/practice/quizzes','/homework','/homework/courses','/classrooms/my-schedule'],
+ school_principal:['/schools/me/overview','/account-readiness','/school-library/books'],
+ supervisor:['/supervision/my-schools','/inspection-visits','/learning-reports/schools'],
+ district_director:['/account-readiness','/learning-reports/schools'],
+ governorate_admin:['/account-readiness','/learning-reports/schools'],
+ central_ops:['/account-readiness','/learning-reports/schools'],
+ exam_committee:['/exams'],
+ noc_soc_engineer:['/ops/dashboard','/support-tickets']
+};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const step=()=>Math.floor(Date.now()/30000);
+function code(secret,n){
+ const buf=Buffer.alloc(8);buf.writeBigUInt64BE(BigInt(n));
+ const h=crypto.createHmac('sha1',secret).update(buf).digest();
+ return ((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).toString().padStart(6,'0');
+}
+async function run(){
+ const pass=process.env.TAIZ_LOCAL_DEMO_PASSWORD;
+ const secret=Buffer.from(process.env.TAIZ_LOCAL_TOTP_SECRET||'','base64');
+ assert.ok(pass&&pass.length>=24&&secret.length>=20,'Missing private local credentials');
+ async function call(path,{token,body,expected=[200]}={}){
+  const response=await fetch(BASE+path,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(20000)});
+  assert.ok(expected.includes(response.status),path+' HTTP '+response.status);
+  if(!response.ok){await response.body?.cancel();return null;}
+  return response.json();
+ }
+ const report=[];let last=step(),tenant,school;
+ for(const [role,paths] of Object.entries(roles)){
+  while(step()<=last||Date.now()%30000>25000)await wait(500);
+  last=step();
+  const body={username:'demo.taiz',password:pass,mfaCode:code(secret,last),roleCode:role};
+  const login=await call('/auth/login',{body});
+  assert.equal(login.user.role_code,role);
+  assert.ok(login.access_token);
+  tenant??=login.user.tenant_id;school??=login.user.school_id;
+  assert.equal(login.user.tenant_id,tenant);assert.equal(login.user.school_id,school);
+  const me=await call('/users/me',{token:login.access_token});
+  assert.equal(me.roleCode,role);assert.equal(me.userId,login.user.id);
+  const results={};
+  for(const path of paths)results[path]=await call(path,{token:login.access_token});
+  if(role==='student'){
+   for(const path of paths)assert.ok(Array.isArray(results[path])&&results[path].length>0,path+' missing synthetic data');
+   await call('/account-readiness',{token:login.access_token,expected:[403]});
+   await call('/auth/login',{body,expected:[401]}); // replay must be rejected
+  }
+  if(role==='guardian')assert.ok(results[paths[0]].length>0,'Missing verified synthetic dependent');
+  if(role==='supervisor')assert.ok(results[paths[0]].some(s=>s.id===school),'Missing assigned school');
+  if(role==='noc_soc_engineer')assert.ok(results[paths[0]].tickets_open>=1,'Missing synthetic ticket');
+  report.push({role,paths,result:'PASS'});console.log(role+': PASS');
+ }
+ for(const path of ['/users/me','/account-readiness','/guardians/my-children','/homework','/ops/dashboard'])await call(path,{expected:[401,403]});
+ fs.mkdirSync('preview-evidence',{recursive:true});
+ fs.writeFileSync('preview-evidence/demo-role-gate.json',JSON.stringify({roles:report,anonymousChecks:5,mfaReplayRejected:true},null,2));
+}
+run().catch(e=>{console.error(e.message);process.exitCode=1;});

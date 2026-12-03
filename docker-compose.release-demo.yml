@@ -1,0 +1,61 @@
+# Local disposable preview only; never uses production credentials.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: taiz_education_isolated_demo_db
+      POSTGRES_USER: taiz_preview
+      POSTGRES_PASSWORD: ${TAIZ_LOCAL_DB_PASSWORD:?Missing local database password}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "taiz_preview", "-d", "taiz_education_isolated_demo_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - demo_pg:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/taiz_education_isolated_demo_db
+      SPRING_DATASOURCE_USERNAME: taiz_preview
+      SPRING_DATASOURCE_PASSWORD: ${TAIZ_LOCAL_DB_PASSWORD:?Missing local database password}
+      SPRING_DATA_REDIS_HOST: redis
+      TAIZ_JWT_SECRET: ${TAIZ_LOCAL_JWT_SECRET:?Missing local JWT secret}
+      TAIZ_MFA_ENCRYPTION_KEY: ${TAIZ_LOCAL_MFA_KEY:?Missing local MFA key}
+      TAIZ_REQUIRE_PRIVILEGED_MFA: 'true'
+      TAIZ_ALLOW_DEMO_ACCOUNTS: 'false'
+      TAIZ_DEMO_BOOTSTRAP_ENABLED: 'true'
+      TAIZ_DEMO_ISOLATED_DATABASE: 'true'
+      TAIZ_DEMO_PASSWORD: ${TAIZ_LOCAL_DEMO_PASSWORD:?Missing local demo password}
+      TAIZ_DEMO_TOTP_SECRET_BASE64: ${TAIZ_LOCAL_TOTP_SECRET:?Missing local TOTP secret}
+      TAIZ_ALLOWED_ORIGINS: 'http://127.0.0.1:3300,http://localhost:3300'
+    ports:
+      - '127.0.0.1:8180:8080'
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8180/api/v1
+    environment:
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      - backend
+    ports:
+      - '127.0.0.1:3300:3000'
+volumes:
+  demo_pg:

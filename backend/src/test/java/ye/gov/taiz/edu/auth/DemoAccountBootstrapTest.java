@@ -46,6 +46,23 @@ class DemoAccountBootstrapTest {
         verify(db).queryForList(anyString(),eq(String.class));
         verifyNoMoreInteractions(db);
     }
+    @Test void newIsolatedAccountGetsAcademicAndGuardianFixtures() throws Exception {
+        var db=mock(JdbcTemplate.class);
+        var encoder=mock(PasswordEncoder.class);
+        when(db.queryForObject("SELECT current_database()",String.class)).thenReturn("taiz_education_isolated_demo_db");
+        when(db.queryForList(anyString(),eq(String.class))).thenReturn(List.of());
+        when(db.update(anyString(), any(Object[].class))).thenReturn(1);
+        String key=Base64.getEncoder().encodeToString(new byte[32]);
+        String secret=Base64.getEncoder().encodeToString(new byte[20]);
+        String password="Test-only-Strong-Password-1234";
+        when(encoder.encode(password)).thenReturn("test-encoded");
+        new DemoAccountBootstrap(db,encoder,password,secret,key,true).run(null);
+        verify(db).update(contains("INSERT INTO teachers"),any(UUID.class),any(UUID.class),any(UUID.class));
+        verify(db,times(2)).update(contains("INSERT INTO enrollments"),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class));
+        verify(db).update(contains("INSERT INTO guardian_student_links"),any(UUID.class),any(UUID.class),any(UUID.class));
+        verify(db).update(contains("INSERT INTO timetable_slots"),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class));
+        verify(db,times(10)).update(contains("INSERT INTO user_roles"),any(UUID.class),anyString(),any(UUID.class),anyString());
+    }
     @Test void encryptedMfaUsesCompatibleUserBoundFormat() throws Exception {
         var db=mock(JdbcTemplate.class);
         byte[] key=new byte[32], raw=new byte[20];
