@@ -11,7 +11,7 @@ spring:
   application:
     name: taiz-elearning-core
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/taiz_elearning}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:taiz_elearning}}
     username: ${SPRING_DATASOURCE_USERNAME:taiz_edu_app}
     password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
