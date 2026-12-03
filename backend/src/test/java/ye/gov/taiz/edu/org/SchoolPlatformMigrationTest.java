@@ -580,13 +580,13 @@ class SchoolPlatformMigrationTest {
             status.setRollbackOnly();
         });
 
-        var supSeed=db.queryForMap("SELECT u.id,u.tenant_id,sup.id AS supervisor_id FROM users u JOIN supervisors sup ON sup.user_id=u.id WHERE u.tenant_id=? AND u.account_status='active' LIMIT 1",principal.tenantId());
+        var supSeed=db.queryForMap("SELECT u.id,u.username,u.tenant_id,sup.id AS supervisor_id FROM users u JOIN supervisors sup ON sup.user_id=u.id WHERE u.tenant_id=? AND u.account_status='active' LIMIT 1",principal.tenantId());
         UUID supUser=(UUID)supSeed.get("id"),supId=(UUID)supSeed.get("supervisor_id");
         tx.executeWithoutResult(status->{
             db.update("UPDATE users SET district_id=? WHERE id=?",principal.districtId(),supUser);
             db.update("UPDATE user_roles SET scope_id=? WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='supervisor')",principal.districtId(),supUser);
             db.update("INSERT INTO supervisor_assignments(supervisor_id,school_id) VALUES (?,?) ON CONFLICT DO NOTHING",supId,principal.schoolId());
-            var followSupervisor=new ye.gov.taiz.edu.security.TaizUserPrincipal(supUser,"test-supervisor","اختبار","supervisor",principal.tenantId(),principal.districtId(),null);
+            var followSupervisor=new ye.gov.taiz.edu.security.TaizUserPrincipal(supUser,(String)supSeed.get("username"),"اختبار","supervisor",principal.tenantId(),principal.districtId(),null);
             UUID followVisit=UUID.randomUUID();
             db.update("INSERT INTO inspection_visits(id,supervisor_id,school_id,visit_type,scheduled_date,axes_scores,recommendations,follow_up_date,status) VALUES (?,?,?,'virtual',CURRENT_DATE,'{}'::jsonb,'توصية اختبار',CURRENT_DATE,'completed')",followVisit,supId,principal.schoolId());
             var followups=new ye.gov.taiz.edu.supervision.InspectionFollowupController(db,roles,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
