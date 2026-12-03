@@ -23,6 +23,7 @@ function requestBase(path: string, options: RequestInit, token: string | null): 
     const user = path === '/auth/login'
       ? JSON.parse(typeof options.body === 'string' ? options.body : '{}')
       : token ? JSON.parse(localStorage.getItem('taiz_edu_user') || '{}') : {};
+    if (path === '/auth/login' && user.roleCode && /^7\d{8}$/.test(user.username)) return DEMO_API;
     return typeof user.username === 'string' && user.username.trim() === 'demo.taiz' ? DEMO_API : API_BASE;
   } catch { return API_BASE; }
 }

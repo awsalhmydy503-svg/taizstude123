@@ -38,6 +38,12 @@ public class AuthController {
     private final String dummyPasswordHash;
     private final LoginRateLimiter loginRateLimiter;
     private final DemoAccountPolicy demoPolicy;
+    @Value("${TAIZ_DEMO_PHONE:}")
+    private String demoPhone = "";
+    @Value("${TAIZ_DEMO_PHONE_PASSWORD_HASH:}")
+    private String demoPhonePasswordHash = "";
+    @Value("${TAIZ_DEMO_ISOLATED_DATABASE:false}")
+    private boolean isolatedDemo;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
@@ -74,19 +80,22 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                 "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
         }
+        boolean phoneAlias = isolatedDemo && !demoPhone.isBlank() && !demoPhonePasswordHash.isBlank()
+                && demoPhone.equals(req.username().trim());
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +
                      "JOIN user_roles ur ON ur.user_id = u.id " +
                      "JOIN roles r ON r.id = ur.role_id " +
                      "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
-                     "WHERE u.username = :username AND " + ActiveRoleService.VALID_SCOPE +
+                     "WHERE u.username = :username AND " +
+                     (phoneAlias ? "current_database()='taiz_education_isolated_demo_db' AND ten.code='TAIZ-DEMO' AND " : "") + ActiveRoleService.VALID_SCOPE +
                      " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)" +
                      " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery(sql)
-                .setParameter("username", req.username().trim())
+                .setParameter("username", phoneAlias ? "demo.taiz" : req.username().trim())
                 .setParameter("requestedRole", req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim())
                 .getResultList();
 
@@ -102,7 +111,7 @@ public class AuthController {
         UUID userId = (UUID) row[0];
         String username = (String) row[1];
         String fullNameAr = (String) row[2];
-        String passwordHash = (String) row[3];
+        String passwordHash = phoneAlias ? demoPhonePasswordHash : (String) row[3];
         boolean mfaEnabled = (Boolean) row[4];
         String accountStatus = (String) row[5];
         UUID tenantId = (UUID) row[6];
