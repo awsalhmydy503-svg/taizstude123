@@ -48,9 +48,9 @@ class StudentAdmission {
             SELECT cs.id, cs.academic_year_id, cs.grade_id FROM class_sections cs
             JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current
             JOIN grades g ON g.id=cs.grade_id AND g.tenant_id=ay.tenant_id
-            WHERE cs.school_id=? AND ay.tenant_id=? AND g.code=?
+            WHERE cs.school_id=? AND ay.tenant_id=? AND g.sort_order=?
             ORDER BY cs.section_name,cs.id LIMIT 1
-            """,request.getSchoolId(),request.getTenantId(),request.getRequestedGradeCode());
+            """,request.getSchoolId(),request.getTenantId(),Integer.parseInt(request.getRequestedGradeCode().substring(1)));
         if(sections.isEmpty()) throw new IllegalArgumentException("أضف شعبة لهذا الصف في السنة الحالية قبل قبول الطالب");
         var section=sections.get(0);
         var student=UUID.randomUUID();
