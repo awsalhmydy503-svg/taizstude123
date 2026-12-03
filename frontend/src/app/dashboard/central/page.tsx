@@ -85,8 +85,8 @@ export default function CentralDashboardPage(){
   const sum=(key:'student_accounts'|'teacher_accounts'|'principal_accounts'|'studios'|'books')=>schools.reduce((n,s)=>n+s[key],0);
   const metrics:[string,number][]=[['المديريات في نطاقك',data?.districts.length||0],['المدارس المسجلة',schools.length],['المنصات المهيأة',schools.filter(s=>s.platform_provisioned).length],['مدارس بانتظار الاعتماد',schools.filter(s=>s.status==='pending').length],['حسابات الطلاب النشطة',sum('student_accounts')],['حسابات المعلمين النشطة',sum('teacher_accounts')],['مساحات الاستوديو',sum('studios')],['الكتب الرقمية',sum('books')]];
   return <div className="flex-1 flex flex-col"><MinisterialHeader/>
-    <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#platform-registry","منصات المدارس"],["#learning-reports","مؤشرات التعليم"],["#account-readiness","جاهزية الحسابات"],["#official-exam-admin","إدارة الاختبارات"]]}/>
+    <main id="main-content" className="teds-dashboard">
+        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#workspace-overview","نظرة عامة"],["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
       <div className="teds-hero !grid-cols-1">
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
@@ -126,11 +126,12 @@ export default function CentralDashboardPage(){
         {active&&<article className="rounded-2xl border border-[#D4AF37] p-5 bg-slate-50 space-y-3"><div className="flex justify-between gap-3"><h4 className="text-lg font-extrabold text-[#0B2D5B]">{active.name_ar}</h4><button className="underline text-sm" onClick={()=>setSelected('')}>إغلاق</button></div><p>{active.district_name} · {active.ministry_code}</p><p>المنصة: {active.platform_provisioned?'مهيأة':'غير مهيأة'} · المكتبة: {active.library_provisioned?'مهيأة':'غير مهيأة'}</p><div className="grid grid-cols-2 md:grid-cols-5 gap-2">{([['الطلاب',active.student_accounts],['المعلمون',active.teacher_accounts],['الإدارة المدرسية',active.principal_accounts],['الاستوديوهات',active.studios],['الكتب',active.books]] as [string,number][]).map(([l,n])=><div key={l} className="bg-white rounded-xl border p-3"><p className="text-xs">{l}</p><p className="font-bold text-[#0B2D5B] text-xl">{fmt(n)}</p></div>)}</div><p className="text-sm">المنصة الخارجية: {active.external_status?external[active.external_status]||active.external_status:'لم تسجل'}</p><a href="#platform-registry" className="font-bold underline text-[#0B2D5B]">إدارة الربط في سجل المنصات</a></article>}
       </section>
       <div id="platform-registry" className="scroll-mt-40"><PlatformRegistry key={revision}/></div>
-      <section className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
-        <InspectionFollowups mode="read"/>
-        <LearningReports />
-        <OfficeAdmissions/>
+
+        <div id="office-admissions"><OfficeAdmissions/></div>
         <div id="account-readiness"><AccountReadiness /></div>
+        <LearningReports />
+        <InspectionFollowups mode="read"/>
         <OfficialExamAdmin />
-    </main></div>;
+      <section id="security-audit" className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
+    </div></main></div>;
 }
