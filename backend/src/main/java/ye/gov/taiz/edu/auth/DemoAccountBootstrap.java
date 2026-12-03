@@ -29,9 +29,12 @@ public class DemoAccountBootstrap implements ApplicationRunner {
         @Value("${TAIZ_DEMO_ISOLATED_DATABASE:false}") boolean isolated) {
         this.db=db;this.encoder=encoder;this.password=password;this.secret=secret;this.key=key;this.isolated=isolated;
     }
-    @Override @Transactional
+    @Override @Transactional(rollbackFor=Exception.class)
     public void run(ApplicationArguments args) throws Exception {
         if(!isolated) throw new IllegalStateException("Demo bootstrap requires an explicitly isolated database");
+        if(!"taiz_education_isolated_demo_db".equals(db.queryForObject("SELECT current_database()",String.class)))
+            throw new IllegalStateException("Demo bootstrap is restricted to the designated preview database");
+        db.queryForObject("SELECT 1 FROM (SELECT pg_advisory_xact_lock(72419021)) AS demo_lock",Integer.class);
         // Never overwrite a real or previously provisioned account.
         var existing=db.queryForList("SELECT t.code FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.username='demo.taiz'",String.class);
         if(!existing.isEmpty()) {
