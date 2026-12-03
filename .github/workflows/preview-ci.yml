@@ -2,7 +2,7 @@ name: Isolated preview browser smoke
 on:
   pull_request:
     branches: [main]
-    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
+    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/preview-student-flow.cjs', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -46,6 +46,20 @@ jobs:
           test "$ready" = true
           curl --fail --silent http://127.0.0.1:8080/api/v1/schools | python3 -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
           curl --fail --silent http://127.0.0.1:8080/api/v1/districts | python3 -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
+      - name: Verify authenticated synthetic student workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TAIZ_FIXTURE_A="$(openssl rand -hex 24)"
+          export TAIZ_FIXTURE_B="$(openssl rand -hex 24)"
+          echo "::add-mask::$TAIZ_FIXTURE_A"
+          echo "::add-mask::$TAIZ_FIXTURE_B"
+          # Rotate only the two existing synthetic student fixtures inside this disposable DB.
+          {
+            printf "UPDATE users SET password_hash=crypt('%s',gen_salt('bf',10)) WHERE username='student.ahmed';\n" "$TAIZ_FIXTURE_A"
+            printf "UPDATE users SET password_hash=crypt('%s',gen_salt('bf',10)) WHERE username='student.shaab';\n" "$TAIZ_FIXTURE_B"
+          } | docker compose -p taiz-ci-preview --env-file "$RUNNER_TEMP/taiz-preview.env" -f docker-compose.preview.yml -f docker-compose.preview-ci.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 -U taiz_preview -d taiz_preview
+          node scripts/preview-student-flow.cjs
       - name: Install pinned browser test runtime
         run: |
           npm install --prefix "$RUNNER_TEMP/taiz-browser" playwright@1.51.1
