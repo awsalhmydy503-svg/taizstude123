@@ -83,7 +83,8 @@ public class LessonVideoController {
         audit.log(p.userId(),p.tenantId(),p.schoolId(),"LESSON_VIDEO_SUBMITTED","lesson_video_archive",id,"{}",null);
         return Map.of("message_ar","تم إرسال رابط التسجيل للمراجعة");
     }
-    public record Review(@NotBlank String decision,boolean privacyReviewed){}
+    public record Review(@NotBlank String decision,boolean privacyReviewed,
+                         @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{11}") String expectedVideoId){}
     @PostMapping("/{id}/review")
     @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
     @Transactional
@@ -94,9 +95,11 @@ public class LessonVideoController {
             throw new IllegalArgumentException("يجب مراجعة التسجيل والتحقق من الخصوصية قبل إتاحته");
         if(db.queryForList("SELECT ls.id "+BASE+" AND ls.id=? FOR UPDATE OF ls",p.schoolId(),p.tenantId(),id).isEmpty())
             throw new TenantAccessException("الحصة خارج نطاق المدرسة");
+        if(req.expectedVideoId()==null||!req.expectedVideoId().matches("[A-Za-z0-9_-]{11}"))
+            throw new IllegalArgumentException("يجب تحديد الفيديو الذي تمت مراجعته");
         String expected="published".equals(req.decision())?"pending":"published";
-        if(db.update("UPDATE lesson_video_archive SET review_status=?,reviewed_by=?,reviewed_at=NOW() WHERE session_id=? AND review_status=?",req.decision(),p.userId(),id,expected)!=1)
-            throw new IllegalArgumentException("حالة التسجيل لا تسمح بهذا الإجراء");
+        if(db.update("UPDATE lesson_video_archive SET review_status=?,reviewed_by=?,reviewed_at=NOW() WHERE session_id=? AND review_status=? AND youtube_video_id=?",req.decision(),p.userId(),id,expected,req.expectedVideoId())!=1)
+            throw new IllegalArgumentException("تغير الرابط أو حالة التسجيل؛ حدّث الأرشيف وراجع الفيديو من جديد");
         audit.log(p.userId(),p.tenantId(),p.schoolId(),"LESSON_VIDEO_"+req.decision().toUpperCase(Locale.ROOT),"lesson_video_archive",id,"{}",null);
         return Map.of("message_ar","published".equals(req.decision())?"تم اعتماد رابط الدرس داخل المنصة":"تم إخفاء الرابط من المنصة؛ راجع خصوصية الفيديو في يوتيوب أيضاً");
     }
