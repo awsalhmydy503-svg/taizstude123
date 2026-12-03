@@ -19,17 +19,20 @@ public class ActiveRoleService {
           OR (r.code IN ('student','guardian') AND ur.scope_type='self' AND ur.scope_id=u.id))
         """;
     private final JdbcTemplate db;
-    public ActiveRoleService(JdbcTemplate db){this.db=db;}
+    private final DemoAccountPolicy demoPolicy;
+    public ActiveRoleService(JdbcTemplate db, DemoAccountPolicy demoPolicy){this.db=db;this.demoPolicy=demoPolicy;}
     public static boolean privileged(String role){return !"student".equals(role)&&!"guardian".equals(role);}
     public boolean isActive(TaizUserPrincipal p) {
         if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null)return false;
+        if(!demoPolicy.permits(p.username()))return false;
         return Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM users u JOIN tenants ten ON ten.id=u.tenant_id
               JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
               WHERE u.id=? AND u.tenant_id=? AND u.account_status='active' AND ten.is_active
               AND u.district_id IS NOT DISTINCT FROM CAST(? AS uuid)
               AND u.school_id IS NOT DISTINCT FROM CAST(? AS uuid) AND r.code=?
+              AND u.username=?
               AND
-            """+VALID_SCOPE+")",Boolean.class,p.userId(),p.tenantId(),p.districtId(),p.schoolId(),p.roleCode()));
+            """+VALID_SCOPE+")",Boolean.class,p.userId(),p.tenantId(),p.districtId(),p.schoolId(),p.roleCode(),p.username()));
     }
 }

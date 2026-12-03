@@ -19,6 +19,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import ye.gov.taiz.edu.security.ActiveRoleService;
+import ye.gov.taiz.edu.security.DemoAccountPolicy;
 import ye.gov.taiz.edu.security.TotpService;
 import java.util.Map;
 import java.util.UUID;
@@ -36,16 +37,18 @@ public class AuthController {
     private final boolean requirePrivilegedMfa;
     private final String dummyPasswordHash;
     private final LoginRateLimiter loginRateLimiter;
+    private final DemoAccountPolicy demoPolicy;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
-                          AuditLogService auditLogService, TotpService totp, LoginRateLimiter loginRateLimiter,
+                          AuditLogService auditLogService, TotpService totp, LoginRateLimiter loginRateLimiter, DemoAccountPolicy demoPolicy,
                           @Value("${taiz.security.require-privileged-mfa:true}") boolean requirePrivilegedMfa) {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.auditLogService = auditLogService;
         this.totp=totp;
         this.loginRateLimiter=loginRateLimiter;
+        this.demoPolicy=demoPolicy;
         this.requirePrivilegedMfa=requirePrivilegedMfa;
         this.dummyPasswordHash=passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -63,6 +66,11 @@ public class AuthController {
         if (admission == LoginRateLimiter.Decision.LIMITED) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","60")
                 .body(Map.of("code","LOGIN_RATE_LIMITED","message_ar","محاولات دخول كثيرة؛ يرجى المحاولة لاحقاً"));
+        }
+        if (!demoPolicy.permits(req.username().trim())) {
+            passwordEncoder.matches(req.password(), dummyPasswordHash);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
         }
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +

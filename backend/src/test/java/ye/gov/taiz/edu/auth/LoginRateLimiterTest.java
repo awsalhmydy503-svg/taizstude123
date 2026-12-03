@@ -34,7 +34,7 @@ class LoginRateLimiterTest {
         var audit=mock(AuditLogService.class);
         var totp=mock(TotpService.class);
         var limiter=mock(LoginRateLimiter.class);
-        var controller=new AuthController(encoder,jwt,audit,totp,limiter,true);
+        var controller=new AuthController(encoder,jwt,audit,totp,limiter,new ye.gov.taiz.edu.security.DemoAccountPolicy(false),true);
         var http=new MockHttpServletRequest();
         http.setRemoteAddr("127.0.0.1");
         http.addHeader("X-Forwarded-For","203.0.113.10");

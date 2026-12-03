@@ -30,6 +30,7 @@ services:
       TAIZ_JWT_SECRET: ${PREVIEW_JWT_SECRET:?Set a unique local JWT secret}
       TAIZ_MFA_ENCRYPTION_KEY: ${PREVIEW_MFA_KEY:?Set a unique local MFA key}
       TAIZ_REQUIRE_PRIVILEGED_MFA: 'true'
+      TAIZ_ALLOW_DEMO_ACCOUNTS: 'true'
     ports:
       - "127.0.0.1:8080:8080"
   frontend:

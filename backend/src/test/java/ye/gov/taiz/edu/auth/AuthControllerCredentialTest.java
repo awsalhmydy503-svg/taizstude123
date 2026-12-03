@@ -24,7 +24,7 @@ class AuthControllerCredentialTest {
         var totp=mock(TotpService.class);
         var limiter=mock(LoginRateLimiter.class);
         when(limiter.admit(anyString(),anyString())).thenReturn(LoginRateLimiter.Decision.ALLOWED);
-        var controller=new AuthController(encoder,jwt,audit,totp,limiter,true);
+        var controller=new AuthController(encoder,jwt,audit,totp,limiter,new ye.gov.taiz.edu.security.DemoAccountPolicy(false),true);
         var em=mock(EntityManager.class);
         var query=mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(query);

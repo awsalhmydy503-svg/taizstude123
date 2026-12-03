@@ -465,7 +465,7 @@ class SchoolPlatformMigrationTest {
         assertFalse(((java.util.List<?>)reports.schools(admin).get("schools")).isEmpty());
 
 
-        var roles=new ye.gov.taiz.edu.security.ActiveRoleService(db);
+        var roles=new ye.gov.taiz.edu.security.ActiveRoleService(db,new ye.gov.taiz.edu.security.DemoAccountPolicy(true));
         assertTrue(roles.isActive(principal));
         assertTrue(roles.isActive(lecturer));
         assertTrue(roles.isActive(learner));
