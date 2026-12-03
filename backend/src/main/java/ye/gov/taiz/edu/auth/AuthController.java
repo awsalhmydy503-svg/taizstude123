@@ -53,7 +53,9 @@ public class AuthController {
         this.dummyPasswordHash=passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    public record LoginRequest(@NotBlank @Size(max=128) String username, @NotBlank @Size(max=256) String password, @Size(max=16) String mfaCode) {}
+    public record LoginRequest(@NotBlank @Size(max=128) String username, @NotBlank @Size(max=256) String password, @Size(max=16) String mfaCode, @Size(max=64) String roleCode) {
+        public LoginRequest(String username,String password,String mfaCode){this(username,password,mfaCode,null);}
+    }
 
     @PostMapping("/auth/login")
     @Transactional
@@ -79,11 +81,13 @@ public class AuthController {
                      "JOIN roles r ON r.id = ur.role_id " +
                      "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
                      "WHERE u.username = :username AND " + ActiveRoleService.VALID_SCOPE +
+                     " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)" +
                      " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery(sql)
                 .setParameter("username", req.username().trim())
+                .setParameter("requestedRole", req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim())
                 .getResultList();
 
         if (rows.isEmpty()) {
