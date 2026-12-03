@@ -60,7 +60,7 @@ class DemoAccountBootstrapTest {
         verify(db).update(contains("INSERT INTO teachers"),any(UUID.class),any(UUID.class),any(UUID.class));
         verify(db,times(2)).update(contains("INSERT INTO enrollments"),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class));
         verify(db).update(contains("INSERT INTO guardian_student_links"),any(UUID.class),any(UUID.class),any(UUID.class));
-        verify(db).update(contains("INSERT INTO timetable_slots"),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class));
+        verify(db).update(contains("INSERT INTO timetable_slots"),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class),any(UUID.class));
         verify(db,times(10)).update(contains("INSERT INTO user_roles"),any(UUID.class),anyString(),any(UUID.class),anyString());
     }
     @Test void encryptedMfaUsesCompatibleUserBoundFormat() throws Exception {
