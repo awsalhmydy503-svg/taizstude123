@@ -136,7 +136,9 @@ function SharedClassRoom({
               إغلاق نافذة الفيديو
             </button>
           )}
-          {joined&&<p className="text-xs text-slate-300">لتغيير طريقة التصوير أغلق نافذة الفيديو أولاً.</p>}
+          {joined&&<p className="text-xs text-slate-300">داخل نافذة الفيديو اختر جهاز التصوير واضغط بدء المشاركة. ظهور المعاينة وحده لا يؤكد وصول البث للطالب.</p>}
+          {!joined&&isLive&&session&&!disabled&&<a href={streamUrl} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-lg border border-white/30 text-white font-bold">تشغيل البث في نافذة مستقلة (بديل)</a>}
+          {joined&&<p className="text-xs text-slate-300">لتغيير طريقة التصوير أغلق نافذة الفيديو أولاً. لا تستخدم نافذتين للإرسال في وقت واحد.</p>}
         </div>
       </div>
 
@@ -146,13 +148,13 @@ function SharedClassRoom({
             src={streamUrl}
             title="غرفة البث المدرسي المباشر"
             className="w-full h-full border-0"
-            allow="camera; microphone; fullscreen; display-capture; autoplay"
+            allow="camera *; microphone *; fullscreen; display-capture; autoplay"
             allowFullScreen
           />
         ) : (
           <div className="text-center text-slate-300 px-6 space-y-2">
             <p className="text-sm font-extrabold text-[#E8C95A]">
-              استوديو البث المرئي التجريبي — الوصول عبر حساب المنصة
+              استوديو البث المرئي التجريبي — إرسال الوسائط للطلاب
             </p>
             <p className="text-xs text-slate-300">
               اختر طريقة الشرح أعلاه، ثم افتح الكاميرا أو مشاركة الشاشة. عند ظهور معاينة التصوير اختر الجهاز المناسب وتأكد من وضوح الكتابة قبل متابعة الشرح.
