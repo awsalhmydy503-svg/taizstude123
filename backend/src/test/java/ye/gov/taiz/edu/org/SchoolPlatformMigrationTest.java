@@ -287,6 +287,30 @@ class SchoolPlatformMigrationTest {
         var sr2=studentRows.get(1);
         var learner=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr.get("id"),"test","اختبار","student",(UUID)sr.get("tenant_id"),(UUID)sr.get("district_id"),(UUID)sr.get("school_id"));
         var peer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr2.get("id"),"test","اختبار","student",(UUID)sr2.get("tenant_id"),(UUID)sr2.get("district_id"),(UUID)sr2.get("school_id"));
+        // PostgreSQL constraint and status semantics, isolated from later test fixtures.
+        tx.executeWithoutResult(status->{
+            UUID studentId=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
+            assertNotNull(studentId);
+            for(String recorded:java.util.List.of("present","late","absent","excused")){
+                db.update("DELETE FROM attendance_records WHERE student_id=? AND session_id=?",studentId,sessionId);
+                assertEquals(1,db.update("""
+                    INSERT INTO attendance_records(student_id,school_id,session_id,status,recorded_at)
+                    VALUES (?,?,?,?,NOW())
+                    """,studentId,learner.schoolId(),sessionId,recorded));
+                var before=db.queryForMap("SELECT id,status,recorded_at FROM attendance_records WHERE student_id=? AND session_id=?",studentId,sessionId);
+                assertEquals(0,db.update("""
+                    INSERT INTO attendance_records(student_id,school_id,session_id,status,recorded_at)
+                    VALUES (?,?,?,'present',NOW())
+                    ON CONFLICT (student_id,session_id) DO NOTHING
+                    """,studentId,learner.schoolId(),sessionId));
+                assertEquals(before,db.queryForMap("SELECT id,status,recorded_at FROM attendance_records WHERE student_id=? AND session_id=?",studentId,sessionId));
+                assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM attendance_records WHERE student_id=? AND session_id=?",Integer.class,studentId,sessionId));
+                String presenceSql="SELECT EXISTS(SELECT 1 FROM attendance_records WHERE student_id=? AND session_id=? AND school_id=? AND status IN ('present','late'))";
+                assertEquals(java.util.List.of("present","late").contains(recorded),db.queryForObject(presenceSql,Boolean.class,studentId,sessionId,learner.schoolId()));
+                assertEquals(Boolean.FALSE,db.queryForObject(presenceSql,Boolean.class,studentId,sessionId,UUID.randomUUID()));
+            }
+            status.setRollbackOnly();
+        });
         var hand=new ye.gov.taiz.edu.academic.LessonInteractionController.Submission("hand","");
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->interactions.submit(sessionId,learner,hand)));
         db.update("UPDATE live_sessions SET session_status='live' WHERE id=?",sessionId);

@@ -39,6 +39,13 @@ interface JoinResponse {
   message_ar: string;
 }
 
+function validJoinResponse(response: JoinResponse, sessionId: string): boolean {
+  return Boolean(response && response.session_id === sessionId &&
+    typeof response.room_code === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(response.room_code) &&
+    typeof response.title_ar === 'string' && response.title_ar.trim() &&
+    typeof response.attendance_recorded === 'boolean');
+}
+
 export default function StudentPortalPage() {
   const [sessions, setSessions] = useState<ClassroomSession[]>([]);
   const [joinedRoom, setJoinedRoom] = useState<JoinResponse | null>(null);
@@ -56,7 +63,7 @@ export default function StudentPortalPage() {
     let active = true;
     setScheduleState('loading');
     setScheduleError(null);
-    apiFetch<ClassroomSession[]>('/classrooms/my-schedule')
+    apiFetch<ClassroomSession[]>('/classrooms/my-schedule', { cache: 'no-store' })
       .then(next => { if (active) { setSessions(next); setScheduleState('ready'); } })
       .catch(err => { if (active) { setSessions([]); setScheduleState('error'); setScheduleError(err instanceof Error ? err.message : 'تعذر تحميل جدول الحصص'); } });
     return () => { active = false; };
@@ -64,7 +71,7 @@ export default function StudentPortalPage() {
 
   async function handleJoinClass(sessionId: string, useLowBw: boolean) {
     if (joinLock.current || scheduleState !== 'ready' || !sessions.some(s => s.session_id === sessionId && s.session_status === 'live')) return;
-    if (joinedRoom?.session_id === sessionId && lowBandwidth === useLowBw) return;
+    if (joinedRoom?.session_id === sessionId && lowBandwidth === useLowBw && joinedRoom.attendance_recorded === true) return;
     joinLock.current = true;
     setJoining(sessionId);
     setErrorMsg(null);
@@ -73,6 +80,7 @@ export default function StudentPortalPage() {
         `/live-sessions/${sessionId}/join?low_bandwidth=${useLowBw}`,
         { method: 'POST' }
       );
+      if (!validJoinResponse(res, sessionId)) throw new Error('تعذر التحقق من استجابة القاعة المطلوبة');
       setJoinedRoom(res);
       setLowBandwidth(useLowBw);
       if (joinedRoom?.session_id !== sessionId) setShowWhiteboard(false);
@@ -145,9 +153,11 @@ export default function StudentPortalPage() {
           <div className="rounded-2xl bg-[#071E3D] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/15 pb-3">
               <div>
-                <span className="text-xs font-bold text-emerald-300">
-                  ✓ {joinedRoom.message_ar}
-                </span>
+                <p className="text-xs font-bold text-slate-200">تم قبول طلب الانضمام إلى القاعة؛ تحقق من تشغيل البث أدناه.</p>
+                <p role="status" className={`text-xs font-bold mt-1 ${joinedRoom.attendance_recorded === true ? 'text-emerald-300' : 'text-amber-200'}`}>
+                  {joinedRoom.attendance_recorded === true ? '✓ الحضور مؤكد في السجل' : 'لم يُؤكد تسجيل الحضور؛ يمكنك إعادة التحقق أو مراجعة إدارة المدرسة.'}
+                </p>
+                {joinedRoom.attendance_recorded !== true && <button type="button" disabled={joining !== null || scheduleState !== 'ready' || !sessions.some(s => s.session_id === joinedRoom.session_id && s.session_status === 'live')} onClick={() => void handleJoinClass(joinedRoom.session_id, lowBandwidth)} className="text-xs text-amber-200 underline mt-1">إعادة التحقق من الحضور</button>}
                 <h3 className="text-xl font-extrabold mt-1">{joinedRoom.title_ar}</h3>
                 <p className="text-xs text-slate-300 font-mono">
                   رمز القاعة: {joinedRoom.room_code}

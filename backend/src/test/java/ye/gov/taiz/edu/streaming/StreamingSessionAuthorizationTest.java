@@ -71,4 +71,45 @@ class StreamingSessionAuthorizationTest {
         verify(em).createNativeQuery(contains("FOR SHARE OF ls"));
         verify(em,never()).createNativeQuery(contains("FOR UPDATE OF ls"));
     }
+
+    @Test void reconnectReportsExistingPresenceWithoutOverwritingAttendance(){
+        for(boolean inserted:List.of(true,false)){
+            for(boolean existingPresence:List.of(true,false)){
+                var em=mock(EntityManager.class);
+                var room=mock(Query.class);
+                var enrollment=mock(Query.class);
+                var attendance=mock(Query.class);
+                var lookup=mock(Query.class);
+                var participant=mock(Query.class);
+                when(em.createNativeQuery(contains("FOR SHARE OF ls"))).thenReturn(room);
+                when(em.createNativeQuery(contains("SELECT st.id, st.student_number"))).thenReturn(enrollment);
+                when(em.createNativeQuery(contains("INSERT INTO attendance_records"))).thenReturn(attendance);
+                when(em.createNativeQuery(contains("SELECT EXISTS(SELECT 1 FROM attendance_records"))).thenReturn(lookup);
+                when(em.createNativeQuery(contains("INSERT INTO session_participants"))).thenReturn(participant);
+                for(Query q:List.of(room,enrollment,attendance,lookup,participant)){
+                    when(q.setParameter(anyString(),any())).thenReturn(q);
+                }
+                UUID user=UUID.randomUUID(),tenant=UUID.randomUUID(),school=UUID.randomUUID(),section=UUID.randomUUID(),session=UUID.randomUUID(),student=UUID.randomUUID();
+                when(room.getResultList()).thenReturn(java.util.Collections.singletonList(new Object[]{session,UUID.randomUUID(),school,section,"school","ROOM-test","حصة","live",UUID.randomUUID()}));
+                when(enrollment.getResultList()).thenReturn(java.util.Collections.singletonList(new Object[]{student,"TEST-1",section}));
+                when(attendance.executeUpdate()).thenReturn(inserted?1:0);
+                when(lookup.getSingleResult()).thenReturn(existingPresence);
+                var c=new StreamingClassroomController(mock(AuditLogService.class),"http://localhost:8888","http://localhost:8889");
+                ReflectionTestUtils.setField(c,"em",em);
+                var body=c.joinLiveSession(session,false,principal("student",user,tenant,school)).getBody();
+                assertNotNull(body);
+                assertEquals(inserted||existingPresence,body.get("attendance_recorded"));
+                assertEquals(!(inserted||existingPresence),body.get("message_ar").toString().contains("لم يُؤكد"));
+                verify(attendance).executeUpdate();
+                verify(lookup,times(inserted?0:1)).getSingleResult();
+                verify(participant).executeUpdate();
+                verify(em,never()).createNativeQuery(contains("UPDATE attendance_records"));
+                if(!inserted){
+                    verify(lookup).setParameter("stuId",student);
+                    verify(lookup).setParameter("schId",school);
+                    verify(lookup).setParameter("sessId",session);
+                }
+            }
+        }
+    }
 }

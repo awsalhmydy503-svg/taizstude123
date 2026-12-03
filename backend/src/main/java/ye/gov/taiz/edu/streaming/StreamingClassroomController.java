@@ -339,7 +339,7 @@ public class StreamingClassroomController {
                 throw new TenantAccessException("هذه الحصة مخصصة لشعبة دراسية أخرى داخل المدرسة");
             }
 
-            em.createNativeQuery("""
+            int inserted = em.createNativeQuery("""
                     INSERT INTO attendance_records (student_id, school_id, session_id, status, recorded_at)
                     VALUES (:stuId, :schId, :sessId, 'present', NOW())
                     ON CONFLICT (student_id, session_id) DO NOTHING
@@ -349,7 +349,18 @@ public class StreamingClassroomController {
                     .setParameter("sessId", sessionId)
                     .executeUpdate();
 
-            attendanceRecorded = true;
+            // Keep administrative attendance statuses unchanged on reconnect.
+            attendanceRecorded = inserted == 1;
+            if (!attendanceRecorded) {
+                attendanceRecorded = Boolean.TRUE.equals(em.createNativeQuery("""
+                    SELECT EXISTS(SELECT 1 FROM attendance_records
+                    WHERE student_id=:stuId AND session_id=:sessId AND school_id=:schId
+                      AND status IN ('present','late'))
+                    """).setParameter("stuId",studentId)
+                    .setParameter("sessId",sessionId)
+                    .setParameter("schId",roomSchoolId != null ? roomSchoolId : principal.schoolId())
+                    .getSingleResult());
+            }
         }
 
         em.createNativeQuery("""
@@ -379,7 +390,9 @@ public class StreamingClassroomController {
                 Map.entry("student_number", studentNumber),
                 Map.entry("message_ar", attendanceRecorded
                         ? "تم دخولك قاعة الدرس بنجاح وتسجيل حضورك آلياً في سجل المدرسة"
-                        : "تم الاتصال بقاعة الدرس بنجاح")
+                        : "student".equals(principal.roleCode())
+                            ? "تم الدخول إلى الحصة؛ لم يُؤكد تسجيل الحضور، راجع إدارة المدرسة"
+                            : "تم الاتصال بقاعة الدرس بنجاح")
         ));
     }
 
