@@ -93,3 +93,37 @@ h1, h2, h3, h4 { font-weight: 800; }
  .teds-header .teds-navigation,.teds-header-actions,.teds-skip {display:none!important}
  .teds-panel {box-shadow:none}
 }
+
+/* Unified RTL workspace shell. Keep every functional component mounted. */
+.teds-dashboard {width:100%;max-width:100rem;margin-inline:auto;padding:1.25rem clamp(.75rem,2vw,2rem) 3rem;display:grid;gap:1.25rem;align-items:start;min-width:0}
+.teds-dashboard-content {min-width:0;max-width:100%;width:100%}
+.teds-dashboard-content > * {min-width:0;max-width:100%}
+.teds-workspace-nav {display:block;padding:1rem;border-inline-start:3px solid var(--teds-gold);box-shadow:0 5px 20px #0b2d5b0a}
+.teds-workspace-nav h2 {line-height:1.4}
+.teds-workspace-nav nav {display:flex;flex-wrap:wrap;gap:.45rem;margin-block-start:.85rem}
+.teds-workspace-nav .teds-shortcut {min-height:42px;line-height:1.4;padding:.55rem .8rem;overflow-wrap:anywhere;white-space:normal}
+.teds-workspace-nav .teds-shortcut[aria-current="location"] {background:#0B2D5B;color:white;border-color:#0B2D5B;box-shadow:inset -3px 0 0 #D4AF37}
+.teds-dashboard-content [id] {scroll-margin-top:1rem}
+.teds-dashboard-content .teds-panel {border-radius:1rem}
+.teds-dashboard-content :where(input:not([type=checkbox]):not([type=radio]),select,textarea) {max-width:100%;min-width:0}
+.teds-dashboard-content :where(button,a) {overflow-wrap:anywhere}
+.teds-dashboard-content :where(.overflow-x-auto) {max-width:100%;overscroll-behavior-inline:contain}
+.teds-dashboard-content :where(th,td) {vertical-align:middle}
+.teds-dashboard-content :where(h2,h3,h4) {overflow-wrap:anywhere}
+.teds-dashboard-content :where(iframe,video,img) {max-width:100%}
+@media(min-width:1280px){
+ .teds-dashboard {grid-template-columns: minmax(200px,235px) minmax(0,1fr);gap:1.5rem}
+ .teds-workspace-nav {position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow:auto}
+ .teds-workspace-nav nav {display:grid;grid-template-columns:minmax(0,1fr)}
+ .teds-workspace-nav .teds-shortcut {width:100%}
+}
+@media(max-width:767px){
+ .teds-dashboard {padding:.75rem .75rem 2rem;gap:.85rem}
+ .teds-workspace-nav {padding:.75rem}
+ .teds-workspace-nav nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teds-dashboard-content {line-height:1.55}
+ .teds-dashboard-content > .p-6,.teds-dashboard-content > .p-5 {padding:1rem}
+ .teds-dashboard-content .teds-hero {padding:1rem}
+ .teds-dashboard-content .teds-shortcut {min-height:44px}
+}
+@media print {.teds-dashboard {display:block;padding:0}.teds-workspace-nav {display:none}.teds-dashboard-content {width:100%}}

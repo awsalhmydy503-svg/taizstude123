@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import { apiFetch } from '@/lib/api';
 
 interface ChildProfile {
@@ -64,7 +65,7 @@ export default function GuardianPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="teds-dashboard"><WorkspaceNav title="متابعة أبنائي" items={[["#workspace-overview","نظرة عامة"],["#guardian-children","الأبناء وتقاريرهم"],["#guardian-link","طلب ربط ابن أو ابنة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">الفصل 11 • بوابة ولي الأمر والمتابعة الأسرية الموثقة</span>
           <h2 className="text-2xl font-extrabold mt-1">متابعة الأبناء المرتبطين والموثقين لدى مدارسهم</h2>
@@ -83,7 +84,7 @@ export default function GuardianPortalPage() {
         )}
 
         {/* Independent Child Switcher Cards */}
-        <div className="grid md:grid-cols-2 gap-4">
+        <div id="guardian-children" className="grid md:grid-cols-2 gap-4">
           {loadState==='ready'&&children.map(ch => (
             <button type="button"
               key={ch.student_id}
@@ -169,7 +170,7 @@ export default function GuardianPortalPage() {
         )}
 
         {/* Request Linking Another Child */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <section id="guardian-link" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <h3 className="text-base font-extrabold text-[#0B2D5B]">+ ربط ابن/ابنة إضافي بالرقم المدرسي</h3>
           <form onSubmit={handleLinkRequest} className="flex flex-wrap gap-3">
             <input
@@ -199,7 +200,7 @@ export default function GuardianPortalPage() {
             </button>
           </form>
         </section>
-      </main>
+      </div></main>
     </div>
   );
 }

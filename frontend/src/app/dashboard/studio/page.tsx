@@ -303,8 +303,8 @@ export default function TeacherBroadcastStudioPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="استوديو المعلم" items={[["#official-exam-admin","إعداد الاختبارات"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/>
+      <main id="main-content" className="teds-dashboard">
+        <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
@@ -446,12 +446,12 @@ export default function TeacherBroadcastStudioPage() {
           <p className="text-xs text-slate-600">لا تحتاج إلى هذه الأداة للشرح بالكاميرا على السبورة العادية أو الدفتر.</p>
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
         </section>}
-        <OfficialExamAdmin />
         <SchoolHomework teacher />
         <PracticeLearning teacher />
+        <OfficialExamAdmin />
         <div id="teacher-videos"><LessonVideos mode="teacher" /></div>
         <div id="teacher-library"><SchoolLibrary /></div>
-      </main>
+      </div></main>
     </div>
   );
 }

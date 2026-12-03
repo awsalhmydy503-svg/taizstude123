@@ -138,8 +138,8 @@ export default function SchoolPortalPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#guardian-review","أولياء الأمور"],["#school-timetable","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
+      <main id="main-content" className="teds-dashboard">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -176,15 +176,10 @@ export default function SchoolPortalPage() {
         )}
 
         <SchoolWorkspace />
-        <OfficialExamAdmin />
-        <InspectionFollowups mode="school"/>
-        <LearningReports />
-        <AccountReadiness />
         <div id="school-management"><SchoolManagement /></div>
-        <div id="guardian-review"><GuardianLinkReview /></div>
 
         {/* School Sections & Daily Bell Schedule */}
-        <section className="grid gap-6">
+        <section id="school-sections" className="grid gap-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
               الشُعب الدراسية في المدرسة ({overview?.sections.length ?? '—'})
@@ -233,7 +228,7 @@ export default function SchoolPortalPage() {
         <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
 
         {/* Live School Attendance Register */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <section id="school-attendance" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <div className="flex justify-between items-center border-b pb-2">
             <h3 className="text-lg font-extrabold text-[#0B2D5B]">
               أحدث سجلات الحضور المعروضة ({overview?attendance.length:'—'})
@@ -278,7 +273,7 @@ export default function SchoolPortalPage() {
         </section>
 
         {/* Enrollment Requests Queue */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <div id="school-enrollment" className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="p-4 border-b">
             <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات تسجيل الطلاب — مراجعة الطلب لا تنشئ حساباً</h3>
           </div>
@@ -327,9 +322,14 @@ export default function SchoolPortalPage() {
             </tbody>
           </table>
         </div>
-        <LessonVideos mode="principal" />
+        <div id="guardian-review"><GuardianLinkReview /></div>
+        <div id="account-readiness"><AccountReadiness /></div>
+        <LearningReports />
+        <InspectionFollowups mode="school"/>
+        <OfficialExamAdmin />
+        <div id="school-videos"><LessonVideos mode="principal" /></div>
         <div id="school-library"><SchoolLibrary manage /></div>
-      </main>
+      </div></main>
     </div>
   );
 }
