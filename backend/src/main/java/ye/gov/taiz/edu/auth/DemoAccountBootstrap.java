@@ -54,6 +54,30 @@ public class DemoAccountBootstrap implements ApplicationRunner {
         grant(user,district,"district","district_director","supervisor");
         grant(user,school,"school","school_principal","lecturer");
         grant(user,user,"self","student","guardian");
+        seedAcademicDemo(tenant,district,school,user);
+    }
+    // Called only inside the locked, isolated bootstrap transaction for a new demo identity.
+    // The extra learner is a synthetic dependent, not a login account.
+    private void seedAcademicDemo(UUID tenant,UUID district,UUID school,UUID user) {
+        UUID year=UUID.randomUUID(), grade=UUID.randomUUID(), subject=UUID.randomUUID();
+        UUID section=UUID.randomUUID(), course=UUID.randomUUID(), teacher=UUID.randomUUID();
+        UUID student=UUID.randomUUID(), guardian=UUID.randomUUID(), childUser=UUID.randomUUID(), child=UUID.randomUUID();
+        db.update("INSERT INTO academic_years(id,tenant_id,code,name_ar,start_date,end_date,is_current) VALUES (?,?,'DEMO-2026-2027','عام العرض التجريبي',CURRENT_DATE-INTERVAL '3 months',CURRENT_DATE+INTERVAL '9 months',true)",year,tenant);
+        db.update("INSERT INTO grades(id,tenant_id,code,name_ar,stage,sort_order) VALUES (?,?,'DEMO-G09','الصف التاسع التجريبي','basic',9)",grade,tenant);
+        db.update("INSERT INTO subjects(id,tenant_id,grade_id,code,name_ar) VALUES (?,?,?,'DEMO-MATH-G09','الرياضيات التجريبية')",subject,tenant,grade);
+        db.update("INSERT INTO class_sections(id,school_id,academic_year_id,grade_id,section_name) VALUES (?,?,?,?,'الشعبة التجريبية أ')",section,school,year,grade);
+        db.update("INSERT INTO teachers(id,user_id,school_id,employee_number,specialization) VALUES (?,?,?,'DEMO-EMP-001','الرياضيات')",teacher,user,school);
+        db.update("INSERT INTO students(id,user_id,school_id,student_number,enrollment_status) VALUES (?,?,?,'DEMO-STU-001','active')",student,user,school);
+        db.update("INSERT INTO guardians(id,user_id,verified_identity) VALUES (?,?,true)",guardian,user);
+        db.update("INSERT INTO users(id,tenant_id,district_id,school_id,username,full_name_ar,password_hash,account_status) VALUES (?,?,?,?,'demo.dependent','طالب اصطناعي للعرض','!LOCKED-NO-CREDENTIAL!','active')",childUser,tenant,district,school);
+        db.update("INSERT INTO students(id,user_id,school_id,student_number,enrollment_status) VALUES (?,?,?,'DEMO-STU-002','active')",child,childUser,school);
+        for(UUID learner:List.of(student,child)) {
+            db.update("INSERT INTO enrollments(student_id,school_id,academic_year_id,grade_id,class_section_id,status,approved_at) VALUES (?,?,?,?,?,'approved',NOW())",learner,school,year,grade,section);
+        }
+        db.update("INSERT INTO guardian_student_links(guardian_id,student_id,school_id,relationship_type,verification_status,verified_at) VALUES (?,?,?,'legal_guardian','verified',NOW())",guardian,child,school);
+        db.update("INSERT INTO courses(id,school_id,academic_year_id,subject_id,class_section_id,title_ar,is_active) VALUES (?,?,?,?,?,'الرياضيات — الصف التاسع التجريبي',true)",course,school,year,subject,section);
+        db.update("INSERT INTO teacher_assignments(teacher_id,course_id) VALUES (?,?)",teacher,course);
+        db.update("INSERT INTO timetable_slots(school_id,class_section_id,course_id,teacher_id,day_of_week,period_number,start_time,end_time) VALUES (?,?,?,?,'sunday',1,'08:00','08:45')",school,section,course,teacher);
     }
     private void grant(UUID user,UUID scope,String type,String... roles) {
         for(String role:roles) {
