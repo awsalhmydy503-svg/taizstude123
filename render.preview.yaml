@@ -6,14 +6,14 @@
       "runtime": "node",
       "plan": "free",
       "region": "frankfurt",
-      "branch": "feature/isolated-demo-account",
+      "branch": "fix/preview-api-isolation",
       "autoDeployTrigger": "off",
       "buildCommand": "cd frontend && npm install --include=dev && npm run build && cp -r public .next/standalone/public && mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/static",
       "startCommand": "cd frontend && HOSTNAME=0.0.0.0 node .next/standalone/server.js",
       "envVars": [
         {
           "key": "NEXT_PUBLIC_API_BASE_URL",
-          "sync": false
+          "value": "https://taiz-education-v2-api-preview.onrender.com/api/v1"
         }
       ]
     },
@@ -23,7 +23,7 @@
       "runtime": "docker",
       "plan": "free",
       "region": "frankfurt",
-      "branch": "feature/isolated-demo-account",
+      "branch": "fix/preview-api-isolation",
       "autoDeployTrigger": "off",
       "dockerfilePath": "./backend/Dockerfile",
       "dockerContext": "./backend",
