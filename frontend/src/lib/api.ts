@@ -5,6 +5,12 @@ export const isProductionPortal = API_BASE === 'https://taiz-edu-api.onrender.co
 
 export const hasIsolatedDemoLogin = isProductionPortal || API_BASE === DEMO_API;
 
+// The reserved public phone alias is routed only to the isolated demo API.
+export function normalizeLoginUsername(value: string): string {
+  return value.trim().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/^(?:\+967|00967)(7\d{8})$/,'$1');
+}
+export const isPublicDemoPhone = (value: string): boolean => normalizeLoginUsername(value) === '739386046';
+
 export async function prepareDemoLogin(signal: AbortSignal): Promise<void> {
   const response = await fetch(DEMO_API + '/actuator/health', {
     credentials: 'omit',
@@ -23,7 +29,7 @@ function requestBase(path: string, options: RequestInit, token: string | null): 
     const user = path === '/auth/login'
       ? JSON.parse(typeof options.body === 'string' ? options.body : '{}')
       : token ? JSON.parse(localStorage.getItem('taiz_edu_user') || '{}') : {};
-    return typeof user.username === 'string' && user.username.trim() === 'demo.taiz' ? DEMO_API : API_BASE;
+    return typeof user.username === 'string' && (user.username.trim() === 'demo.taiz' || (path === '/auth/login' && user.roleCode && isPublicDemoPhone(user.username))) ? DEMO_API : API_BASE;
   } catch { return API_BASE; }
 }
 
