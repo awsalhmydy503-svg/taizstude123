@@ -5,6 +5,7 @@ import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
+import OfficeAdmissions from '@/components/OfficeAdmissions';
 import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
@@ -128,6 +129,7 @@ export default function CentralDashboardPage(){
       <section className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
         <InspectionFollowups mode="read"/>
         <LearningReports />
+        <OfficeAdmissions/>
         <div id="account-readiness"><AccountReadiness /></div>
         <OfficialExamAdmin />
     </main></div>;

@@ -13,6 +13,8 @@ public interface EnrollmentRequestRepository extends JpaRepository<EnrollmentReq
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from EnrollmentRequestEntity e where e.id=:id and e.tenantId=:tenant and e.schoolId=:school")
     Optional<EnrollmentRequestEntity> findForReview(@Param("id") UUID id,@Param("tenant") UUID tenant,@Param("school") UUID school);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<EnrollmentRequestEntity> findByIdAndTenantId(UUID id, UUID tenantId);
     List<EnrollmentRequestEntity> findBySchoolIdOrderByCreatedAtDesc(UUID schoolId);
     List<EnrollmentRequestEntity> findAllByOrderByCreatedAtDesc();
     List<EnrollmentRequestEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);

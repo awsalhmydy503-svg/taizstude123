@@ -17,7 +17,7 @@ public class EnrollmentRequestEntity {
     @Column(name = "district_id", nullable = false)
     private UUID districtId;
 
-    @Column(name = "school_id", nullable = false)
+    @Column(name = "school_id")
     private UUID schoolId;
 
     @Column(name = "full_name_ar", nullable = false)
@@ -26,7 +26,7 @@ public class EnrollmentRequestEntity {
     @Column(name = "phone", nullable = false)
     private String phone;
 
-    @Column(name = "requested_grade_code", nullable = false)
+    @Column(name = "requested_grade_code")
     private String requestedGradeCode;
 
     @Column(name = "guardian_name_ar")
@@ -52,6 +52,19 @@ public class EnrollmentRequestEntity {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    private String gender;
+    @Column(name="requested_role")
+    private String requestedRole = "student";
+    public String getRequestedRole() { return requestedRole; }
+    public void setRequestedRole(String value) { requestedRole=value; }
+    @Column(name="registration_password_hash")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String registrationPasswordHash;
+    public String getGender() { return gender; }
+    public void setGender(String value) { gender = value; }
+    void setRegistrationPasswordHash(String value) { registrationPasswordHash = value; }
+    String registrationPasswordHash() { return registrationPasswordHash; }
 
     public UUID getId() { return id; }
     public UUID getTenantId() { return tenantId; }

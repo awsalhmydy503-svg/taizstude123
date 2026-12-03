@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { ApiError, apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin } from '@/lib/api';
 
+import FirstRegistration from '@/components/FirstRegistration';
 export default function LoginPage() {
+  const [register,setRegister]=useState(true);
+  useEffect(()=>{if(localStorage.getItem('taiz_registered')||localStorage.getItem('taiz_edu_user')||new URLSearchParams(location.search).has('signin'))setRegister(false);},[]);
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [showPassword,setShowPassword]=useState(false);
@@ -59,9 +62,10 @@ export default function LoginPage() {
       }>('/auth/login', {
         method: 'POST',
         signal: controller.signal,
-        body: JSON.stringify({ username, password, mfaCode: mfaCode || null, roleCode: username.trim() === 'demo.taiz' ? roleCode : null }),
+        body: JSON.stringify({ username: username.trim().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/^(?:\+967|00967)(7\d{8})$/,'$1'), password, mfaCode: mfaCode || null, roleCode: username.trim() === 'demo.taiz' ? roleCode : null }),
       });
 
+      localStorage.setItem('taiz_registered','1');
       localStorage.setItem('taiz_edu_token', res.access_token);
       localStorage.setItem('taiz_edu_user', JSON.stringify(res.user));
 
@@ -117,6 +121,8 @@ export default function LoginPage() {
       <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto grid lg:grid-cols-2 items-stretch gap-0 px-4 py-8 md:py-12">
         <aside className="hidden lg:flex flex-col justify-center gap-6 bg-[#0B2D5B] text-white rounded-r-3xl border-y border-r border-[#D4AF37] p-12"><img src="/images/taiz-digital-mark.svg" alt="علامة المنصة" className="w-32 h-32"/><h2 className="text-4xl font-extrabold leading-tight">مدرستك الرقمية<br/><span className="text-[#F3D778]">أينما كنت</span></h2><p className="text-blue-100 leading-8">بوابة موحدة تربط الطالب والمعلم والأسرة وإدارة المدرسة في منظومة تعليمية واحدة.</p><p className="text-sm text-[#F3D778]">معاً .. نبني جيلاً متعلماً ومبدعاً</p></aside>
         <div className="w-full bg-white rounded-3xl lg:rounded-r-none border border-slate-200 p-6 md:p-10 shadow-lg space-y-5">
+          {register ? <FirstRegistration onLogin={phone=>{if(phone)setUsername(phone);setRegister(false);}}/> : <>
+          <button className="underline" onClick={()=>setRegister(true)}>التسجيل لأول مرة</button>
           <div className="text-center space-y-2">
             <img
               src="/images/official-emblem.jpg"
@@ -135,7 +141,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف أو اسم المستخدم</label>
               <input
                 type="text"
                 required
@@ -233,6 +239,7 @@ export default function LoginPage() {
               </button>
             </div>
           </div>}
+          </>}
         </div>
       </main>
     </div>
