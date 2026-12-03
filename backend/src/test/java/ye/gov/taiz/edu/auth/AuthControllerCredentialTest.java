@@ -51,6 +51,41 @@ class AuthControllerCredentialTest {
         verifyNoInteractions(jwt,audit,totp);
     }
 
+
+    @Test void publicPhoneAliasRequiresExplicitIsolatedDemoAndKeepsPrivateMfa() {
+        var encoder=mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn("dummy-hash");
+        when(encoder.matches("test-password","alias-hash")).thenReturn(true);
+        when(encoder.matches("test-password","stored-hash")).thenReturn(true);
+        var jwt=mock(JwtTokenProvider.class);
+        when(jwt.generateToken(any())).thenReturn("synthetic-token");
+        var audit=mock(AuditLogService.class);
+        var totp=mock(TotpService.class);
+        var limiter=mock(LoginRateLimiter.class);
+        when(limiter.admit(anyString(),anyString())).thenReturn(LoginRateLimiter.Decision.ALLOWED);
+        var controller=new AuthController(encoder,jwt,audit,totp,limiter,new ye.gov.taiz.edu.security.DemoAccountPolicy(false),true);
+        var em=mock(EntityManager.class);
+        var query=mock(Query.class);
+        when(em.createNativeQuery(anyString())).thenReturn(query);
+        when(query.setParameter(anyString(),any())).thenReturn(query);
+        Object[] row={UUID.randomUUID(),"demo.taiz","synthetic","stored-hash",true,"active",UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),"governorate_admin","encrypted"};
+        when(query.getResultList()).thenReturn(java.util.Collections.singletonList(row));
+        ReflectionTestUtils.setField(controller,"entityManager",em);
+        ReflectionTestUtils.setField(controller,"demoPhone","700000000");
+        ReflectionTestUtils.setField(controller,"demoPhonePasswordHash","alias-hash");
+        ReflectionTestUtils.setField(controller,"isolatedDemo",true);
+        var http=new MockHttpServletRequest();
+        var alias=new AuthController.LoginRequest("700000000","test-password",null,"governorate_admin");
+        assertEquals(401,controller.login(alias,http).getStatusCode().value());
+        ReflectionTestUtils.setField(controller,"publicDemoPhoneLogin",true);
+        assertEquals(200,controller.login(alias,http).getStatusCode().value());
+        verify(em,atLeastOnce()).createNativeQuery(argThat(s->s.contains("current_database()='taiz_education_isolated_demo_db'") && s.contains("ten.code='TAIZ-DEMO'")));
+        assertEquals(401,controller.login(new AuthController.LoginRequest("demo.taiz","test-password",null,"governorate_admin"),http).getStatusCode().value());
+        ReflectionTestUtils.setField(controller,"isolatedDemo",false);
+        assertEquals(401,controller.login(alias,http).getStatusCode().value());
+        assertEquals(401,controller.login(new AuthController.LoginRequest("700000000","wrong",null,"governorate_admin"),http).getStatusCode().value());
+    }
+
     @Test void loginInputHasBoundedLength() {
         try(var factory=Validation.buildDefaultValidatorFactory()){
             var validator=factory.getValidator();
