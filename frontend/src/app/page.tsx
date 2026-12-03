@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import { apiFetch } from '@/lib/api';
@@ -20,6 +20,12 @@ interface School {
   status: string;
 }
 
+function validRegistration(school:School|undefined,grade:string,name:string,phone:string,guardian:string){
+ if(!school||school.status!=='active'||!/^G(0[1-9]|1[0-2])$/.test(grade))return false;
+ const n=Number(grade.slice(1));
+ if(!(school.educationStage==='combined'||(school.educationStage==='basic'&&n<=9)||(school.educationStage==='secondary'&&n>=10)))return false;
+ return name.trim().length>0&&name.trim().length<=250&&phone.trim().length>0&&phone.trim().length<=30&&guardian.trim().length<=250;
+}
 export default function HomePage() {
   const [districts, setDistricts] = useState<District[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
@@ -28,24 +34,27 @@ export default function HomePage() {
   const [fullNameAr, setFullNameAr] = useState('');
   const [schoolId, setSchoolId] = useState('');
   const [phone, setPhone] = useState('');
-  const [gradeCode, setGradeCode] = useState('G09');
+  const [gradeCode, setGradeCode] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [directoryState, setDirectoryState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([apiFetch<District[]>('/districts'), apiFetch<School[]>('/schools')])
-      .then(([d, s]) => {
-        if (!active) return;
-        setDistricts(d);
-        setSchools(s);
-        setSchoolId('');
-        setDirectoryState('ready');
-      }).catch(() => { if (active) setDirectoryState('error'); });
-    return () => { active = false; };
-  }, []);
+  const loadLock=useRef(false),submitLock=useRef(false),version=useRef(0);
+  const [feedbackError,setFeedbackError]=useState(false);
+  async function loadDirectory(){
+    const current=++version.current;
+    loadLock.current=true;setDirectoryState('loading');setDistricts([]);setSchools([]);
+    try{
+      const [d,s]=await Promise.all([apiFetch<District[]>('/districts',{cache:'no-store'}),apiFetch<School[]>('/schools',{cache:'no-store'})]);
+      if(current!==version.current)return;
+      setDistricts(d);setSchools(s);setSchoolId('');setGradeCode('');
+      setSelectedDistrict(prev=>d.some(x=>x.id===prev)?prev:'');
+      setDirectoryState('ready');
+    }catch{if(current===version.current){setSchoolId('');setGradeCode('');setDirectoryState('error');}}
+    finally{if(current===version.current)loadLock.current=false;}
+  }
+  useEffect(()=>{void loadDirectory();return()=>{version.current++;loadLock.current=false;};},[]);
 
   const availableSchools=schools.filter(s=>s.status==='active'&&(!selectedDistrict||s.districtId===selectedDistrict));
   const filteredSchools=availableSchools.filter(s=>!search.trim()||s.nameAr.includes(search.trim())||s.ministryCode.toLowerCase().includes(search.trim().toLowerCase()));
@@ -54,18 +63,19 @@ export default function HomePage() {
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
-    setFeedback(null);
-    if (!chosenSchool || !grades.includes(Number(gradeCode.slice(1))) || submitting) return;
-    setSubmitting(true);
+    if(submitLock.current||loadLock.current||submitting||directoryState!=='ready')return;
+    setFeedback(null);setFeedbackError(false);
+    if(!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)){setFeedbackError(true);setFeedback('تحقق من المدرسة والصف وبيانات التسجيل المطلوبة.');return;}
+    submitLock.current=true;setSubmitting(true);
     try {
       const res = await apiFetch<{ message_ar: string }>('/enrollment-requests', {
         method: 'POST',
         body: JSON.stringify({
           schoolId,
-          fullNameAr,
-          phone,
+          fullNameAr:fullNameAr.trim(),
+          phone:phone.trim(),
           requestedGradeCode: gradeCode,
-          guardianNameAr: guardianName,
+          guardianNameAr: guardianName.trim(),
         }),
       });
       setFeedback(res.message_ar);
@@ -73,9 +83,9 @@ export default function HomePage() {
       setPhone('');
       setGuardianName('');
     } catch (err: unknown) {
-      setFeedback(err instanceof Error ? err.message : 'تعذر إرسال الطلب');
+      setFeedbackError(true);setFeedback((err instanceof Error?err.message:'تعذر تأكيد إرسال الطلب')+' — تحقق مع المدرسة من حالة الطلب قبل إعادة إرساله.');
     } finally {
-      setSubmitting(false);
+      submitLock.current=false;setSubmitting(false);
     }
   }
 
@@ -116,7 +126,7 @@ export default function HomePage() {
         <section aria-label="البيانات التشغيلية" className="grid grid-cols-2 gap-4">
           <div className="teds-panel p-5"><p className="text-sm text-slate-600">المديريات المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? districts.length : '—'}</p></div>
           <div className="teds-panel p-5"><p className="text-sm text-slate-600">المدارس المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? schools.length : '—'}</p></div>
-          {directoryState === 'error' && <p role="alert" className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">تعذر الاتصال بخدمات دليل المدارس. لا يمكن عرض بيانات تشغيلية أو تسجيل طلب جديد حتى عودة الاتصال.</p>}
+          {directoryState === 'error' && <p role="alert" className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">تعذر الاتصال بخدمات دليل المدارس. لا يمكن عرض بيانات تشغيلية أو تسجيل طلب جديد حتى عودة الاتصال. <button type="button" className="teds-shortcut mt-2" onClick={()=>{if(!loadLock.current&&!submitLock.current)void loadDirectory();}}>إعادة المحاولة</button></p>}
           {directoryState === 'loading' && <p role="status" className="col-span-2 text-slate-600 text-sm">جارٍ تحميل دليل المدارس...</p>}
         </section>
 
@@ -130,11 +140,13 @@ export default function HomePage() {
             </div>
 
             <select
+              aria-label="تصفية المدارس حسب المديرية"
+              disabled={directoryState!=='ready'||submitting}
               value={selectedDistrict}
               onChange={(e) => {
                 const district = e.target.value;
                 setSelectedDistrict(district);
-                setSchoolId('');
+                setSchoolId('');setGradeCode('');
               }}
               className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold"
             >
@@ -146,15 +158,16 @@ export default function HomePage() {
               ))}
             </select>
 
-            <label className="block text-sm font-bold">ابحث باسم المدرسة أو رمزها<input value={search} onChange={e=>setSearch(e.target.value)} className="w-full border rounded-lg px-3 py-2 mt-1" placeholder="اسم المدرسة أو الرمز الوزاري"/></label>
+            <label className="block text-sm font-bold">ابحث باسم المدرسة أو رمزها<input disabled={directoryState!=='ready'||submitting} value={search} onChange={e=>setSearch(e.target.value)} className="w-full border rounded-lg px-3 py-2 mt-1" placeholder="اسم المدرسة أو الرمز الوزاري"/></label>
             <p className="text-xs text-slate-600">{directoryState==="ready"?filteredSchools.length+" مدرسة نشطة مطابقة":"—"}</p>
+            {directoryState==='ready'&&filteredSchools.length===0&&<p role="status" className="text-sm text-slate-600">لا توجد مدارس مطابقة للبحث.</p>}
             <div className="overflow-x-auto border rounded-lg max-h-72">
               <table className="w-full text-sm text-right">
                 <thead className="bg-[#0B2D5B] text-white">
                   <tr>
                     <th className="p-2.5">الرمز</th>
                     <th className="p-2.5">المدرسة</th>
-                    <th className="p-2.5">الحالة</th>
+                    <th className="p-2.5">الحالة</th><th className="p-2.5">التسجيل</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -166,7 +179,7 @@ export default function HomePage() {
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#168578]/15 text-[#168578]">
                           {s.status === "active" ? "نشطة" : s.status}
                         </span>
-                      </td>
+                      </td><td className="p-2.5"><button type="button" disabled={submitting||directoryState!=='ready'} className="teds-shortcut" aria-label={'اختيار '+s.nameAr+' للتسجيل'} onClick={()=>{if(!submitLock.current&&!loadLock.current){setSchoolId(s.id);setGradeCode('');setFeedback(null);}}}>اختيار</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -183,12 +196,13 @@ export default function HomePage() {
             </div>
 
             {feedback && (
-              <div className="p-3 rounded-lg bg-[#168578]/15 border border-[#168578] text-[#168578] text-sm font-bold">
+              <div role={feedbackError?'alert':'status'} className={'p-3 rounded-lg border text-sm font-bold '+(feedbackError?'bg-red-50 border-red-300 text-red-800':'bg-emerald-50 border-emerald-300 text-emerald-800')}>
                 {feedback}
               </div>
             )}
 
             <form onSubmit={handleRegister} className="space-y-3">
+              <fieldset disabled={submitting||directoryState!=='ready'} className="space-y-3 min-w-0">
               <input
                 type="text"
                 required
@@ -201,8 +215,9 @@ export default function HomePage() {
               />
               <select
                 required
+                aria-label="مدرسة التسجيل"
                 value={schoolId}
-                onChange={(e) => {const id=e.target.value;setSchoolId(id);const s=availableSchools.find(x=>x.id===id);setGradeCode(s?.educationStage==='secondary'?'G10':'G01');}}
+                onChange={(e) => {setSchoolId(e.target.value);setGradeCode('');}}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               >
                 <option value="">اختر المدرسة</option>
@@ -214,10 +229,12 @@ export default function HomePage() {
               </select>
               <div className="grid grid-cols-2 gap-3">
                 <select
+                  aria-label="الصف الدراسي" required disabled={!chosenSchool}
                   value={gradeCode}
                   onChange={(e) => setGradeCode(e.target.value)}
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
                 >
+                  <option value="">اختر الصف</option>
                   {grades.map(n=><option key={n} value={'G'+String(n).padStart(2,'0')}>{n<=9?'الصف '+n+' الأساسي':'الصف '+(n-9)+' الثانوي'}</option>)}
                 </select>
                 <input
@@ -225,7 +242,7 @@ export default function HomePage() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  aria-label="رقم الهاتف"
+                  aria-label="رقم الهاتف" dir="ltr" autoComplete="tel"
                   maxLength={30}
                   placeholder="رقم الهاتف (77xxxxxxx)"
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
@@ -240,9 +257,10 @@ export default function HomePage() {
                 placeholder="اسم ولي الأمر (لربط الحساب الأسري بعد التحقق)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm"
               />
+              </fieldset>
               <button
                 type="submit"
-                disabled={directoryState !== 'ready' || !schoolId || submitting}
+                disabled={directoryState!=='ready'||submitting||!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)}
                 className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D] transition"
               >
                 {submitting ? 'جارٍ الإرسال...' : 'إرسال طلب التسجيل للمدرسة'}
