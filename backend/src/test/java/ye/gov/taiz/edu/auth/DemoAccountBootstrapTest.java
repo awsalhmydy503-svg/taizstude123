@@ -16,19 +16,33 @@ class DemoAccountBootstrapTest {
         assertThrows(IllegalStateException.class,()->bootstrap.run(null));
         verifyNoInteractions(db);
     }
+    @Test void refusesProductionEvenWithIsolationFlag() {
+        var db=mock(JdbcTemplate.class);
+        when(db.queryForObject("SELECT current_database()",String.class)).thenReturn("taiz_elearning");
+        var bootstrap=new DemoAccountBootstrap(db,mock(PasswordEncoder.class),"","","",true);
+        assertThrows(IllegalStateException.class,()->bootstrap.run(null));
+        verify(db).queryForObject("SELECT current_database()",String.class);
+        verifyNoMoreInteractions(db);
+    }
     @Test void refusesWeakPasswordBeforeAnyWrite() {
         var db=mock(JdbcTemplate.class);
+        when(db.queryForObject("SELECT current_database()",String.class)).thenReturn("taiz_education_isolated_demo_db");
         when(db.queryForList(anyString(),eq(String.class))).thenReturn(List.of());
         var bootstrap=new DemoAccountBootstrap(db,mock(PasswordEncoder.class),"weak","","",true);
         assertThrows(IllegalStateException.class,()->bootstrap.run(null));
+        verify(db).queryForObject("SELECT current_database()",String.class);
+        verify(db).queryForObject(contains("pg_advisory_xact_lock"),eq(Integer.class));
         verify(db).queryForList(anyString(),eq(String.class));
         verifyNoMoreInteractions(db);
     }
     @Test void refusesExistingUsernameOutsideDemoTenant() {
         var db=mock(JdbcTemplate.class);
+        when(db.queryForObject("SELECT current_database()",String.class)).thenReturn("taiz_education_isolated_demo_db");
         when(db.queryForList(anyString(),eq(String.class))).thenReturn(List.of("REAL"));
         var bootstrap=new DemoAccountBootstrap(db,mock(PasswordEncoder.class),"","","",true);
         assertThrows(IllegalStateException.class,()->bootstrap.run(null));
+        verify(db).queryForObject("SELECT current_database()",String.class);
+        verify(db).queryForObject(contains("pg_advisory_xact_lock"),eq(Integer.class));
         verify(db).queryForList(anyString(),eq(String.class));
         verifyNoMoreInteractions(db);
     }
