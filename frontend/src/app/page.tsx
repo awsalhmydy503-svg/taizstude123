@@ -93,7 +93,8 @@ export default function HomePage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
 
-      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
+      <main id="main-content" className="teds-public-content space-y-8">
+        <nav className="teds-public-jump" aria-label="أقسام الصفحة الرئيسية"><a className="teds-shortcut" href="#project-vision">رؤية المشروع</a><a className="teds-shortcut" href="#main-portals">البوابات التعليمية</a><a className="teds-shortcut" href="#operational-data">بيانات التشغيل</a><a className="teds-shortcut" href="#schools-directory">دليل المدارس والتسجيل</a></nav>
         <section className="teds-hero">
           <div className="space-y-5 relative z-10">
             <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
@@ -106,8 +107,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
-        <section aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
+        <section id="project-vision" aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
+        <section id="main-portals" aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
           <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
             <h3 className="text-2xl font-extrabold text-[#0B2D5B]">إدارة وتحكم منصات المدارس</h3>
@@ -123,7 +124,7 @@ export default function HomePage() {
           </article>
         </section>
 
-        <section aria-label="البيانات التشغيلية" className="grid grid-cols-2 gap-4">
+        <section id="operational-data" aria-label="البيانات التشغيلية" className="grid grid-cols-2 gap-4">
           <div className="teds-panel p-5"><p className="text-sm text-slate-600">المديريات المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? districts.length : '—'}</p></div>
           <div className="teds-panel p-5"><p className="text-sm text-slate-600">المدارس المسجلة</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{directoryState === 'ready' ? schools.length : '—'}</p></div>
           {directoryState === 'error' && <p role="alert" className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">تعذر الاتصال بخدمات دليل المدارس. لا يمكن عرض بيانات تشغيلية أو تسجيل طلب جديد حتى عودة الاتصال. <button type="button" className="teds-shortcut mt-2" onClick={()=>{if(!loadLock.current&&!submitLock.current)void loadDirectory();}}>إعادة المحاولة</button></p>}
