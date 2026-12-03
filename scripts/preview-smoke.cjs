@@ -9,7 +9,27 @@ async function assertLayout(page, label){
  assert.ok(layout.document<=layout.viewport+1,label+' horizontal overflow: '+JSON.stringify(layout));
  console.log(label+' layout: '+JSON.stringify(layout));
 }
+// Negative HTTP checks: only the disposable loopback stack, no accounts or writes.
+async function assertProtectedApi(request=fetch){
+ const routes=['/users/me','/school-platforms','/school-platforms/me','/homework','/guardians/my-children','/learning-reports/schools','/exams','/results','/classrooms/my-schedule','/attendance/register','/ops/dashboard'];
+ let checked=0;
+ for(const route of routes){
+  for(const invalidToken of [false,true]){
+   const response=await request('http://127.0.0.1:8080/api/v1'+route,{
+    method:'GET',redirect:'error',signal:AbortSignal.timeout(5000),
+    headers:invalidToken?{Authorization:'Bearer invalid-preview-token'}:{}
+   });
+   const status=response.status;
+   await response.body?.cancel();
+   assert.ok(status===401||status===403,route+' '+(invalidToken?'invalid token':'anonymous')+' must deny access; status='+status);
+   checked++;
+  }
+ }
+ console.log('Protected API negative checks: '+checked+' passed');
+ return checked;
+}
 async function run(){
+ await assertProtectedApi();
  const browser=await chromium.launch({headless:true});
  try{
   fs.mkdirSync('preview-evidence',{recursive:true});
