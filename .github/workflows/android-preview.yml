@@ -2,14 +2,14 @@ name: Android preview APK
 on:
   pull_request:
     branches: [main]
-    paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py']
+    paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py', 'scripts/retry-dependency-download.sh']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   android-preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,7 +36,7 @@ jobs:
           flutter test
       - name: Build debug preview (no API configured)
         working-directory: mobile-flutter
-        run: flutter build apk --debug
+        run: bash ../scripts/retry-dependency-download.sh flutter build apk --debug
       - name: Save checksum and label
         shell: bash
         run: |
