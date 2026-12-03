@@ -20,6 +20,10 @@ All five GitHub workflows succeeded on that commit:
 
 These are evidence for the cited immutable revision, not automatic certification of future revisions.
 
+## Additional verified evidence — revision 82
+
+[Revision 82](https://github.com/awsalhmydy503-svg/taizstude123/commit/23fa52475d0d12499a9cc070402b71ac90d9b631) passed all five workflows. The [isolated browser and API run](https://github.com/awsalhmydy503-svg/taizstude123/actions/runs/47054248550) recorded 28 authenticated synthetic workflow checks and 22 unauthenticated denial checks. The three bounded public read-only profiles returned 90/90 successful requests each at 1, 5 and 25 workers; aggregate measured rates were 50.63, 52.61 and 52.14 requests/s respectively. All three profiles met the configured p95 and error thresholds. These are small local synthetic workloads, not simultaneous student capacity or media throughput. [Evidence archive](https://github.com/awsalhmydy503-svg/taizstude123/actions/runs/47054248550/artifacts/15695025643), GitHub-reported digest sha256:744054cec818254aa6d44f740168c88aedf9b4685cef8c72a6a103f976a733a0; expires December 10, 2026. Individual JSON files not independently inspected here.
+
 ## Acceptance checklist
 
 | Area | Verified scope | Remaining production gate |
