@@ -54,6 +54,8 @@ export default function SecureExamsPortalPage() {
   const draft=useRef<Record<string,string>>({});
   const deadline=useRef(0);
   const inFlight=useRef(false);
+  const operationLock=useRef(false);
+  const [syncBusy,setSyncBusy]=useState(false);
   const submitted=useRef(false);
   const dirty=useRef(false);
   const [heartbeatStatus, setHeartbeatStatus] = useState<string>('جاهز للحفظ اللحظي');
@@ -62,9 +64,9 @@ export default function SecureExamsPortalPage() {
 
   async function loadData() {
     try {
-      const list = await apiFetch<ExamSummary[]>('/exams');
+      const list = await apiFetch<ExamSummary[]>('/exams',{cache:'no-store'});
       setExams(list);
-      const resList = await apiFetch<PublishedResult[]>('/results').catch(() => []);
+      const resList = await apiFetch<PublishedResult[]>('/results',{cache:'no-store'}).catch(() => []);
       setResults(resList);
     } catch (err: unknown) {
       setBannerMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الطالب');
@@ -89,8 +91,8 @@ export default function SecureExamsPortalPage() {
     try{sessionStorage.setItem(storageKey(session),JSON.stringify({answers:draft.current,dirty:dirty.current}));return true;}catch{return false;}
   }
   async function sync(session:ExamSessionData){
-    if(inFlight.current||submitted.current||!navigator.onLine||deadline.current<=Date.now())return;
-    inFlight.current=true;
+    if(inFlight.current||operationLock.current||submitted.current||!navigator.onLine||deadline.current<=Date.now())return;
+    inFlight.current=true;setSyncBusy(true);
     const snapshot={...draft.current};const stamp=JSON.stringify(snapshot);
     try{
       const res=await apiFetch<{remaining_seconds:number}>(`/exams/${session.exam_id}/sessions/heartbeat`,{method:'POST',body:JSON.stringify({answers:payload(snapshot)})});
@@ -99,7 +101,7 @@ export default function SecureExamsPortalPage() {
       if(JSON.stringify(draft.current)===stamp){dirty.current=false;cache(session);setHeartbeatStatus('تم تأكيد حفظ الإجابات في الخادم');}
       else setHeartbeatStatus('توجد تغييرات تنتظر المزامنة');
     }catch{if(!submitted.current)setHeartbeatStatus('لم يؤكد الخادم الحفظ؛ ستتم إعادة المحاولة أثناء الوقت المتاح');}
-    finally{inFlight.current=false;}
+    finally{inFlight.current=false;setSyncBusy(false);}
   }
   useEffect(()=>{
     if(!activeSession)return;
@@ -111,7 +113,8 @@ export default function SecureExamsPortalPage() {
     return()=>{window.clearInterval(timer);window.clearInterval(retry);window.removeEventListener('online',reconnect);};
   },[activeSession]);
   async function handleStartOrResume(examId:string){
-    if(busy||activeSession||inFlight.current)return;setBusy(true);setBannerMsg(null);
+    if(operationLock.current||busy||activeSession||inFlight.current||!navigator.onLine||!exams.some(e=>e.id===examId&&e.status==='active'))return;
+    operationLock.current=true;setBusy(true);setBannerMsg(null);
     try{
       const sess=await apiFetch<ExamSessionData>(`/exams/${examId}/start`,{method:'POST'});
       const valid=new Map(sess.questions.map(q=>[q.question_version_id,new Set(q.options.map(o=>o.key))]));
@@ -128,11 +131,11 @@ export default function SecureExamsPortalPage() {
       setRemainingSec(sess.remaining_seconds);setAnswers(merged);setActiveSession(sess);
       setHeartbeatStatus(dirty.current?'تم استعادة مسودة محلية غير مؤكدة':'تم استعادة الإجابات التي أكد الخادم حفظها');
       setBannerMsg(sess.message_ar);
-      if(dirty.current)void sync(sess);
-    }catch(e){setBannerMsg(e instanceof Error?e.message:'تعذر بدء الاختبار');}finally{setBusy(false);}
+      // The active-session interval retries dirty drafts after the operation unlocks.
+    }catch(e){setBannerMsg(e instanceof Error?e.message:'تعذر بدء الاختبار');}finally{operationLock.current=false;setBusy(false);}
   }
   function handleSelectAnswer(qvid:string,optKey:string){
-    if(!activeSession||busy||submitted.current||deadline.current<=Date.now())return;
+    if(!activeSession||busy||operationLock.current||submitted.current||deadline.current<=Date.now()||!activeSession.questions.some(q=>q.question_version_id===qvid&&q.options.some(o=>o.key===optKey)))return;
     const updated={...draft.current,[qvid]:optKey};
     draft.current=updated;dirty.current=true;setAnswers(updated);
     const cached=cache(activeSession);
@@ -140,15 +143,15 @@ export default function SecureExamsPortalPage() {
     void sync(activeSession);
   }
   async function handleSubmitExam(){
-    if(!activeSession||busy||inFlight.current||!navigator.onLine)return;
+    if(!activeSession||busy||operationLock.current||submitted.current||inFlight.current||!navigator.onLine)return;
     const expired=deadline.current<=Date.now();
     if(!window.confirm(expired?'انتهى الوقت. تسليم الإجابات التي سبق حفظها في الخادم فقط؟':'تسليم الاختبار نهائياً؟'))return;
-    setBusy(true);submitted.current=true;
+    operationLock.current=true;setBusy(true);submitted.current=true;
     try{
       const res=await apiFetch<{message_ar:string}>(`/exams/${activeSession.exam_id}/submit`,{method:'POST',body:JSON.stringify({answers:expired?[]:payload(draft.current)})});
       try{sessionStorage.removeItem(storageKey(activeSession));}catch{}
       setBannerMsg(res.message_ar);setActiveSession(null);draft.current={};dirty.current=false;void loadData();
-    }catch(e){submitted.current=false;setBannerMsg(e instanceof Error?e.message:'تعذر تأكيد التسليم؛ أعد المحاولة');}finally{setBusy(false);}
+    }catch(e){submitted.current=false;setBannerMsg(e instanceof Error?e.message:'تعذر تأكيد التسليم؛ أعد المحاولة');}finally{operationLock.current=false;setBusy(false);}
   }
 
   const mins = Math.floor(remainingSec / 60);
@@ -222,11 +225,11 @@ export default function SecureExamsPortalPage() {
 
                 <div className="flex justify-end">
                   <button
-                    disabled={busy||!online}
+                    disabled={busy||syncBusy||!online}
                     onClick={handleSubmitExam}
                     className="px-6 py-3 rounded-xl bg-[#168578] text-white font-extrabold text-sm shadow"
                   >
-                    {remainingSec<=0?'تسليم المحفوظ في الخادم':'تسليم الاختبار نهائياً'}
+                    {syncBusy?'جارٍ تأكيد حفظ الإجابات...':remainingSec<=0?'تسليم المحفوظ في الخادم':'تسليم الاختبار نهائياً'}
                   </button>
                 </div>
               </div>
@@ -251,7 +254,7 @@ export default function SecureExamsPortalPage() {
               </p>
               {ex.status === 'active' && (
                 <button
-                  disabled={busy||!!activeSession}
+                  disabled={busy||!online||!!activeSession}
                   onClick={() => handleStartOrResume(ex.id)}
                   className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
                 >
