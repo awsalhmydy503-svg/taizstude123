@@ -13,7 +13,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/taiz_elearning}
     username: ${SPRING_DATASOURCE_USERNAME:taiz_edu_app}
-    password: ${SPRING_DATASOURCE_PASSWORD:TaizStrongDbPassword2026!}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:10}
       minimum-idle: ${DB_POOL_MIN:2}
