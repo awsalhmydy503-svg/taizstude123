@@ -2,6 +2,13 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const fs = require('node:fs');
+async function assertLayout(page, label){
+ const layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,dir:document.documentElement.dir,lang:document.documentElement.lang}));
+ assert.equal(layout.dir,'rtl',label+' must use RTL');
+ assert.equal(layout.lang,'ar',label+' must use Arabic');
+ assert.ok(layout.document<=layout.viewport+1,label+' horizontal overflow: '+JSON.stringify(layout));
+ console.log(label+' layout: '+JSON.stringify(layout));
+}
 async function run(){
  const browser=await chromium.launch({headless:true});
  try{
@@ -18,14 +25,28 @@ async function run(){
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('بحث-لا-يطابق-أي-مدرسة-123456');
    await page.getByText('0 مدرسة نشطة مطابقة',{exact:true}).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('');
+   await assertLayout(page,name+' home');
+   if(name==='mobile'){
+    const menu=page.locator('button[aria-controls="portal-navigation"]');
+    await menu.click();
+    assert.equal(await menu.getAttribute('aria-expanded'),'true');
+    assert.ok(await page.locator('#portal-navigation').isVisible(),'Mobile menu must open');
+    await page.getByRole('button',{name:'إغلاق القائمة',exact:true}).click();
+    assert.equal(await menu.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#portal-navigation').isVisible(),false);
+   }
    await page.screenshot({path:'preview-evidence/home-'+name+'.png',fullPage:true});
    await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).click();
    await page.waitForURL('**/login');
    await page.locator('input[type="password"]').waitFor();
+   const password=page.locator('input[autocomplete="current-password"]');
+   await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).click();
+   assert.equal(await password.getAttribute('type'),'text');
+   await page.getByRole('button',{name:'إخفاء كلمة المرور',exact:true}).click();
+   assert.equal(await password.getAttribute('type'),'password');
+   await assertLayout(page,name+' login');
    await page.screenshot({path:'preview-evidence/login-'+name+'.png',fullPage:true});
-   const width=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
    assert.deepEqual(errors,[],'Unexpected page error');
-   console.log(name+' login layout: '+JSON.stringify(width));
    await page.close();
   }
  }finally{await browser.close();}
