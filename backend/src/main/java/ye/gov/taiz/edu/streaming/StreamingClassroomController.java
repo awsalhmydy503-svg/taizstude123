@@ -250,6 +250,20 @@ public class StreamingClassroomController {
      * 2. يُسجل حضور الطالب آلياً في سجل حضور مدرسته (attendance_records).
      * 3. يُعيد روابط البث التكيفي (LL-HLS / WebRTC) ومسار الصوت فقط (48 kbps) للإنترنت الضعيف.
      */
+    static void requireJoinScope(TaizUserPrincipal p,String scope,UUID school,UUID section,UUID lecturerUser){
+        if(p==null||p.userId()==null||p.tenantId()==null||p.roleCode()==null)
+            throw new TenantAccessException("غير مصرح بدخول الحصة");
+        boolean central="central_shared".equals(scope);
+        boolean local="school".equals(scope)&&school!=null&&section!=null&&school.equals(p.schoolId());
+        boolean allowed=switch(p.roleCode()){
+            case "lecturer" -> (central||local)&&p.userId().equals(lecturerUser);
+            case "school_principal" -> local;
+            case "student" -> p.schoolId()!=null&&(central||local);
+            default -> false;
+        };
+        if(!allowed)throw new TenantAccessException("الحصة خارج نطاق صلاحيتك");
+    }
+
     @PostMapping("/live-sessions/{id}/join")
     @PreAuthorize("hasAnyRole('LECTURER', 'SCHOOL_PRINCIPAL', 'STUDENT')")
     @Transactional
@@ -261,11 +275,12 @@ public class StreamingClassroomController {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""
                 SELECT ls.id, vc.id, vc.school_id, vc.class_section_id, vc.room_scope,
-                       vc.room_code, vc.title_ar, ls.session_status
+                       vc.room_code, vc.title_ar, ls.session_status,t.user_id
                 FROM live_sessions ls
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
                 JOIN teachers t ON t.id=vc.lecturer_id JOIN users u ON u.id=t.user_id
                 WHERE ls.id = :id AND u.tenant_id=:tid
+                FOR UPDATE OF ls
                 """)
                 .setParameter("id", sessionId)
                 .setParameter("tid", principal.tenantId())
@@ -284,14 +299,7 @@ public class StreamingClassroomController {
         String titleAr = (String) row[6];
         String sessionStatus = (String) row[7];
 
-        // 1. التحقق الصارم من العزل المؤسسي: القاعة المدرسية الخاصة محصورة بطلاب ومعلمي تلك المدرسة فقط
-        if ("school".equals(roomScope)) {
-            if (principal.schoolId() == null || !principal.schoolId().equals(roomSchoolId)) {
-                throw new TenantAccessException(
-                        "غير مصرح لك بدخول هذه القاعة الصفية؛ القاعة خاصة بطلاب المدرسة التابعة لها فقط"
-                );
-            }
-        }
+        requireJoinScope(principal,roomScope,roomSchoolId,roomSectionId,(UUID)row[8]);
 
         if (!"live".equals(sessionStatus)) throw new IllegalArgumentException("الحصة ليست في حالة بث مباشر");
         boolean attendanceRecorded = false;
@@ -307,11 +315,15 @@ public class StreamingClassroomController {
                     JOIN academic_years ay ON ay.id=e.academic_year_id AND ay.is_current
                     WHERE st.user_id=:uid AND st.school_id=:sid AND e.school_id=:sid AND ay.tenant_id=:tid
                       AND st.enrollment_status='active'
+                      AND (:central=TRUE OR e.class_section_id=CAST(:section AS uuid))
+                    ORDER BY e.id
                     LIMIT 1
                     """)
                     .setParameter("uid", principal.userId())
                     .setParameter("sid", principal.schoolId())
                     .setParameter("tid", principal.tenantId())
+                    .setParameter("central","central_shared".equals(roomScope))
+                    .setParameter("section",roomSectionId)
                     .getResultList();
 
             if (stuRows.isEmpty()) {
