@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MinisterialHeader from '@/components/MinisterialHeader';
-import { apiFetch, isProductionPortal } from '@/lib/api';
+import { apiFetch, hasIsolatedDemoLogin, isProductionPortal, prepareDemoLogin } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,9 +16,32 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const demoEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
+  const preparingDemo = hasIsolatedDemoLogin && username.trim() === 'demo.taiz';
+  const [demoStatus, setDemoStatus] = useState<'idle' | 'starting' | 'ready' | 'unavailable'>('idle');
+
+  useEffect(() => {
+    if (!preparingDemo) {
+      setDemoStatus('idle');
+      return;
+    }
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => controller.abort(), 150_000);
+    let active = true;
+    setDemoStatus('starting');
+    prepareDemoLogin(controller.signal)
+      .then(() => { if (active) setDemoStatus('ready'); })
+      .catch(() => { if (active) setDemoStatus('unavailable'); })
+      .finally(() => window.clearTimeout(deadline));
+    return () => {
+      active = false;
+      window.clearTimeout(deadline);
+      controller.abort();
+    };
+  }, [preparingDemo]);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || (preparingDemo && demoStatus === 'starting')) return;
     setError(null);
     setBusy(true);
     const controller = new AbortController();
@@ -147,18 +170,23 @@ export default function LoginPage() {
                 {Object.entries({student:"الطالب",guardian:"ولي الأمر",lecturer:"المعلم",school_principal:"مدير المدرسة",supervisor:"الموجه التربوي",district_director:"إدارة المديرية",governorate_admin:"مكتب التربية",central_ops:"إدارة التعليم الإلكتروني",exam_committee:"لجنة الاختبارات",noc_soc_engineer:"الدعم الفني"}).map(([code,label])=><option key={code} value={code}>{label}</option>)}
               </select>
             </div>}
+            {preparingDemo && <p role="status" className="text-xs text-slate-600">
+              {demoStatus === 'starting' && 'جارٍ تهيئة خادم التجربة. ولّد رمز المصادقة عند استعداد الخادم.'}
+              {demoStatus === 'ready' && 'خادم التجربة جاهز. أدخل رمز مصادقة جديدًا ثم سجّل الدخول.'}
+              {demoStatus === 'unavailable' && 'لم يُؤكد استعداد خادم التجربة. يمكنك محاولة تسجيل الدخول برمز جديد.'}
+            </p>}
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || (preparingDemo && demoStatus === 'starting')}
               className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
             >
               {busy ? "جارٍ تسجيل الدخول..." : "دخول إلى البوابة"}
             </button>
           </form>
 
-          {isProductionPortal && <section className="rounded-xl border border-[#D4AF37] bg-slate-50 p-4 space-y-2 text-right" aria-label="تجربة المنصة">
+          {hasIsolatedDemoLogin && <section className="rounded-xl border border-[#D4AF37] bg-slate-50 p-4 space-y-2 text-right" aria-label="تجربة المنصة">
             <h3 className="font-extrabold text-sm text-[#0B2D5B]">تجربة المنصة التعليمية</h3>
-            <p className="text-xs leading-6 text-slate-600">جرّب البوابات العشر ببيانات اصطناعية وبحساب مصادق عليه، دون المساس ببيانات المدارس الحقيقية.</p>
+            <p className="text-xs leading-6 text-slate-600">اختر إحدى البوابات العشر، وأدخل كلمة مرور الحساب التجريبي ورمز المصادقة الثنائي.</p>
             <button type="button" onClick={()=>{setUsername("demo.taiz");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام الحساب التجريبي هنا</button>
           </section>}
 
