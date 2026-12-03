@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,6 +34,7 @@ public class AuthController {
     private final AuditLogService auditLogService;
     private final TotpService totp;
     private final boolean requirePrivilegedMfa;
+    private final String dummyPasswordHash;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
@@ -43,9 +45,10 @@ public class AuthController {
         this.auditLogService = auditLogService;
         this.totp=totp;
         this.requirePrivilegedMfa=requirePrivilegedMfa;
+        this.dummyPasswordHash=passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    public record LoginRequest(@NotBlank String username, @NotBlank String password, String mfaCode) {}
+    public record LoginRequest(@NotBlank @Size(max=128) String username, @NotBlank @Size(max=256) String password, @Size(max=16) String mfaCode) {}
 
     @PostMapping("/auth/login")
     @Transactional
@@ -65,6 +68,7 @@ public class AuthController {
                 .getResultList();
 
         if (rows.isEmpty()) {
+            passwordEncoder.matches(req.password(), dummyPasswordHash);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "code", "INVALID_CREDENTIALS",
                     "message_ar", "اسم المستخدم أو كلمة المرور غير صحيحة"
@@ -83,17 +87,17 @@ public class AuthController {
         UUID schoolId = (UUID) row[8];
         String roleCode = (String) row[9];
 
-        if (!"active".equals(accountStatus)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                    "code", "ACCOUNT_NOT_ACTIVE",
-                    "message_ar", "الحساب قيد التحقق والاعتماد من الجهة المختصة"
-            ));
-        }
-
         if (!passwordEncoder.matches(req.password(), passwordHash)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "code", "INVALID_CREDENTIALS",
                     "message_ar", "اسم المستخدم أو كلمة المرور غير صحيحة"
+            ));
+        }
+
+        if (!"active".equals(accountStatus)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_NOT_ACTIVE",
+                    "message_ar", "الحساب قيد التحقق والاعتماد من الجهة المختصة"
             ));
         }
 
