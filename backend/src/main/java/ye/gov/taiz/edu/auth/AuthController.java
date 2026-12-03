@@ -35,15 +35,17 @@ public class AuthController {
     private final TotpService totp;
     private final boolean requirePrivilegedMfa;
     private final String dummyPasswordHash;
+    private final LoginRateLimiter loginRateLimiter;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
-                          AuditLogService auditLogService, TotpService totp,
+                          AuditLogService auditLogService, TotpService totp, LoginRateLimiter loginRateLimiter,
                           @Value("${taiz.security.require-privileged-mfa:true}") boolean requirePrivilegedMfa) {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.auditLogService = auditLogService;
         this.totp=totp;
+        this.loginRateLimiter=loginRateLimiter;
         this.requirePrivilegedMfa=requirePrivilegedMfa;
         this.dummyPasswordHash=passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -53,6 +55,15 @@ public class AuthController {
     @PostMapping("/auth/login")
     @Transactional
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req, HttpServletRequest httpReq) {
+        var admission = loginRateLimiter.admit(httpReq.getRemoteAddr(), req.username().trim());
+        if (admission == LoginRateLimiter.Decision.UNAVAILABLE) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After","30")
+                .body(Map.of("code","LOGIN_TEMPORARILY_UNAVAILABLE","message_ar","خدمة تسجيل الدخول غير متاحة مؤقتاً؛ حاول لاحقاً"));
+        }
+        if (admission == LoginRateLimiter.Decision.LIMITED) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","60")
+                .body(Map.of("code","LOGIN_RATE_LIMITED","message_ar","محاولات دخول كثيرة؛ يرجى المحاولة لاحقاً"));
+        }
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +

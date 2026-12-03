@@ -22,7 +22,9 @@ class AuthControllerCredentialTest {
         var jwt=mock(JwtTokenProvider.class);
         var audit=mock(AuditLogService.class);
         var totp=mock(TotpService.class);
-        var controller=new AuthController(encoder,jwt,audit,totp,true);
+        var limiter=mock(LoginRateLimiter.class);
+        when(limiter.admit(anyString(),anyString())).thenReturn(LoginRateLimiter.Decision.ALLOWED);
+        var controller=new AuthController(encoder,jwt,audit,totp,limiter,true);
         var em=mock(EntityManager.class);
         var query=mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(query);
