@@ -197,6 +197,48 @@ public class StreamingClassroomController {
         ));
     }
 
+    @Value("${TAIZ_DEMO_ISOLATED_DATABASE:false}")
+    private boolean isolatedDemo;
+
+    @PostMapping("/classrooms/demo-test")
+    @PreAuthorize("hasRole('LECTURER')")
+    @Transactional
+    public ResponseEntity<Map<String,Object>> createDemoTestClass(@AuthenticationPrincipal TaizUserPrincipal p) {
+        if (!isolatedDemo || p == null || !"demo.taiz".equals(p.username()) || !"lecturer".equals(p.roleCode()))
+            throw new TenantAccessException("البث التجريبي الفوري متاح لحساب العرض فقط");
+        if (!"taiz_education_isolated_demo_db".equals(em.createNativeQuery("SELECT current_database()").getSingleResult()))
+            throw new TenantAccessException("بيئة العرض غير معزولة");
+        var tenants=em.createNativeQuery("SELECT id FROM tenants WHERE id=:tid AND code='TAIZ-DEMO' AND is_active FOR UPDATE")
+            .setParameter("tid",p.tenantId()).getResultList();
+        if (tenants.isEmpty()) throw new TenantAccessException("حساب العرض خارج النطاق المسموح");
+        @SuppressWarnings("unchecked")
+        List<Object[]> live=em.createNativeQuery("""
+            SELECT ls.id,vc.id,vc.room_code FROM live_sessions ls
+            JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
+            JOIN teachers t ON t.id=vc.lecturer_id
+            WHERE t.user_id=:uid AND vc.school_id=:sid AND vc.room_scope='school'
+              AND vc.title_ar='بث اختباري فوري' AND ls.session_status='live'
+              AND ls.scheduled_end>NOW() ORDER BY ls.actual_start DESC LIMIT 1
+            """).setParameter("uid",p.userId()).setParameter("sid",p.schoolId()).getResultList();
+        if (!live.isEmpty()) {
+            Object[] row=live.getFirst();
+            return ResponseEntity.ok(Map.of("session_id",row[0],"classroom_id",row[1],"room_code",row[2],
+                "session_status","live","message_ar","تم فتح الحصة التجريبية القائمة"));
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> courses=em.createNativeQuery("""
+            SELECT c.id,c.class_section_id FROM courses c
+            JOIN teacher_assignments ta ON ta.course_id=c.id JOIN teachers t ON t.id=ta.teacher_id
+            JOIN schools s ON s.id=c.school_id
+            WHERE t.user_id=:uid AND t.school_id=:sid AND c.school_id=:sid
+              AND s.tenant_id=:tid AND c.is_active AND c.class_section_id IS NOT NULL
+            ORDER BY c.id LIMIT 1
+            """).setParameter("uid",p.userId()).setParameter("sid",p.schoolId()).setParameter("tid",p.tenantId()).getResultList();
+        if(courses.isEmpty()) throw new IllegalArgumentException("لا توجد مادة تجريبية مرتبطة بالمعلم");
+        Object[] course=courses.getFirst();
+        return createSchoolLiveClass(new CreateClassroomPayload((UUID)course[0],(UUID)course[1],"بث اختباري فوري",45),p);
+    }
+
     /**
      * بدء البث المباشر لحصة مجدولة من قبل المعلم
      */
