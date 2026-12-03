@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
@@ -49,6 +49,7 @@ function SharedClassRoom({
   const [joined, setJoined] = useState(false);
   const [method,setMethod]=useState<'board'|'notebook'|'screen'>('board');
   const [opening,setOpening]=useState(false);
+  const openingLock=useRef(false);
   const [rear,setRear]=useState(true);
   const methods=[
     {id:'board' as const,title:'السبورة العادية أو المنزلية',icon:'▤',description:'وجّه الهاتف أو الكاميرا نحو السبورة واشرح بالقلم كما في الصف.'},
@@ -70,12 +71,13 @@ function SharedClassRoom({
   const streamUrl='https://vdo.ninja/?'+params.toString();
 
   const handleJoinRoom = async () => {
-    if (!session || opening) return;
+    if (!session || openingLock.current || !['scheduled','live'].includes(session.session_status)) return;
+    openingLock.current=true;
     setOpening(true);
     try {
       if (!isLive && !(await onStartLive())) return;
       setJoined(true);
-    } finally {setOpening(false);}
+    } finally {openingLock.current=false;setOpening(false);}
   };
 
   return (
@@ -171,6 +173,8 @@ export default function TeacherBroadcastStudioPage() {
   const [lowBwMode, setLowBwMode] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [stage, setStage] = useState("all");
+  const actionLock=useRef(false);
+  const [busy,setBusy]=useState(false);
   const [showWhiteboard,setShowWhiteboard]=useState(false);
   const visible = sessions.filter(s => stage === "all" || s.studio_stage === stage);
 
@@ -201,6 +205,8 @@ export default function TeacherBroadcastStudioPage() {
   }, []);
 
   async function handleStartBroadcast(session: ClassroomSession) {
+    if (actionLock.current || activeSession?.session_id!==session.session_id || session.session_status!=='scheduled') return false;
+    actionLock.current=true;setBusy(true);
     try {
       const res = await apiFetch<{ message_ar: string }>(
         `/live-sessions/${session.session_id}/start`,
@@ -210,15 +216,17 @@ export default function TeacherBroadcastStudioPage() {
       );
       setActiveSession({ ...session, session_status: 'live' });
       setStatusMsg(res.message_ar);
-      loadSchedule();
+      await loadSchedule();
       return true;
     } catch (err: unknown) {
       setStatusMsg(err instanceof Error ? err.message : 'تعذر بدء البث');
       return false;
-    }
+    } finally {actionLock.current=false;setBusy(false);}
   }
 
   async function handleEndBroadcast(session: ClassroomSession) {
+    if (actionLock.current || activeSession?.session_id!==session.session_id || session.session_status!=='live') return;
+    actionLock.current=true;setBusy(true);
     try {
       const res = await apiFetch<{ message_ar: string }>(
         `/live-sessions/${session.session_id}/end`,
@@ -228,10 +236,10 @@ export default function TeacherBroadcastStudioPage() {
       );
       setActiveSession({ ...session, session_status: 'ended' });
       setStatusMsg(res.message_ar);
-      loadSchedule();
+      await loadSchedule();
     } catch (err: unknown) {
       setStatusMsg(err instanceof Error ? err.message : 'تعذر إنهاء الحصة');
-    }
+    } finally {actionLock.current=false;setBusy(false);}
   }
 
   return (
@@ -257,7 +265,9 @@ export default function TeacherBroadcastStudioPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setLowBwMode(!lowBwMode)}
+                disabled={busy}
+                aria-pressed={lowBwMode}
+                onClick={() => {if(!actionLock.current)setLowBwMode(v=>!v);}}
                 className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#071E3D] font-extrabold text-xs"
               >
                 {lowBwMode
@@ -268,7 +278,7 @@ export default function TeacherBroadcastStudioPage() {
                 <>
                   <button
                     type="button"
-                    disabled={activeSession.session_status!=='scheduled'}
+                    disabled={busy||activeSession.session_status!=='scheduled'}
                     onClick={() => handleStartBroadcast(activeSession)}
                     className="px-4 py-2 rounded-lg bg-[#168578] text-white font-bold text-xs"
                   >
@@ -276,7 +286,7 @@ export default function TeacherBroadcastStudioPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={activeSession.session_status!=='live'}
+                    disabled={busy||activeSession.session_status!=='live'}
                     onClick={() => handleEndBroadcast(activeSession)}
                     className="px-4 py-2 rounded-lg bg-red-600 text-white font-bold text-xs"
                   >
@@ -287,6 +297,7 @@ export default function TeacherBroadcastStudioPage() {
             </div>
           </div>
 
+          {busy&&<p role="status" className="text-sm text-slate-200">جارٍ تنفيذ طلب الحصة، يرجى عدم تغييرها.</p>}
           {statusMsg && (
             <div className="p-3 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-100 text-sm font-bold">
               {statusMsg}
@@ -314,16 +325,18 @@ export default function TeacherBroadcastStudioPage() {
                   📅 حصصي المجدولة في المدرسة
                 </h3>
                 <label className="block text-xs">الاستوديو التعليمي
-                  <select value={stage} onChange={e=>{const value=e.target.value;setStage(value);setActiveSession(sessions.find(s=>value==="all"||s.studio_stage===value)||null);}} className="block w-full rounded-lg bg-white text-[#0B2D5B] p-2 mt-1">
+                  <select disabled={busy} value={stage} onChange={e=>{if(actionLock.current)return;const value=e.target.value;setStage(value);setActiveSession(sessions.find(s=>value==="all"||s.studio_stage===value)||null);}} className="block w-full rounded-lg bg-white text-[#0B2D5B] p-2 mt-1">
                     <option value="all">جميع المراحل</option><option value="primary">الأساسي</option><option value="middle">الإعدادي</option><option value="secondary">الثانوي</option><option value="shared">المشترك</option>
                   </select>
                 </label>
                 {visible.length===0&&<p>لا توجد حصص في هذا الاستوديو.</p>}
                 {visible.map((s) => (
-                  <div
+                  <button type="button"
                     key={s.session_id}
-                    onClick={() => setActiveSession(s)}
-                    className={`p-2.5 rounded-lg border cursor-pointer text-xs space-y-1 ${
+                    disabled={busy}
+                    aria-pressed={activeSession?.session_id===s.session_id}
+                    onClick={() => {if(!actionLock.current)setActiveSession(s);}}
+                    className={`w-full text-right p-2.5 rounded-lg border text-xs space-y-1 disabled:opacity-60 ${
                       activeSession?.session_id === s.session_id
                         ? 'bg-[#0B2D5B] border-[#D4AF37]'
                         : 'bg-black/25 border-white/10'
@@ -333,16 +346,17 @@ export default function TeacherBroadcastStudioPage() {
                     <p className="text-xs">{new Date(s.scheduled_start).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p>
                     <div className="flex justify-between text-slate-300">
                       <span>{s.section_name}</span>
-                      <span className="font-bold text-[#E8C95A]">{s.session_status==='live'?'مفتوحة':'مجدولة'}</span>
+                      <span className="font-bold text-[#E8C95A]">{({live:'مفتوحة',scheduled:'مجدولة',ended:'منتهية',cancelled:'ملغاة'} as Record<string,string>)[s.session_status]||'حالة غير معروفة'}</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 
               <div className="bg-white/10 rounded-xl p-4 border border-white/15 space-y-2">
                 <h3 className="text-sm font-extrabold text-[#E8C95A]">
-                  ✅ الطلاب الحاضرون الآن في الفصل ({attendance.length})
+                  سجلات الحضور الأخيرة ({attendance.length})
                 </h3>
+                <p className="text-xs text-slate-300">سجل آخر الحصص المتاحة، وليس عدّاداً للمتصلين الآن.</p>
                 <div className="max-h-36 overflow-y-auto space-y-1.5 text-xs">
                   {attendance.map((a) => (
                     <div key={a.id} className="p-2 rounded bg-black/30 flex justify-between">
@@ -351,7 +365,7 @@ export default function TeacherBroadcastStudioPage() {
                     </div>
                   ))}
                   {attendance.length === 0 && (
-                    <p className="text-slate-300">بانتظار دخول طلاب الشعبة إلى القاعة...</p>
+                    <p className="text-slate-300">لا توجد سجلات حضور معروضة حالياً.</p>
                   )}
                 </div>
               </div>
