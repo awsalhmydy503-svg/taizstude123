@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import {registrationRoles} from '@/components/FirstRegistration';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
@@ -20,7 +21,7 @@ interface EnrollmentReq {
   id: string;
   fullNameAr: string;
   phone: string;
-  requestedGradeCode: string;
+  requestedGradeCode: string; requestedRole?:string;
   guardianNameAr: string;
   requestStatus: string;
 }
@@ -99,7 +100,7 @@ export default function SchoolPortalPage() {
 
   async function handleDecision(id: string, decision: 'approved' | 'returned_for_correction') {
     if(actionLock.current||loadLock.current||!overview||!canReview(requests,id,decision))return;
-    if(!window.confirm(decision==='approved'?'اعتماد الطلب للمراجعة الإدارية دون إنشاء حساب؟':'إرجاع الطلب لاستكمال البيانات؟'))return;
+    if(!window.confirm(decision==='approved'?'هل تحققت من هوية مقدم الطلب وترغب في اعتماده؟':'إرجاع الطلب لاستكمال البيانات؟'))return;
     actionLock.current=true;setBusy(true);setError(null);setMsg(null);
     try {
       const res = await apiFetch<{ message_ar: string }>(`/enrollment-requests/${id}/approve`, {
@@ -297,7 +298,7 @@ export default function SchoolPortalPage() {
               {requests.map((r) => (
                 <tr key={r.id} className="border-b even:bg-slate-50">
                   <td className="p-3 font-bold">{r.fullNameAr}</td>
-                  <td className="p-3">{r.requestedGradeCode}</td>
+                  <td className="p-3">{registrationRoles[r.requestedRole||'student']} {r.requestedGradeCode}</td>
                   <td className="p-3">{r.phone}</td>
                   <td className="p-3">{r.guardianNameAr || '—'}</td>
                   <td className="p-3">

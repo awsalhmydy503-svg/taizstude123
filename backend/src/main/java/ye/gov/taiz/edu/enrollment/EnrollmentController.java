@@ -40,13 +40,22 @@ public class EnrollmentController {
         this.activeRoles=activeRoles;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private StudentAdmission admission;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private ye.gov.taiz.edu.org.DistrictRepository districts;
+    private static final List<String> SCHOOL_REVIEW = List.of("student","lecturer","guardian");
+    private static final List<String> OFFICE_REVIEW = List.of("school_principal","supervisor","governorate_admin");
+
     public record SelfRegistrationPayload(
-            @NotNull UUID schoolId,
+            UUID schoolId,
             @NotBlank @Size(max=250) String fullNameAr,
             @NotBlank @Size(max=30) String phone,
-            @NotBlank @Size(max=20) String requestedGradeCode,
+            @Size(max=20) String requestedGradeCode,
             @Size(max=250) String guardianNameAr,
-            @Size(max=30) String guardianPhone
+            @Size(max=30) String guardianPhone,
+            String gender, @Size(min=8,max=64) String password, UUID districtId, String role
     ) {}
 
     public record DecisionPayload(
@@ -57,28 +66,48 @@ public class EnrollmentController {
     @PostMapping
     public ResponseEntity<Map<String, Object>> submitSelfRegistration(
             @Valid @RequestBody SelfRegistrationPayload payload) {
-        SchoolEntity school = schoolRepository.findById(payload.schoolId())
-                .orElseThrow(() -> new IllegalArgumentException("المدرسة المحددة غير موجودة في دليل المنصة"));
-
-        if(!"active".equals(school.getStatus()) || !payload.requestedGradeCode().matches("G(0[1-9]|1[0-2])")) throw new IllegalArgumentException("المدرسة أو الصف غير متاح للتسجيل");
-        int grade=Integer.parseInt(payload.requestedGradeCode().substring(1));
-        if(("basic".equals(school.getEducationStage())&&grade>9)||("secondary".equals(school.getEducationStage())&&grade<10))throw new IllegalArgumentException("الصف غير متاح في هذه المدرسة");
-        EnrollmentRequestEntity entity = new EnrollmentRequestEntity();
-        entity.setTenantId(school.getTenantId());
-        entity.setDistrictId(school.getDistrictId());
-        entity.setSchoolId(school.getId());
+        String role=payload.role()==null ? "student" : payload.role();
+        if (!SCHOOL_REVIEW.contains(role) && !OFFICE_REVIEW.contains(role)) throw new IllegalArgumentException("صفة غير معتمدة");
+        EnrollmentRequestEntity entity=new EnrollmentRequestEntity();
+        entity.setRequestedRole(role);
+        if (SCHOOL_REVIEW.contains(role) || role.equals("school_principal")) {
+            if(payload.schoolId()==null) throw new IllegalArgumentException("اختر المدرسة");
+            SchoolEntity school=schoolRepository.findById(payload.schoolId()).orElseThrow();
+            if(!"active".equals(school.getStatus())) throw new IllegalArgumentException("المدرسة غير متاحة");
+            entity.setSchoolId(school.getId());
+            entity.setTenantId(school.getTenantId());
+            entity.setDistrictId(school.getDistrictId());
+            if(role.equals("student")) {
+                if(payload.requestedGradeCode()==null || !payload.requestedGradeCode().matches("G(0[1-9]|1[0-2])")) throw new IllegalArgumentException("اختر الصف");
+                int grade=Integer.parseInt(payload.requestedGradeCode().substring(1));
+                if(("basic".equals(school.getEducationStage())&&grade>9)||("secondary".equals(school.getEducationStage())&&grade<10))throw new IllegalArgumentException("الصف غير متاح في هذه المدرسة");
+            }
+        } else {
+            if(payload.districtId()==null) throw new IllegalArgumentException("اختر المديرية");
+            var district=districts.findById(payload.districtId()).filter(x->x.isActive()).orElseThrow();
+            entity.setTenantId(district.getTenantId());
+            entity.setDistrictId(district.getId());
+        }
         entity.setFullNameAr(payload.fullNameAr());
         entity.setPhone(payload.phone());
         entity.setRequestedGradeCode(payload.requestedGradeCode());
         entity.setGuardianNameAr(payload.guardianNameAr());
         entity.setGuardianPhone(payload.guardianPhone());
+        if (payload.role()!=null || payload.password() != null || payload.gender() != null || payload.districtId() != null) {
+            if (payload.password() == null || payload.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !entity.getDistrictId().equals(payload.districtId()) || !List.of("male","female").contains(java.util.Objects.toString(payload.gender(),""))
+                || payload.fullNameAr().trim().split("\\s+").length < 4 || !payload.phone().matches("7[0-9]{8}"))
+                throw new IllegalArgumentException("تحقق من الاسم الرباعي ورقم الهاتف والمديرية والجنس وكلمة المرور");
+            entity.setGender(payload.gender());
+            entity.setRegistrationPasswordHash(admission.hash(payload.password()));
+        }
         entity.setRequestStatus("pending");
 
         EnrollmentRequestEntity saved = requestRepository.save(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "request_id", saved.getId(),
                 "status", saved.getRequestStatus(),
-                "message_ar", "تم استلام طلب التسجيل وإحالته إلى إدارة المدرسة للتحقق والاعتماد"
+                "message_ar", SCHOOL_REVIEW.contains(role) ? "طلبك قيد المراجعة لدى إدارة المدرسة" : "طلبك قيد المراجعة لدى مكتب التربية والتعليم"
         ));
     }
 
@@ -87,7 +116,7 @@ public class EnrollmentController {
     public List<EnrollmentRequestEntity> listRequests(@AuthenticationPrincipal TaizUserPrincipal principal) {
         if ("school_principal".equals(principal.roleCode())) {
             if(principal.schoolId()==null)throw new TenantAccessException("الحساب غير مرتبط بمدرسة");
-            return requestRepository.findByTenantIdAndSchoolIdOrderByCreatedAtDesc(principal.tenantId(),principal.schoolId());
+            return requestRepository.findByTenantIdAndSchoolIdOrderByCreatedAtDesc(principal.tenantId(),principal.schoolId()).stream().filter(x->SCHOOL_REVIEW.contains(x.getRequestedRole())).toList();
         }
         if("district_director".equals(principal.roleCode())){
             if(principal.districtId()==null)throw new TenantAccessException("الحساب غير مرتبط بمديرية");
@@ -97,16 +126,20 @@ public class EnrollmentController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    @PreAuthorize("hasAnyRole('SCHOOL_PRINCIPAL','GOVERNORATE_ADMIN')")
     @Transactional
     public ResponseEntity<Map<String, Object>> decideEnrollment(
             @PathVariable("id") UUID requestId,
             @Valid @RequestBody DecisionPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
-        if(principal==null||!"school_principal".equals(principal.roleCode())||principal.schoolId()==null||!activeRoles.isActive(principal))
-            throw new TenantAccessException("إدارة المدرسة غير مخولة أو غير نشطة");
-        EnrollmentRequestEntity req = requestRepository.findForReview(requestId,principal.tenantId(),principal.schoolId())
-                .orElseThrow(() -> new TenantAccessException("طلب التسجيل خارج نطاقك"));
+        if(principal==null || !activeRoles.isActive(principal)) throw new TenantAccessException("حساب غير مخول");
+        boolean office="governorate_admin".equals(principal.roleCode());
+        if(!office && (!"school_principal".equals(principal.roleCode()) || principal.schoolId()==null))
+            throw new TenantAccessException("حساب غير مخول");
+        var review=office ? requestRepository.findByIdAndTenantId(requestId,principal.tenantId())
+            : requestRepository.findForReview(requestId,principal.tenantId(),principal.schoolId());
+        EnrollmentRequestEntity req=review.filter(x->(office ? OFFICE_REVIEW : SCHOOL_REVIEW).contains(x.getRequestedRole()))
+            .orElseThrow(()->new TenantAccessException("الطلب خارج نطاق الاعتماد"));
         if(!"pending".equals(req.getRequestStatus()))throw new IllegalArgumentException("سبق اتخاذ قرار بشأن هذا الطلب؛ لا يمكن تكرار الاعتماد");
         if(payload.notes()!=null&&payload.notes().length()>1000)throw new IllegalArgumentException("الملاحظات طويلة جداً");
 
@@ -117,6 +150,9 @@ public class EnrollmentController {
             default -> throw new IllegalArgumentException("قرار الاعتماد غير صالح");
         };
 
+        boolean provision = "approved".equals(newStatus) && req.registrationPasswordHash()!=null;
+        if (provision) admission.activate(req,principal.userId());
+        if (!"returned_for_correction".equals(newStatus)) req.setRegistrationPasswordHash(null);
         req.setRequestStatus(newStatus);
         req.setReviewNotes(payload.notes());
         req.setReviewedBy(principal.userId());
@@ -130,7 +166,7 @@ public class EnrollmentController {
         return ResponseEntity.ok(Map.of(
                 "request_id", req.getId(),
                 "status", req.getRequestStatus(),
-                "message_ar", "approved".equals(newStatus)
+                "message_ar", provision ? "تم قبول الطلب وإنشاء الحساب المرتبط برقم الهاتف" : "approved".equals(newStatus)
                         ? "تم اعتماد الطلب للمراجعة الإدارية؛ لم يتم إنشاء حساب الطالب أو ربط ولي الأمر بعد"
                         : "تم تحديث حالة طلب التسجيل بنجاح"
         ));

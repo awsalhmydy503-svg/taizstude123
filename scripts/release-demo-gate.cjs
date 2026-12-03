@@ -32,7 +32,7 @@ async function run(){
   if(!response.ok){await response.body?.cancel();return null;}
   return response.json();
  }
- const report=[];let last=step(),tenant,school;
+ const report=[];let last=step(),tenant,school,principalToken;
  for(const [role,paths] of Object.entries(roles)){
   while(step()<=last||Date.now()%30000>25000)await wait(500);
   last=step();
@@ -50,6 +50,27 @@ async function run(){
    for(const path of paths)assert.ok(Array.isArray(results[path])&&results[path].length>0,path+' missing synthetic data');
    await call('/account-readiness',{token:login.access_token,expected:[403]});
    await call('/auth/login',{body,expected:[401]}); // replay must be rejected
+  }
+  if(role==='school_principal') principalToken=login.access_token;
+  if(role==='governorate_admin'){
+   const password=crypto.randomBytes(18).toString('hex');
+   const register=async(role,phone)=>call('/enrollment-requests',{expected:[201],body:{
+    fullNameAr:'طالب اختبار قبول مدرسي',phone,districtId:login.user.district_id,
+    schoolId:school,requestedGradeCode:role==='student'?'G09':null,role,gender:'male',password
+   }});
+   const studentPhone='700000123', adultPhone='700000124';
+   const studentRequest=await register('student',studentPhone);
+   const managerRequest=await register('school_principal',adultPhone);
+   const approve=(request,token,expected=[200])=>call('/enrollment-requests/'+request.request_id+'/approve',{token,body:{decision:'approved'},expected});
+   await call('/auth/login',{body:{username:studentPhone,password},expected:[401]});
+   await approve(managerRequest,principalToken,[403]);
+   await approve(studentRequest,login.access_token,[403]);
+   await approve(studentRequest,principalToken);
+   const accepted=await call('/auth/login',{body:{username:studentPhone,password}});
+   assert.equal(accepted.user.school_id,school);
+   assert.equal(accepted.user.role_code,'student');
+   await call('/classrooms/my-schedule',{token:accepted.access_token});
+   await approve(managerRequest,login.access_token);
   }
   if(role==='guardian')assert.ok(results[paths[0]].length>0,'Missing verified synthetic dependent');
   if(role==='supervisor')assert.ok(results[paths[0]].some(s=>s.id===school),'Missing assigned school');
