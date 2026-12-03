@@ -34,6 +34,20 @@ jobs:
         run: |
           flutter pub get
           flutter test
+      - name: Restore Gradle dependencies after scaffold generation
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            .github/workflows/android-preview.yml
+            scripts/prepare-android-preview.py
+            mobile-flutter/pubspec.yaml
+            mobile-flutter/pubspec.lock
+            mobile-flutter/android/**/*.gradle*
+            mobile-flutter/android/gradle.properties
+            mobile-flutter/android/**/gradle-wrapper.properties
       - name: Build debug preview (no API configured)
         working-directory: mobile-flutter
         run: bash ../scripts/retry-dependency-download.sh flutter build apk --debug
