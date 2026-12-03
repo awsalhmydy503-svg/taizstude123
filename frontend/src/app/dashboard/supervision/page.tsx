@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import LearningReports from '@/components/LearningReports';
@@ -47,20 +47,46 @@ export default function SupervisionPortalPage() {
   const [evidenceNotes, setEvidenceNotes] = useState('');
   const [scores, setScores] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const validSchool = schools.some(s => s.id === selectedSchool);
+  const validScores = TEN_AXES.every(ax => Number.isInteger(scores[ax.key]) && scores[ax.key] >= 0 && scores[ax.key] <= 100);
+  const canSubmit = !loading && !busy && !loadError && validSchool && validScores && Boolean(recommendations.trim()) && recommendations.length <= 4000 && evidenceNotes.length <= 4000;
+
+  function changeSchool(next: string) {
+    if (next === selectedSchool || submitting.current || loading) return;
+    const hasDraft = Object.keys(scores).length > 0 || Boolean(recommendations.trim()) || Boolean(evidenceNotes.trim());
+    if (hasDraft && !window.confirm("تغيير المدرسة سيؤدي إلى مسح التقييم غير المحفوظ. هل تريد المتابعة؟")) return;
+    setScores({});
+    setRecommendations('');
+    setEvidenceNotes('');
+    setSubmitError(null);
+    setMsg(null);
+    setSelectedSchool(next);
+  }
 
   async function loadAll() {
+    setLoading(true);
+    setLoadError(null);
     try {
       const [schList, visList] = await Promise.all([
         apiFetch<AssignedSchool[]>('/supervision/my-schools'),
         apiFetch<InspectionVisit[]>('/inspection-visits'),
       ]);
       setSchools(schList);
-      if (schList.length > 0 && !selectedSchool) {
-        setSelectedSchool(schList[0].id);
-      }
+      // Never silently transfer an existing evaluation draft to another school.
+      setSelectedSchool(prev => schList.some(s => s.id === prev) ? prev : '');
       setVisits(visList);
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'يرجى تسجيل الدخول بحساب الموجه التربوي');
+      setSchools([]);
+      setVisits([]);
+      setSelectedSchool('');
+      setLoadError(err instanceof Error ? err.message : 'تعذر تحميل بيانات التوجيه التربوي');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -70,7 +96,11 @@ export default function SupervisionPortalPage() {
 
   async function handleSubmitVisit(e: React.FormEvent) {
     e.preventDefault();
+    if (!canSubmit || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
     setMsg(null);
+    setSubmitError(null);
     try {
       const res = await apiFetch<{ message_ar: string }>('/inspection-visits', {
         method: 'POST',
@@ -86,9 +116,12 @@ export default function SupervisionPortalPage() {
       setRecommendations('');
       setEvidenceNotes('');
       setScores({});
-      loadAll();
+      await loadAll();
     } catch (err: unknown) {
-      setMsg(err instanceof Error ? err.message : 'تعذر حفظ تقرير الزيارة');
+      setSubmitError(err instanceof Error ? err.message : 'تعذر تأكيد حفظ تقرير الزيارة؛ تحقق من السجل قبل إعادة المحاولة.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   }
 
@@ -104,8 +137,13 @@ export default function SupervisionPortalPage() {
           </p>
         </div>
 
+        {loading && <p role="status" className="text-sm text-slate-600">جارٍ تحميل المدارس والزيارات...</p>}
+        {loadError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
+          <p>{loadError}</p><button type="button" disabled={loading || busy} onClick={() => void loadAll()} className="mt-2 font-bold underline">إعادة تحميل البيانات</button>
+        </div>}
+        {submitError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{submitError} — تحقق من سجل الزيارات قبل إعادة الإرسال.</p>}
         {msg && (
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-emerald-900 text-sm font-bold">
+          <div role="status" className="p-3 rounded-lg bg-emerald-50 border border-emerald-400 text-emerald-900 text-sm font-bold">
             {msg}
           </div>
         )}
@@ -113,17 +151,21 @@ export default function SupervisionPortalPage() {
         {/* Evaluation Form */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
-            + توثيق زيارة توجيهية جديدة (المدارس المكلف بها: {schools.length})
+            + توثيق زيارة توجيهية جديدة (المدارس المكلف بها: {loading || loadError ? '—' : schools.length})
           </h3>
-          <form onSubmit={handleSubmitVisit} className="space-y-4">
+          <form onSubmit={handleSubmitVisit}>
+            <fieldset disabled={loading || busy || Boolean(loadError) || schools.length === 0} className="space-y-4 min-w-0">
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold mb-1">المدرسة المستهدفة (ضمن نطاق التكليف):</label>
+                <label htmlFor="inspection-school" className="block text-xs font-bold mb-1">المدرسة المستهدفة (ضمن نطاق التكليف):</label>
                 <select
+                  id="inspection-school"
+                  required
                   value={selectedSchool}
-                  onChange={(e) => setSelectedSchool(e.target.value)}
+                  onChange={(e) => changeSchool(e.target.value)}
                   className="w-full border rounded-lg px-3 py-2 text-sm font-bold"
                 >
+                  <option value="">اختر المدرسة المستهدفة</option>
                   {schools.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name_ar} — مديرية {s.district_name_ar} ({s.ministry_code})
@@ -132,8 +174,9 @@ export default function SupervisionPortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">نوع الزيارة التوجيهية:</label>
+                <label htmlFor="inspection-type" className="block text-xs font-bold mb-1">نوع الزيارة التوجيهية:</label>
                 <select
+                  id="inspection-type"
                   value={visitType}
                   onChange={(e) => setVisitType(e.target.value)}
                   className="w-full border rounded-lg px-3 py-2 text-sm font-bold"
@@ -147,9 +190,11 @@ export default function SupervisionPortalPage() {
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               {TEN_AXES.map((ax) => (
                 <div key={ax.key} className="p-3 rounded-lg bg-slate-50 border">
-                  <label className="block text-xs font-bold text-[#0B2D5B] mb-1">{ax.label}</label>
+                  <label htmlFor={"inspection-"+ax.key} className="block text-xs font-bold text-[#0B2D5B] mb-1">{ax.label}</label>
                   <input
+                    id={"inspection-"+ax.key}
                     type="number"
+                    step={1}
                     min={0}
                     max={100}
                     required
@@ -167,6 +212,8 @@ export default function SupervisionPortalPage() {
               <textarea
                 required
                 rows={2}
+                aria-label="التوصيات التوجيهية"
+                maxLength={4000}
                 value={recommendations}
                 onChange={(e) => setRecommendations(e.target.value)}
                 placeholder="التوصيات التوجيهية وخطط التحسين المطلوبة من إدارة المدرسة..."
@@ -174,6 +221,8 @@ export default function SupervisionPortalPage() {
               />
               <textarea
                 rows={2}
+                aria-label="الأدلة والشواهد"
+                maxLength={4000}
                 value={evidenceNotes}
                 onChange={(e) => setEvidenceNotes(e.target.value)}
                 placeholder="الأدلة والشواهد المرصودة أثناء الزيارة..."
@@ -183,17 +232,21 @@ export default function SupervisionPortalPage() {
 
             <button
               type="submit"
+              disabled={!canSubmit}
               className="px-6 py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
             >
-              اعتماد تقرير الزيارة التوجيهية
+              {busy ? 'جارٍ حفظ التقرير...' : 'اعتماد تقرير الزيارة التوجيهية'}
             </button>
+            </fieldset>
+            {!loading && !loadError && schools.length === 0 && <p role="status" className="mt-3 text-sm text-slate-600">لا توجد مدارس ضمن نطاق التكليف الحالي.</p>}
           </form>
         </section>
 
         {/* Documented Inspection Visits */}
         <section className="space-y-4">
-          <h3 className="text-lg font-extrabold text-[#0B2D5B]">📋 سجل الزيارات التوجيهية الموثقة ({visits.length})</h3>
-          {visits.map((v) => (
+          <h3 className="text-lg font-extrabold text-[#0B2D5B]">📋 سجل الزيارات التوجيهية الموثقة ({loading || loadError ? '—' : visits.length})</h3>
+          {!loading && !loadError && visits.length === 0 && <p className="text-sm text-slate-600">لا توجد زيارات موثقة ضمن نطاق التكليف.</p>}
+          {!loading && !loadError && visits.map((v) => (
             <div key={v.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap justify-between items-center gap-2 border-b pb-2">
                 <div>
