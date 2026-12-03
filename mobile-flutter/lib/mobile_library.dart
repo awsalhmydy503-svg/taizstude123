@@ -1,9 +1,41 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdfrx/pdfrx.dart';
 import 'offline_books.dart';
 import 'book_vault.dart';
+
+/// Collect a small PDF within a fixed byte budget and elapsed-time limit.
+/// The caller owns the HTTP client and must close it on every exit path.
+Future<Uint8List> collectBoundedDownload(
+  Stream<List<int>> stream, {
+  required int maxBytes,
+  int? contentLength,
+  Duration timeout = const Duration(seconds: 40),
+}) async {
+  if(maxBytes<=0||timeout<=Duration.zero)throw ArgumentError('Invalid download limits');
+  if(contentLength!=null&&(contentLength<0||contentLength>maxBytes)){
+    throw const FormatException('يتجاوز الملف مساحة التنزيل المسموحة');
+  }
+  final iterator=StreamIterator<List<int>>(stream);
+  final bytes=BytesBuilder(copy:true);
+  final clock=Stopwatch()..start();
+  try{
+    while(true){
+      final remaining=timeout-clock.elapsed;
+      if(remaining<=Duration.zero)throw TimeoutException('Download deadline exceeded');
+      if(!await iterator.moveNext().timeout(remaining))break;
+      final chunk=iterator.current;
+      if(chunk.length>maxBytes-bytes.length){
+        throw const FormatException('يتجاوز الملف مساحة التنزيل المسموحة');
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }finally{await iterator.cancel();}
+}
 
 class MobileLibrary extends StatefulWidget {
   final String apiBase;
@@ -19,13 +51,14 @@ class _MobileLibraryState extends State<MobileLibrary> {
   BookVault? vault;
   bool restored=false;
   final client = http.Client();
+  http.Client? activeDownloadClient;
   List<Map<String,dynamic>> catalog = [];
   bool busy = false;
   bool loaded = false;
   String message = '';
   Map<String,String> get headers => {'Authorization': 'Bearer ${widget.token}'};
   @override
-  void dispose() {client.close(); cache.clear(); super.dispose();}
+  void dispose() {activeDownloadClient?.close();activeDownloadClient=null;client.close();cache.clear();super.dispose();}
   Future<void> refresh() async {
     if (busy) return;
     setState(() {busy=true;message='';});
@@ -60,19 +93,40 @@ class _MobileLibraryState extends State<MobileLibrary> {
   Future<void> download(Map<String,dynamic> book) async {
     if(busy)return;
     final id=book['id'].toString();
+    if(cache.contains(id))return;
+    final freeBytes=OfflineBooks.maxTotalBytes-cache.usedBytes;
+    final limit=freeBytes<OfflineBooks.maxBookBytes?freeBytes:OfflineBooks.maxBookBytes;
+    if(limit<=0){setState(()=>message='امتلأت مساحة التخزين؛ احذف كتاباً أولاً');return;}
+    final downloadClient=http.Client();
+    activeDownloadClient=downloadClient;
     setState((){busy=true;message='';});
     try{
-      final res=await client.get(Uri.parse('${widget.apiBase}/school-library/books/${Uri.encodeComponent(id)}/download'),headers:headers).timeout(const Duration(seconds:40));
-      if(res.statusCode==401||res.statusCode==403){cache.clear();catalog=[];loaded=false;if(vault!=null)await vault!.clear();throw const FormatException('أعد تسجيل الدخول للتحقق من الصلاحية');}
+      final request=http.Request('GET',Uri.parse('${widget.apiBase}/school-library/books/${Uri.encodeComponent(id)}/download'));
+      request.headers.addAll(headers);
+      final res=await downloadClient.send(request).timeout(const Duration(seconds:20));
+      if(res.statusCode==401||res.statusCode==403){
+        cache.clear();catalog=[];loaded=false;
+        if(mounted)setState(()=>message='أعد تسجيل الدخول للتحقق من الصلاحية');
+        if(vault!=null)await vault!.clear();
+        throw const FormatException('أعد تسجيل الدخول للتحقق من الصلاحية');
+      }
       if(res.statusCode!=200)throw const FormatException('الكتاب غير متاح للتنزيل');
       if(!mounted)return;
-      cache.add(id,book['title_ar'].toString(),res.bodyBytes);
+      final bytes=await collectBoundedDownload(res.stream,maxBytes:limit,contentLength:res.contentLength);
+      if(!mounted)return;
+      cache.add(id,book['title_ar'].toString(),bytes);
       if(vault!=null&&restored){
         try{await vault!.save(cache);if(mounted)setState(()=>message='حُفظ الكتاب بصورة مشفرة؛ يمكن استعادته بعد تسجيل الدخول والتحقق من المكتبة.');}
         catch(_){if(mounted)setState(()=>message='الكتاب متاح في الذاكرة فقط؛ تعذر الحفظ الدائم');}
       }else{if(mounted)setState(()=>message='الكتاب جاهز للقراءة دون اتصال خلال الجلسة الحالية فقط');}
     }catch(e){if(mounted)setState(()=>message=e is FormatException?e.message:'لم يكتمل التنزيل؛ حاول مجدداً عند توفر الاتصال');}
-    finally{if(mounted)setState(()=>busy=false);}
+    finally{
+      if(identical(activeDownloadClient,downloadClient)){
+        activeDownloadClient=null;
+        downloadClient.close();
+      }
+      if(mounted)setState(()=>busy=false);
+    }
   }
   Future<void> remove(String id) async {
     if(busy)return;
@@ -105,7 +159,7 @@ class _MobileLibraryState extends State<MobileLibrary> {
       if(busy)const LinearProgressIndicator(),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(message)),
       Text('الكتب المتاحة للقراءة — ${(cache.usedBytes/(1024*1024)).toStringAsFixed(1)} / 25 ميجابايت'),
-      for(final b in cache.books)Card(child:ListTile(leading:const Icon(Icons.picture_as_pdf),title:Text(b.title),subtitle:const Text('متاح دون اتصال في الجلسة'),onTap:()=>read(b),trailing:IconButton(tooltip:'إزالة الكتاب',onPressed:busy?null:()=>remove(b.id),icon:const Icon(Icons.delete_outline)))),
+      for(final b in cache.books)Card(child:ListTile(leading:const Icon(Icons.picture_as_pdf),title:Text(b.title),subtitle:const Text('متاح دون اتصال في الجلسة'),onTap:busy?null:()=>read(b),trailing:IconButton(tooltip:'إزالة الكتاب',onPressed:busy?null:()=>remove(b.id),icon:const Icon(Icons.delete_outline)))),
       if(cache.books.isEmpty)const Text('لا توجد كتب متاحة في هذه الجلسة. حدّث المكتبة لاستعادة التنزيلات السابقة.'),
       const Divider(),
       const Text('كتب المدرسة المتاحة',style:TextStyle(fontWeight:FontWeight.bold)),
