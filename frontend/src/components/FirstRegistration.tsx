@@ -30,7 +30,7 @@ export default function FirstRegistration({onLogin}:{onLogin:(phone?:string)=>vo
     }catch(err){setError(err instanceof Error?err.message:'تعذر إرسال الطلب');}finally{setBusy(false);}
   }
   if(receipt)return <section className="space-y-4"><h2 className="text-xl font-bold">تم إرسال طلب التسجيل</h2><p role="status">{receipt}</p><p>بعد القبول، ادخل برقم هاتفك وكلمة المرور التي اخترتها.</p><button onClick={()=>onLogin(phone)}>الانتقال إلى تسجيل الدخول</button></section>;
-  return <section><h2 className="text-xl font-bold">التسجيل لأول مرة</h2><button className="my-3 underline" onClick={()=>onLogin()}>لدي حساب • تسجيل الدخول</button>
+  return <section className="teds-registration"><h2 className="text-xl font-bold">التسجيل لأول مرة</h2><button className="my-3 underline" onClick={()=>onLogin()}>لدي حساب • تسجيل الدخول</button>
     <form onSubmit={submit} className="space-y-3">
     <label className="block">الاسم الرباعي<input required maxLength={250} name="name" autoComplete="name" className={field}/></label>
     <label className="block">رقم الهاتف<input required name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="7XXXXXXXX" className={field}/></label>
