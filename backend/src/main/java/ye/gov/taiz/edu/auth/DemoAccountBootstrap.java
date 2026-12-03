@@ -22,6 +22,8 @@ public class DemoAccountBootstrap implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final String password, secret, key;
     private final boolean isolated;
+    @Value("${TAIZ_DEMO_ROTATE_CREDENTIALS:false}")
+    private boolean rotateCredentials;
     public DemoAccountBootstrap(JdbcTemplate db, PasswordEncoder encoder,
         @Value("${TAIZ_DEMO_PASSWORD:}") String password,
         @Value("${TAIZ_DEMO_TOTP_SECRET_BASE64:}") String secret,
@@ -35,10 +37,11 @@ public class DemoAccountBootstrap implements ApplicationRunner {
         if(!"taiz_education_isolated_demo_db".equals(db.queryForObject("SELECT current_database()",String.class)))
             throw new IllegalStateException("Demo bootstrap is restricted to the designated preview database");
         db.queryForObject("SELECT 1 FROM (SELECT pg_advisory_xact_lock(72419021)) AS demo_lock",Integer.class);
-        // Never overwrite a real or previously provisioned account.
+        // Never overwrite a real account. An explicitly requested rotation is restricted to the existing synthetic tenant.
         var existing=db.queryForList("SELECT t.code FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.username='demo.taiz'",String.class);
         if(!existing.isEmpty()) {
             if(existing.size()!=1 || !"TAIZ-DEMO".equals(existing.get(0))) throw new IllegalStateException("Demo username conflict");
+            if(rotateCredentials) rotateExistingDemo();
             return;
         }
         int bytes=password.getBytes(StandardCharsets.UTF_8).length;
@@ -55,6 +58,18 @@ public class DemoAccountBootstrap implements ApplicationRunner {
         grant(user,school,"school","school_principal","lecturer");
         grant(user,user,"self","student","guardian");
         seedAcademicDemo(tenant,district,school,user);
+    }
+    private void rotateExistingDemo() throws Exception {
+        int bytes=password.getBytes(StandardCharsets.UTF_8).length;
+        if(bytes<24 || bytes>72 || password.chars().distinct().count()<12)
+            throw new IllegalStateException("A strong private demo password is required");
+        var row=db.queryForMap("SELECT u.id,u.password_hash FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.username='demo.taiz' AND t.code='TAIZ-DEMO' AND t.is_active AND u.account_status='active'");
+        UUID user=(UUID)row.get("id");
+        // On subsequent restarts, do not reset the MFA replay guard or rewrite credentials.
+        if(encoder.matches(password,(String)row.get("password_hash"))) return;
+        String encrypted=encrypt(user,secret,key);
+        if(db.update("UPDATE users SET password_hash=?,mfa_enabled=true,mfa_secret_encrypted=?,mfa_last_step=NULL WHERE id=? AND username='demo.taiz' AND tenant_id=(SELECT id FROM tenants WHERE code='TAIZ-DEMO')",encoder.encode(password),encrypted,user)!=1)
+            throw new IllegalStateException("Demo credential rotation did not update exactly one account");
     }
     // Called only inside the locked, isolated bootstrap transaction for a new demo identity.
     // The extra learner is a synthetic dependent, not a login account.

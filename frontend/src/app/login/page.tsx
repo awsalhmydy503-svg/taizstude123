@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MinisterialHeader from '@/components/MinisterialHeader';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isProductionPortal } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,16 +15,10 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const demoEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
-  const demoPortal = "https://taiz-education-v2-platform-preview.onrender.com/login";
-  const isProductionPortal = (process.env.NEXT_PUBLIC_API_BASE_URL || "").startsWith("https://taiz-edu-api.onrender.com");
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (isProductionPortal && username.trim() === "demo.taiz") {
-      setError("حساب العرض يعمل في البيئة التجريبية المعزولة. استخدم زر تجربة المنصة أدناه.");
-      return;
-    }
     setError(null);
     setBusy(true);
     const controller = new AbortController();
@@ -147,7 +141,7 @@ export default function LoginPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
-            {!isProductionPortal && username.trim() === "demo.taiz" && <div>
+            {username.trim() === "demo.taiz" && <div>
               <label htmlFor="demo-role" className="block text-xs font-bold text-slate-700 mb-1">البوابة التجريبية</label>
               <select id="demo-role" value={roleCode} onChange={e=>setRoleCode(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 {Object.entries({student:"الطالب",guardian:"ولي الأمر",lecturer:"المعلم",school_principal:"مدير المدرسة",supervisor:"الموجه التربوي",district_director:"إدارة المديرية",governorate_admin:"مكتب التربية",central_ops:"إدارة التعليم الإلكتروني",exam_committee:"لجنة الاختبارات",noc_soc_engineer:"الدعم الفني"}).map(([code,label])=><option key={code} value={code}>{label}</option>)}
@@ -165,7 +159,7 @@ export default function LoginPage() {
           {isProductionPortal && <section className="rounded-xl border border-[#D4AF37] bg-slate-50 p-4 space-y-2 text-right" aria-label="تجربة المنصة">
             <h3 className="font-extrabold text-sm text-[#0B2D5B]">تجربة المنصة التعليمية</h3>
             <p className="text-xs leading-6 text-slate-600">جرّب البوابات العشر ببيانات اصطناعية وبحساب مصادق عليه، دون المساس ببيانات المدارس الحقيقية.</p>
-            <a href={demoPortal} className="block text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">الدخول إلى البيئة التجريبية</a>
+            <button type="button" onClick={()=>{setUsername("demo.taiz");setPassword("");setMfaCode("");setError(null);}} className="block w-full text-center rounded-lg border border-[#0B2D5B] text-[#0B2D5B] bg-white font-bold py-2 hover:bg-blue-50">استخدام الحساب التجريبي هنا</button>
           </section>}
 
           {demoEnabled && !isProductionPortal && <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
