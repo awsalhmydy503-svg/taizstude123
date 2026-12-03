@@ -44,6 +44,8 @@ public class AuthController {
     private String demoPhonePasswordHash = "";
     @Value("${TAIZ_DEMO_ISOLATED_DATABASE:false}")
     private boolean isolatedDemo;
+    @Value("${TAIZ_DEMO_PUBLIC_PHONE_LOGIN:false}")
+    private boolean publicDemoPhoneLogin;
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
@@ -133,7 +135,10 @@ public class AuthController {
             ));
         }
 
-        if ((requirePrivilegedMfa && ActiveRoleService.privileged(roleCode)) || mfaEnabled) {
+        // Only the explicitly enabled phone alias, whose SQL lookup requires the named
+        // isolated database and synthetic tenant, can use password-only demo access.
+        boolean publicDemo = phoneAlias && publicDemoPhoneLogin && "demo.taiz".equals(username);
+        if (!publicDemo && ((requirePrivilegedMfa && ActiveRoleService.privileged(roleCode)) || mfaEnabled)) {
             if (!mfaEnabled || row[10] == null) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "code","MFA_SETUP_REQUIRED","message_ar","يجب تهيئة المصادقة الثنائية لهذا الحساب عبر المسؤول المخول"));
@@ -150,7 +155,7 @@ public class AuthController {
         String token = jwtTokenProvider.generateToken(principal);
 
         auditLogService.log(userId, tenantId, schoolId,
-                "USER_LOGIN_SUCCESS", "users", userId,
+                publicDemo ? "DEMO_PUBLIC_LOGIN_SUCCESS" : "USER_LOGIN_SUCCESS", "users", userId,
                 "{\"role\":\"" + roleCode + "\"}", httpReq.getRemoteAddr());
 
         return ResponseEntity.ok(Map.of(
