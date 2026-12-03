@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
@@ -22,6 +22,12 @@ const types:Record<string,string>={public:'حكومية',private:'أهلية',mo
 const external:Record<string,string>={pending_review:'بانتظار المراجعة',verified:'تم التحقق',rejected:'مرفوض'};
 const fmt=(n:number)=>n.toLocaleString('ar-YE');
 const input='w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white';
+function validSchoolDraft(data:Overview|null,districtId:string,code:string,name:string,type:string,stage:string){
+ return !!data&&data.districts.some(d=>d.id===districtId&&d.is_active)&&code.trim().length>0&&code.trim().length<=50&&name.trim().length>0&&name.trim().length<=250&&Object.prototype.hasOwnProperty.call(types,type)&&Object.prototype.hasOwnProperty.call(stages,stage);
+}
+function canApproveSchool(data:Overview|null,id:string){
+ return !!data?.canApprove&&data.schools.some(s=>s.id===id&&s.status==='pending'&&s.platform_provisioned&&data.districts.some(d=>d.id===s.district_id&&d.is_active));
+}
 export default function CentralDashboardPage(){
   const [data,setData]=useState<Overview|null>(null);
   const [logs,setLogs]=useState<AuditLog[]|null>(null);
@@ -40,32 +46,37 @@ export default function CentralDashboardPage(){
   const [search,setSearch]=useState('');
   const [selected,setSelected]=useState('');
   const [revision,setRevision]=useState(0);
+  const loadLock=useRef(false),actionLock=useRef(false),version=useRef(0);
   async function refresh(){
-    setLoading(true);setError('');
+    const current=++version.current;loadLock.current=true;setLoading(true);setError('');setLogError('');setData(null);setLogs(null);
     try{
-      const next=await apiFetch<Overview>('/control-center/overview');
+      const next=await apiFetch<Overview>('/control-center/overview',{cache:'no-store'});
+      if(current!==version.current)return;
       setData(next);
-      setDistrictId(prev=>next.districts.some(d=>d.id===prev&&d.is_active)?prev:next.districts.find(d=>d.is_active)?.id||'');
-    }catch(e){setData(null);setError(e instanceof Error?e.message:'تعذر تحميل مركز التحكم');}
-    finally{setLoading(false);}
-    try{setLogs(await apiFetch<AuditLog[]>('/audit-logs'));setLogError('');}
-    catch{setLogs(null);setLogError('سجل التدقيق غير متاح لهذا الحساب أو تعذر الاتصال.');}
+      setDistrictId(prev=>next.districts.some(d=>d.id===prev&&d.is_active)?prev:'');
+      setSelected(prev=>next.schools.some(s=>s.id===prev)?prev:'');
+      try{
+        const nextLogs=await apiFetch<AuditLog[]>('/audit-logs',{cache:'no-store'});
+        if(current===version.current)setLogs(nextLogs);
+      }catch{if(current===version.current)setLogError('سجل التدقيق غير متاح لهذا الحساب أو تعذر الاتصال.');}
+    }catch(e){if(current===version.current){setData(null);setLogs(null);setDistrictId('');setSelected('');setError(e instanceof Error?e.message:'تعذر تحميل مركز التحكم');}}
+    finally{if(current===version.current){loadLock.current=false;setLoading(false);}}
   }
-  useEffect(()=>{void refresh();},[]);
+  useEffect(()=>{void refresh();return()=>{version.current++;loadLock.current=false;};},[]);
   async function add(e:React.FormEvent){
-    e.preventDefault();if(busy||!districtId)return;
-    setBusy(true);setError('');setNotice('');
+    e.preventDefault();if(busy||actionLock.current||loadLock.current||!validSchoolDraft(data,districtId,ministryCode,nameAr,schoolType,educationStage))return;
+    actionLock.current=true;setBusy(true);setError('');setNotice('');
     try{
-      const school=await apiFetch<{status:string}>('/schools',{method:'POST',body:JSON.stringify({districtId,ministryCode,nameAr,schoolType,educationStage})});
+      const school=await apiFetch<{status:string}>('/schools',{method:'POST',body:JSON.stringify({districtId,ministryCode:ministryCode.trim(),nameAr:nameAr.trim(),schoolType,educationStage})});
       setNotice(school.status==='active'?'تم اعتماد المدرسة وتهيئة منصتها.':'تم تسجيل المدرسة وتهيئة منصتها بانتظار اعتماد الإدارة العليا.');
       setMinistryCode('');setNameAr('');setRevision(v=>v+1);await refresh();
-    }catch(e){setError(e instanceof Error?e.message:'تعذر إضافة المدرسة');}finally{setBusy(false);}
+    }catch(e){await refresh();setError((e instanceof Error?e.message:'تعذر إضافة المدرسة')+' — تحقق من دليل المدارس قبل إعادة المحاولة.');}finally{actionLock.current=false;setBusy(false);}
   }
   async function approve(s:School){
-    if(busy||!data?.canApprove||!window.confirm('اعتماد المدرسة: '+s.name_ar+'؟'))return;
-    setBusy(true);setError('');setNotice('');
+    if(busy||actionLock.current||loadLock.current||!canApproveSchool(data,s.id)||!window.confirm('اعتماد المدرسة: '+s.name_ar+'؟'))return;
+    actionLock.current=true;setBusy(true);setError('');setNotice('');
     try{const result=await apiFetch<{message_ar:string}>('/control-center/schools/'+encodeURIComponent(s.id)+'/approve',{method:'POST'});setNotice(result.message_ar);setRevision(v=>v+1);await refresh();}
-    catch(e){setError(e instanceof Error?e.message:'تعذر الاعتماد');}finally{setBusy(false);}
+    catch(e){await refresh();setError((e instanceof Error?e.message:'تعذر الاعتماد')+' — تحقق من حالة المدرسة قبل إعادة المحاولة.');}finally{actionLock.current=false;setBusy(false);}
   }
   const schools=data?.schools||[];
   const visible=schools.filter(s=>(!districtFilter||s.district_id===districtFilter)&&(!statusFilter||s.status===statusFilter)&&(!search.trim()||(s.name_ar+' '+s.ministry_code).toLowerCase().includes(search.trim().toLowerCase())));
@@ -79,7 +90,7 @@ export default function CentralDashboardPage(){
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
         <p className="text-blue-100">إدارة المدارس الرقمية واعتمادها، ومتابعة الموارد التعليمية في نطاق الصلاحية.</p>
-        <div className="flex flex-wrap gap-2"><button onClick={()=>{setRevision(v=>v+1);void refresh();}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><a href="#create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</a><a href="#school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</a><a href="#platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</a></div>
+        <div className="flex flex-wrap gap-2"><button onClick={()=>{if(!loadLock.current&&!actionLock.current){setRevision(v=>v+1);setNotice('');void refresh();}}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><a href="#create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</a><a href="#school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</a><a href="#platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</a></div>
       </div>
       {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 border border-red-200 p-4">{error}</p>}
       {notice&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-800 p-4">{notice}</p>}
@@ -91,12 +102,12 @@ export default function CentralDashboardPage(){
         <h3 className="text-xl font-extrabold text-[#0B2D5B]">إنشاء منصة مدرسية جديدة</h3>
         <p className="text-sm text-slate-600">تُهيأ المكتبة ومساحات الاستوديو تلقائياً. يعتمد مكتب التربية الطلبات المقدمة من الإدارات الأخرى.</p>
         <form onSubmit={add} className="grid md:grid-cols-3 gap-3">
-          <label className="text-sm font-bold">المديرية<select className={input} value={districtId} onChange={e=>setDistrictId(e.target.value)} required><option value="">اختر المديرية</option>{data?.districts.filter(d=>d.is_active).map(d=><option key={d.id} value={d.id}>{d.name_ar}</option>)}</select></label>
-          <label className="text-sm font-bold">الرمز الوزاري<input className={input} value={ministryCode} onChange={e=>setMinistryCode(e.target.value)} required maxLength={50}/></label>
-          <label className="text-sm font-bold">اسم المدرسة<input className={input} value={nameAr} onChange={e=>setNameAr(e.target.value)} required maxLength={250}/></label>
-          <label className="text-sm font-bold">نوع المدرسة<select className={input} value={schoolType} onChange={e=>setSchoolType(e.target.value)}>{Object.entries(types).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="text-sm font-bold">المراحل التعليمية<select className={input} value={educationStage} onChange={e=>setEducationStage(e.target.value)}>{Object.entries(stages).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <button type="submit" className="teds-primary-button self-end" disabled={!data||loading||busy||!districtId}>{busy?'جارٍ التنفيذ...':'إنشاء المنصة المدرسية'}</button>
+          <label className="text-sm font-bold">المديرية<select className={input} disabled={loading||busy||!data} value={districtId} onChange={e=>setDistrictId(e.target.value)} required><option value="">اختر المديرية</option>{data?.districts.filter(d=>d.is_active).map(d=><option key={d.id} value={d.id}>{d.name_ar}</option>)}</select></label>
+          <label className="text-sm font-bold">الرمز الوزاري<input className={input} disabled={loading||busy||!data} value={ministryCode} onChange={e=>setMinistryCode(e.target.value)} required maxLength={50}/></label>
+          <label className="text-sm font-bold">اسم المدرسة<input className={input} disabled={loading||busy||!data} value={nameAr} onChange={e=>setNameAr(e.target.value)} required maxLength={250}/></label>
+          <label className="text-sm font-bold">نوع المدرسة<select className={input} disabled={loading||busy||!data} value={schoolType} onChange={e=>setSchoolType(e.target.value)}>{Object.entries(types).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="text-sm font-bold">المراحل التعليمية<select className={input} disabled={loading||busy||!data} value={educationStage} onChange={e=>setEducationStage(e.target.value)}>{Object.entries(stages).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <button type="submit" className="teds-primary-button self-end" disabled={loading||busy||!validSchoolDraft(data,districtId,ministryCode,nameAr,schoolType,educationStage)}>{busy?'جارٍ التنفيذ...':'إنشاء المنصة المدرسية'}</button>
         </form>
       </section>
       <section id="school-directory" className="teds-panel p-6 space-y-4 scroll-mt-40">
@@ -108,13 +119,13 @@ export default function CentralDashboardPage(){
         </div>
         {data&&<p className="text-sm text-slate-600">{fmt(visible.length)} مدرسة مطابقة</p>}
         <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="bg-[#0B2D5B] text-white"><tr>{['المدرسة','المديرية','النوع والمراحل','الحالة','الإجراء'].map(t=><th key={t} className="p-3">{t}</th>)}</tr></thead><tbody>
-          {visible.map(s=><tr key={s.id} className="border-b even:bg-slate-50"><td className="p-3 font-bold">{s.name_ar}<p className="text-xs text-slate-500 font-mono">{s.ministry_code}</p></td><td className="p-3">{s.district_name}</td><td className="p-3">{types[s.school_type]||s.school_type} · {stages[s.education_stage]||s.education_stage}</td><td className="p-3">{statuses[s.status]||s.status}</td><td className="p-3"><button className="text-[#0B2D5B] underline font-bold" onClick={()=>setSelected(s.id)}>عرض المنصة</button>{data?.canApprove&&s.status==='pending'&&<button disabled={busy||loading} onClick={()=>approve(s)} className="block mt-2 text-emerald-800 underline font-bold">اعتماد</button>}</td></tr>)}
+          {visible.map(s=><tr key={s.id} className="border-b even:bg-slate-50"><td className="p-3 font-bold">{s.name_ar}<p className="text-xs text-slate-500 font-mono">{s.ministry_code}</p></td><td className="p-3">{s.district_name}</td><td className="p-3">{types[s.school_type]||s.school_type} · {stages[s.education_stage]||s.education_stage}</td><td className="p-3">{statuses[s.status]||s.status}</td><td className="p-3"><button className="text-[#0B2D5B] underline font-bold" disabled={loading||busy} onClick={()=>{if(!loadLock.current&&!actionLock.current)setSelected(s.id);}}>عرض المنصة</button>{data?.canApprove&&s.status==='pending'&&<button title={!canApproveSchool(data,s.id)?'تتطلب منصة مهيأة ومديرية نشطة':undefined} disabled={busy||loading||!canApproveSchool(data,s.id)} onClick={()=>approve(s)} className="block mt-2 text-emerald-800 underline font-bold">اعتماد</button>}</td></tr>)}
         </tbody></table></div>
         {!loading&&data&&visible.length===0&&<p className="text-slate-600">لا توجد مدارس مطابقة.</p>}
         {active&&<article className="rounded-2xl border border-[#D4AF37] p-5 bg-slate-50 space-y-3"><div className="flex justify-between gap-3"><h4 className="text-lg font-extrabold text-[#0B2D5B]">{active.name_ar}</h4><button className="underline text-sm" onClick={()=>setSelected('')}>إغلاق</button></div><p>{active.district_name} · {active.ministry_code}</p><p>المنصة: {active.platform_provisioned?'مهيأة':'غير مهيأة'} · المكتبة: {active.library_provisioned?'مهيأة':'غير مهيأة'}</p><div className="grid grid-cols-2 md:grid-cols-5 gap-2">{([['الطلاب',active.student_accounts],['المعلمون',active.teacher_accounts],['الإدارة المدرسية',active.principal_accounts],['الاستوديوهات',active.studios],['الكتب',active.books]] as [string,number][]).map(([l,n])=><div key={l} className="bg-white rounded-xl border p-3"><p className="text-xs">{l}</p><p className="font-bold text-[#0B2D5B] text-xl">{fmt(n)}</p></div>)}</div><p className="text-sm">المنصة الخارجية: {active.external_status?external[active.external_status]||active.external_status:'لم تسجل'}</p><a href="#platform-registry" className="font-bold underline text-[#0B2D5B]">إدارة الربط في سجل المنصات</a></article>}
       </section>
       <div id="platform-registry" className="scroll-mt-40"><PlatformRegistry key={revision}/></div>
-      <section className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{logError&&<p className="text-slate-600">{logError}</p>}{logs&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
+      <section className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
         <InspectionFollowups mode="read"/>
         <LearningReports />
         <div id="account-readiness"><AccountReadiness /></div>
