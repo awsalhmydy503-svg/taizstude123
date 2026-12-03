@@ -31,6 +31,8 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: 6379
+      connect-timeout: ${TAIZ_REDIS_CONNECT_TIMEOUT:3s}
+      timeout: ${TAIZ_REDIS_COMMAND_TIMEOUT:3s}
 
 management:
   health:

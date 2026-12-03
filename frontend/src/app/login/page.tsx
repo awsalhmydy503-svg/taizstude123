@@ -27,12 +27,15 @@ export default function LoginPage() {
     }
     setError(null);
     setBusy(true);
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => controller.abort(), 15000);
     try {
       const res = await apiFetch<{
         access_token: string;
         user: { role_code: string; full_name_ar: string };
       }>('/auth/login', {
         method: 'POST',
+        signal: controller.signal,
         body: JSON.stringify({ username, password, mfaCode: mfaCode || null, roleCode: username.trim() === 'demo.taiz' ? roleCode : null }),
       });
 
@@ -65,8 +68,9 @@ export default function LoginPage() {
           router.push('/dashboard/central');
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل تسجيل الدخول');
+      setError(controller.signal.aborted ? 'انتهت مهلة الاتصال (15 ثانية). قد يكون الخادم في طور الاستيقاظ؛ تحقق من الإنترنت وأعد المحاولة برمز مصادقة جديد.' : err instanceof TypeError ? 'تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت ثم أعد المحاولة.' : err instanceof Error ? err.message : 'فشل تسجيل الدخول');
     } finally {
+      window.clearTimeout(deadline);
       setBusy(false);
     }
   }
@@ -108,6 +112,8 @@ export default function LoginPage() {
                 type="text"
                 required
                 autoComplete="username"
+                maxLength={128}
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
@@ -118,6 +124,7 @@ export default function LoginPage() {
               <input
                 type={showPassword?"text":"password"}
                 autoComplete="current-password"
+                maxLength={256}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

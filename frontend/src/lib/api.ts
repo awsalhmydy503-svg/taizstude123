@@ -4,8 +4,8 @@ export async function apiResponse(path: string, options: RequestInit = {}): Prom
   const token = typeof window !== 'undefined' ? localStorage.getItem('taiz_edu_token') : null;
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
-  if (token) headers.set('Authorization','Bearer '+token);
-  const res=await fetch(API_BASE+path,{...options,headers});
+  if (token && path !== '/auth/login') headers.set('Authorization','Bearer '+token);
+  const res=await fetch(API_BASE.replace(/\/$/,'')+path,{...options,headers});
   if(!res.ok){
     const data=await res.json().catch(()=>null);
     throw new Error(data?.message_ar || (res.status===413?'حجم الملف أكبر من الحد المسموح': 'تعذر تنفيذ الطلب ('+res.status+')'));
