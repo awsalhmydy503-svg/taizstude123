@@ -25,7 +25,7 @@ export default function LoginPage() {
       return;
     }
     const controller = new AbortController();
-    const deadline = window.setTimeout(() => controller.abort(), 60_000);
+    const deadline = window.setTimeout(() => controller.abort(), 150_000);
     let active = true;
     setDemoStatus('starting');
     prepareDemoLogin(controller.signal)
