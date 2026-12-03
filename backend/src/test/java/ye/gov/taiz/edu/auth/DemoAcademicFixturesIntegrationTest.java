@@ -43,6 +43,15 @@ class DemoAcademicFixturesIntegrationTest {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM practice_attempts a JOIN practice_quizzes q ON q.id=a.quiz_id JOIN courses c ON c.id=q.course_id WHERE c.school_id=?",Integer.class,school));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM guardian_student_links WHERE school_id=? AND verification_status='verified'",Integer.class,school));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id WHERE vc.school_id=? AND ls.session_status='scheduled'",Integer.class,school));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM supervisor_assignments WHERE school_id=?",Integer.class,school));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM inspection_visits WHERE school_id=?",Integer.class,school));
+        var ops=new ye.gov.taiz.edu.ops.OperationsNocController(db,roles,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
+        var engineer=new TaizUserPrincipal(user,"demo.taiz","Demo","noc_soc_engineer",tenant,district,school);
+        assertEquals(1L,((Number)ops.getNocDashboard(engineer).get("tickets_open")).longValue());
+        var tickets=ops.listTickets(engineer);
+        assertEquals(1,tickets.size());
+        ops.transition((UUID)tickets.getFirst().get("id"),new ye.gov.taiz.edu.ops.OperationsNocController.Transition("assigned","اختبار الإسناد",0),engineer);
+        assertEquals("assigned",ops.listTickets(engineer).getFirst().get("status"));
         var library=new ye.gov.taiz.edu.library.SchoolLibraryController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
         var principal=new TaizUserPrincipal(user,"demo.taiz","Demo","student",tenant,district,school);
         var books=library.list(principal);

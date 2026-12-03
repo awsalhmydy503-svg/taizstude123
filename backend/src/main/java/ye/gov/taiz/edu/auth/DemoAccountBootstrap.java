@@ -80,6 +80,14 @@ public class DemoAccountBootstrap implements ApplicationRunner {
         UUID slot=UUID.randomUUID();
         db.update("INSERT INTO timetable_slots(id,school_id,class_section_id,course_id,teacher_id,day_of_week,period_number,start_time,end_time) VALUES (?,?,?,?,?,'sunday',1,'08:00','08:45')",slot,school,section,course,teacher);
         seedLearningDemo(school,section,course,teacher,user,child,slot);
+        seedOperationsDemo(school,user);
+    }
+    private void seedOperationsDemo(UUID school,UUID user) {
+        UUID supervisor=UUID.randomUUID(), visit=UUID.randomUUID(), ticket=UUID.randomUUID();
+        db.update("INSERT INTO supervisors(id,user_id,employee_code,specialty) VALUES (?,?,'DEMO-SUP-001','التوجيه التجريبي')",supervisor,user);
+        db.update("INSERT INTO supervisor_assignments(supervisor_id,school_id) VALUES (?,?)",supervisor,school);
+        db.update("INSERT INTO inspection_visits(id,supervisor_id,school_id,visit_type,scheduled_date,axes_scores,recommendations,evidence_notes,follow_up_date,completion_percentage,status) VALUES (?,?,?,'virtual',CURRENT_DATE,CAST(? AS jsonb),'توصية اصطناعية: مراجعة الخطة التعليمية','بيانات اختبار فقط',CURRENT_DATE+14,0,'completed')",visit,supervisor,school,"{\"study_regularity\":70,\"teaching_quality\":70,\"teacher_performance\":70,\"student_level\":70,\"tech_infrastructure\":70,\"stream_quality\":70,\"school_admin\":70,\"curriculum_execution\":70,\"exams_integrity\":70,\"learning_environment\":70}");
+        db.update("INSERT INTO support_tickets(id,school_id,opened_by,category,priority,subject_ar,status,recorded_v2) VALUES (?,?,?,'school_network','P3','بلاغ اصطناعي لاختبار سير الدعم','open',true)",ticket,school,user);
     }
     private void seedLearningDemo(UUID school,UUID section,UUID course,UUID teacher,UUID user,UUID child,UUID slot) {
         UUID homework=UUID.randomUUID(), question=UUID.randomUUID(), quiz=UUID.randomUUID(), room=UUID.randomUUID();
