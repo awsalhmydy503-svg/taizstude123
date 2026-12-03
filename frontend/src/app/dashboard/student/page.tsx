@@ -61,12 +61,35 @@ export default function StudentPortalPage() {
 
   useEffect(() => {
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+    let inFlight=false;
     setScheduleState('loading');
     setScheduleError(null);
-    apiFetch<ClassroomSession[]>('/classrooms/my-schedule', { cache: 'no-store' })
-      .then(next => { if (active) { setSessions(next); setScheduleState('ready'); } })
-      .catch(err => { if (active) { setSessions([]); setScheduleState('error'); setScheduleError(err instanceof Error ? err.message : 'تعذر تحميل جدول الحصص'); } });
-    return () => { active = false; };
+    async function refresh(){
+      if(!active||inFlight)return;
+      inFlight=true;
+      if(timer)clearTimeout(timer);
+      controller=new AbortController();
+      const timeout=setTimeout(()=>controller?.abort(),15000);
+      try{
+        const next=await apiFetch<ClassroomSession[]>('/classrooms/my-schedule',{cache:'no-store',signal:controller.signal});
+        if(!active)return;
+        if(!Array.isArray(next))throw new Error('استجابة جدول الحصص غير صالحة');
+        setSessions(next);setScheduleState('ready');setScheduleError(null);
+        setJoinedRoom(prev=>prev&&next.some(s=>s.session_id===prev.session_id&&s.session_status==='live')?prev:null);
+      }catch(err){
+        if(active){setScheduleState('error');setScheduleError(err instanceof Error?err.message:'تعذر تحديث جدول الحصص');}
+      }finally{
+        clearTimeout(timeout);inFlight=false;
+        if(active)timer=setTimeout(refresh,5000);
+      }
+    }
+    const onFocus=()=>{if(document.visibilityState==='visible')void refresh();};
+    void refresh();
+    window.addEventListener('focus',onFocus);
+    document.addEventListener('visibilitychange',onFocus);
+    return ()=>{active=false;controller?.abort();if(timer)clearTimeout(timer);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus);};
   }, [scheduleRevision]);
 
   async function handleJoinClass(sessionId: string, useLowBw: boolean) {
@@ -96,9 +119,10 @@ export default function StudentPortalPage() {
   const rawRoomKey =
     joinedRoom?.room_code || joinedRoom?.session_id || 'default_class';
   const safeRoom = `taiz_edu_${rawRoomKey}`.replace(/[^a-zA-Z0-9_]/g, '_');
-  const studentStreamUrl = `https://vdo.ninja/?view=${safeRoom}_teacher&solo&autostart${
-    lowBandwidth ? '&novideo=1' : ''
-  }`;
+  const studentParams=new URLSearchParams({room:safeRoom,view:safeRoom+'_teacher',solo:'',autostart:''});
+  if(lowBandwidth)studentParams.set('novideo','1');
+  const studentStreamUrl='https://vdo.ninja/?'+studentParams.toString();
+  const [playerRevision,setPlayerRevision]=useState(0);
 
   return (
     <div className="flex-1 flex flex-col">
@@ -136,6 +160,10 @@ export default function StudentPortalPage() {
           </button>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600">الحصص المفتوحة الآن: {sessions.filter(s=>s.session_status==='live').length} — تحديث تلقائي كل 5 ثوانٍ عند نجاح الاتصال.</p>
+          <button type="button" disabled={joining!==null} onClick={()=>setScheduleRevision(v=>v+1)} className="rounded-lg border border-[#0B2D5B] px-3 py-2 font-bold text-[#0B2D5B] text-sm">تحديث البث المباشر</button>
+        </div>
         {scheduleState === 'loading' && <p role="status" className="text-sm text-slate-600">جارٍ تحميل جدول الحصص...</p>}
         {scheduleState === 'error' && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
           <p>{scheduleError}</p><button type="button" disabled={joining !== null} onClick={() => setScheduleRevision(v => v + 1)} className="mt-2 font-bold underline">إعادة تحميل الجدول</button>
@@ -168,6 +196,7 @@ export default function StudentPortalPage() {
                 <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] text-[#E8C95A] text-xs font-bold">
                   {lowBandwidth ? 'وضع الصوت فقط' : `مشاهدة شرح المعلم`}
                 </span>
+                <button type="button" onClick={()=>setPlayerRevision(v=>v+1)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold">إعادة اتصال الفيديو</button>
                 <a
                   href={studentStreamUrl}
                   target="_blank"
@@ -189,7 +218,7 @@ export default function StudentPortalPage() {
 
             <div className="relative w-full h-80 md:h-[450px] bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden">
               <iframe
-                key={`${joinedRoom.session_id}-${lowBandwidth ? 'audio' : 'video'}`}
+                key={`${joinedRoom.session_id}-${lowBandwidth ? 'audio' : 'video'}-${playerRevision}`}
                 src={studentStreamUrl}
                 title="البث المباشر للحصة الدراسية"
                 className="w-full h-full border-0"
@@ -200,7 +229,7 @@ export default function StudentPortalPage() {
 
             <p className="text-xs text-slate-300 text-center">
               {lowBandwidth
-                ? '🎙️ تم إيقاف الفيديو لتوفير الإنترنت، وتستمع الآن لصوت المعلم فقط.'
+                ? '🎙️ وضع الصوت فقط مطلوب لتوفير الإنترنت؛ تحقق من وصول الصوت من المعلم.'
                 : '📺 تابع شرح المعلم على السبورة العادية أو الدفتر. يمكنك تكبير الفيديو إلى ملء الشاشة لقراءة الكتابة. إذا لم تظهر الصورة، تحقق من الاتصال وانتظر تشغيل كاميرا المعلم.'}
             </p>
           </div>
