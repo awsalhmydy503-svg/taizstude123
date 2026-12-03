@@ -27,6 +27,10 @@ function requestBase(path: string, options: RequestInit, token: string | null): 
   } catch { return API_BASE; }
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); }
+}
+
 export async function apiResponse(path: string, options: RequestInit = {}): Promise<Response> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('taiz_edu_token') : null;
   const headers = new Headers(options.headers);
@@ -35,7 +39,7 @@ export async function apiResponse(path: string, options: RequestInit = {}): Prom
   const res=await fetch(requestBase(path, options, token)+path,{...options,headers});
   if(!res.ok){
     const data=await res.json().catch(()=>null);
-    throw new Error(data?.message_ar || (res.status===413?'حجم الملف أكبر من الحد المسموح': 'تعذر تنفيذ الطلب ('+res.status+')'));
+    throw new ApiError(data?.message_ar || (res.status===413?'حجم الملف أكبر من الحد المسموح': 'تعذر تنفيذ الطلب ('+res.status+')'), data?.code);
   }
   return res;
 }
