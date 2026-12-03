@@ -130,7 +130,7 @@ class SchoolPlatformMigrationTest {
             """);
         assertFalse(principals.isEmpty());
         var a=principals.getFirst();
-        var principal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)a.get("id"),"test","اختبار","school_principal",(UUID)a.get("tenant_id"),(UUID)a.get("district_id"),(UUID)a.get("school_id"));
+        var principal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)a.get("id"),db.queryForObject("SELECT username FROM users WHERE id=?",String.class,a.get("id")),"اختبار","school_principal",(UUID)a.get("tenant_id"),(UUID)a.get("district_id"),(UUID)a.get("school_id"));
         var ctl=new ye.gov.taiz.edu.library.SchoolLibraryController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
         String grade=db.queryForObject("SELECT CASE education_stage WHEN 'secondary' THEN 'G10' ELSE 'G01' END FROM schools WHERE id=?",String.class,principal.schoolId());
         byte[] bytes="%PDF-1.4 test fixture".getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -141,13 +141,13 @@ class SchoolPlatformMigrationTest {
         });
         assertTrue(ctl.list(principal).stream().anyMatch(b->id.equals(b.get("id"))));
         assertArrayEquals(bytes,ctl.download(principal,id).getBody());
-        var other=new ye.gov.taiz.edu.security.TaizUserPrincipal(principal.userId(),"test","اختبار","school_principal",principal.tenantId(),principal.districtId(),school);
+        var other=new ye.gov.taiz.edu.security.TaizUserPrincipal(principal.userId(),principal.username(),"اختبار","school_principal",principal.tenantId(),principal.districtId(),school);
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->ctl.download(other,id));
         tx.executeWithoutResult(status->ctl.remove(principal,id));
         assertFalse(ctl.list(principal).stream().anyMatch(b->id.equals(b.get("id"))));
 
         var governor=db.queryForMap("SELECT id,tenant_id FROM users WHERE username='admin.taiz'");
-        var admin=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)governor.get("id"),"admin","اختبار","governorate_admin",(UUID)governor.get("tenant_id"),null,null);
+        var admin=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)governor.get("id"),"admin.taiz","اختبار","governorate_admin",(UUID)governor.get("tenant_id"),null,null);
         var center=new ControlCenterController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
         var all=(java.util.List<?>)center.overview(admin).get("schools");
         assertEquals(existing+1,all.size());
@@ -229,7 +229,7 @@ class SchoolPlatformMigrationTest {
 
         UUID sessionId=(UUID)session.get("session_id");
         var teacherRow=db.queryForMap("SELECT u.id,u.tenant_id,u.district_id,u.school_id FROM teachers t JOIN users u ON u.id=t.user_id WHERE t.id=?",payload.teacherId());
-        var lecturer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)teacherRow.get("id"),"test","اختبار","lecturer",(UUID)teacherRow.get("tenant_id"),(UUID)teacherRow.get("district_id"),(UUID)teacherRow.get("school_id"));
+        var lecturer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)teacherRow.get("id"),db.queryForObject("SELECT username FROM users WHERE id=?",String.class,teacherRow.get("id")),"اختبار","lecturer",(UUID)teacherRow.get("tenant_id"),(UUID)teacherRow.get("district_id"),(UUID)teacherRow.get("school_id"));
         var videos=new ye.gov.taiz.edu.academic.LessonVideoController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
         var video=new ye.gov.taiz.edu.academic.LessonVideoController.Video("AbCdEf12345");
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->videos.submit(lecturer,sessionId,video)));
@@ -285,8 +285,8 @@ class SchoolPlatformMigrationTest {
         assertTrue(studentRows.size()>=2);
         var sr=studentRows.getFirst();
         var sr2=studentRows.get(1);
-        var learner=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr.get("id"),"test","اختبار","student",(UUID)sr.get("tenant_id"),(UUID)sr.get("district_id"),(UUID)sr.get("school_id"));
-        var peer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr2.get("id"),"test","اختبار","student",(UUID)sr2.get("tenant_id"),(UUID)sr2.get("district_id"),(UUID)sr2.get("school_id"));
+        var learner=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr.get("id"),db.queryForObject("SELECT username FROM users WHERE id=?",String.class,sr.get("id")),"اختبار","student",(UUID)sr.get("tenant_id"),(UUID)sr.get("district_id"),(UUID)sr.get("school_id"));
+        var peer=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)sr2.get("id"),db.queryForObject("SELECT username FROM users WHERE id=?",String.class,sr2.get("id")),"اختبار","student",(UUID)sr2.get("tenant_id"),(UUID)sr2.get("district_id"),(UUID)sr2.get("school_id"));
         // PostgreSQL constraint and status semantics, isolated from later test fixtures.
         tx.executeWithoutResult(status->{
             UUID studentId=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
@@ -428,7 +428,7 @@ class SchoolPlatformMigrationTest {
 
 
         var guardianRow=db.queryForMap("SELECT id,tenant_id FROM users WHERE username='guardian.ali'");
-        var guardianPrincipal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)guardianRow.get("id"),"guardian","اختبار","guardian",(UUID)guardianRow.get("tenant_id"),null,null);
+        var guardianPrincipal=new ye.gov.taiz.edu.security.TaizUserPrincipal((UUID)guardianRow.get("id"),"guardian.ali","اختبار","guardian",(UUID)guardianRow.get("tenant_id"),null,null);
         var guardians=new ye.gov.taiz.edu.guardian.GuardianController(db,org.mockito.Mockito.mock(ye.gov.taiz.edu.audit.AuditLogService.class));
         UUID guardianId=db.queryForObject("SELECT id FROM guardians WHERE user_id=?",UUID.class,guardianPrincipal.userId());
         UUID childId=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
@@ -470,13 +470,17 @@ class SchoolPlatformMigrationTest {
         assertTrue(roles.isActive(lecturer));
         assertTrue(roles.isActive(learner));
         assertFalse(roles.isActive(other));
+        assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
+            principal.userId(),"incorrect-synthetic-username","اختبار",principal.roleCode(),principal.tenantId(),principal.districtId(),principal.schoolId())));
+        var productionRoles=new ye.gov.taiz.edu.security.ActiveRoleService(db,new ye.gov.taiz.edu.security.DemoAccountPolicy(false));
+        assertFalse(productionRoles.isActive(admin));
         // Real PostgreSQL role-state checks; every mutation is rolled back.
         assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
-            principal.userId(),"test","اختبار","school_principal",UUID.randomUUID(),principal.districtId(),principal.schoolId())));
+            principal.userId(),principal.username(),"اختبار","school_principal",UUID.randomUUID(),principal.districtId(),principal.schoolId())));
         assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
-            principal.userId(),"test","اختبار","school_principal",principal.tenantId(),UUID.randomUUID(),principal.schoolId())));
+            principal.userId(),principal.username(),"اختبار","school_principal",principal.tenantId(),UUID.randomUUID(),principal.schoolId())));
         assertFalse(roles.isActive(new ye.gov.taiz.edu.security.TaizUserPrincipal(
-            principal.userId(),"test","اختبار","governorate_admin",principal.tenantId(),null,null)));
+            principal.userId(),principal.username(),"اختبار","governorate_admin",principal.tenantId(),null,null)));
         for(String accountState:java.util.List.of("locked","disabled","pending_verification")){
             tx.executeWithoutResult(status->{
                 assertEquals(1,db.update("UPDATE users SET account_status=? WHERE id=?",accountState,principal.userId()));
