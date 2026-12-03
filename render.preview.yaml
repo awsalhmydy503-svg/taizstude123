@@ -1,0 +1,120 @@
+{
+  "services": [
+    {
+      "type": "web",
+      "name": "taiz-education-v2-platform-preview",
+      "runtime": "node",
+      "plan": "free",
+      "region": "frankfurt",
+      "branch": "develop/taiz-digital-schools-v2",
+      "autoDeployTrigger": "off",
+      "buildCommand": "cd frontend && npm install --include=dev && npm run build && cp -r public .next/standalone/public && mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/static",
+      "startCommand": "cd frontend && HOSTNAME=0.0.0.0 node .next/standalone/server.js",
+      "envVars": [
+        {
+          "key": "NEXT_PUBLIC_API_BASE_URL",
+          "sync": false
+        }
+      ]
+    },
+    {
+      "type": "web",
+      "name": "taiz-education-v2-api-preview",
+      "runtime": "docker",
+      "plan": "free",
+      "region": "frankfurt",
+      "branch": "develop/taiz-digital-schools-v2",
+      "autoDeployTrigger": "off",
+      "dockerfilePath": "./backend/Dockerfile",
+      "dockerContext": "./backend",
+      "healthCheckPath": "/api/v1/actuator/health",
+      "envVars": [
+        {
+          "key": "DB_HOST",
+          "fromDatabase": {
+            "name": "taiz-education-isolated-demo-db",
+            "property": "host"
+          }
+        },
+        {
+          "key": "DB_PORT",
+          "fromDatabase": {
+            "name": "taiz-education-isolated-demo-db",
+            "property": "port"
+          }
+        },
+        {
+          "key": "DB_NAME",
+          "fromDatabase": {
+            "name": "taiz-education-isolated-demo-db",
+            "property": "database"
+          }
+        },
+        {
+          "key": "SPRING_DATASOURCE_USERNAME",
+          "fromDatabase": {
+            "name": "taiz-education-isolated-demo-db",
+            "property": "user"
+          }
+        },
+        {
+          "key": "SPRING_DATASOURCE_PASSWORD",
+          "fromDatabase": {
+            "name": "taiz-education-isolated-demo-db",
+            "property": "password"
+          }
+        },
+        {
+          "key": "SPRING_DATASOURCE_URL",
+          "value": "jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
+        },
+        {
+          "key": "SPRING_DATA_REDIS_HOST",
+          "fromService": {
+            "type": "keyvalue",
+            "name": "taiz-education-isolated-demo-cache",
+            "property": "host"
+          }
+        },
+        {
+          "key": "TAIZ_JWT_SECRET",
+          "generateValue": true
+        },
+        {
+          "key": "TAIZ_MFA_ENCRYPTION_KEY",
+          "sync": false
+        },
+        {
+          "key": "TAIZ_REQUIRE_PRIVILEGED_MFA",
+          "value": "true"
+        },
+        {
+          "key": "TAIZ_ALLOW_DEMO_ACCOUNTS",
+          "value": "false"
+        },
+        {
+          "key": "TAIZ_ALLOWED_ORIGINS",
+          "value": "https://taiz-education-v2-platform-preview.onrender.com"
+        }
+      ]
+    },
+    {
+      "type": "keyvalue",
+      "name": "taiz-education-isolated-demo-cache",
+      "plan": "free",
+      "region": "frankfurt",
+      "ipAllowList": [],
+      "maxmemoryPolicy": "noeviction"
+    }
+  ],
+  "databases": [
+    {
+      "name": "taiz-education-isolated-demo-db",
+      "plan": "free",
+      "region": "frankfurt",
+      "databaseName": "taiz_education_isolated_demo_db",
+      "user": "taiz_education_isolated_demo_db_user",
+      "ipAllowList": []
+    }
+  ]
+}
