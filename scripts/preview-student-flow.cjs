@@ -38,6 +38,26 @@ async function run(request,timeout,passA,passB){
  check(Array.isArray(attendance)&&attendance.filter(r=>r.lesson_title_ar===room.title_ar&&r.status==='present').length===1,'Expected exactly one recorded presence for synthetic lesson');
  const foreignAttendance=await call('/attendance/register','GET',b.token);
  check(Array.isArray(foreignAttendance)&&!foreignAttendance.some(r=>r.lesson_title_ar===room.title_ar),'Foreign attendance visible');
+ // Verify the actual Redis-backed login admission via bounded synthetic requests.
+ // Only a nonexistent synthetic identity is used; no legitimate account is locked.
+ const rateUser='preview.rate-limit.nonexistent';
+ const ratePassword='synthetic-invalid-password';
+ async function rateAttempt(expected,username=rateUser){
+  const response=await request(BASE+'/auth/login',{
+   method:'POST',redirect:'error',signal:timeout(10000),
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({username,password:ratePassword})
+  });
+  check(response.status===expected,'Login admission expected '+expected+'; received '+response.status);
+  const body=await response.json();
+  check(body?.code===(expected===429?'LOGIN_RATE_LIMITED':'INVALID_CREDENTIALS'),'Unexpected login admission response');
+  if(expected===429)check(response.headers.get('Retry-After')==='60','Missing rate-limit retry interval');
+  passed++;
+ }
+ for(let i=0;i<12;i++)await rateAttempt(401);
+ await rateAttempt(429);
+ await rateAttempt(429);
+ await rateAttempt(401,'preview.rate-limit.other-nonexistent');
  return passed;
 }
 module.exports={run};
