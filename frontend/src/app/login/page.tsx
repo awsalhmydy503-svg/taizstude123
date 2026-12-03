@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [showPassword,setShowPassword]=useState(false);
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
+  const [roleCode, setRoleCode] = useState('student');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const demoEnabled = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
@@ -26,7 +27,7 @@ export default function LoginPage() {
         user: { role_code: string; full_name_ar: string };
       }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ username, password, mfaCode: mfaCode || null }),
+        body: JSON.stringify({ username, password, mfaCode: mfaCode || null, roleCode: username.trim() === 'demo.taiz' ? roleCode : null }),
       });
 
       localStorage.setItem('taiz_edu_token', res.access_token);
@@ -133,6 +134,12 @@ export default function LoginPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
+            {username.trim() === "demo.taiz" && <div>
+              <label htmlFor="demo-role" className="block text-xs font-bold text-slate-700 mb-1">البوابة التجريبية</label>
+              <select id="demo-role" value={roleCode} onChange={e=>setRoleCode(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                {Object.entries({student:"الطالب",guardian:"ولي الأمر",lecturer:"المعلم",school_principal:"مدير المدرسة",supervisor:"الموجه التربوي",district_director:"إدارة المديرية",governorate_admin:"مكتب التربية",central_ops:"إدارة التعليم الإلكتروني",exam_committee:"لجنة الاختبارات",noc_soc_engineer:"الدعم الفني"}).map(([code,label])=><option key={code} value={code}>{label}</option>)}
+              </select>
+            </div>}
             <button
               type="submit"
               disabled={busy}
