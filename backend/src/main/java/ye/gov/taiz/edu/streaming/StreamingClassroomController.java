@@ -280,7 +280,7 @@ public class StreamingClassroomController {
                 JOIN virtual_classrooms vc ON vc.id = ls.classroom_id
                 JOIN teachers t ON t.id=vc.lecturer_id JOIN users u ON u.id=t.user_id
                 WHERE ls.id = :id AND u.tenant_id=:tid
-                FOR UPDATE OF ls
+                FOR SHARE OF ls
                 """)
                 .setParameter("id", sessionId)
                 .setParameter("tid", principal.tenantId())

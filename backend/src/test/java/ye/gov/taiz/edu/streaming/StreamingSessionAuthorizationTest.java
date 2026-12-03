@@ -26,6 +26,8 @@ class StreamingSessionAuthorizationTest {
         assertThrows(TenantAccessException.class,()->c.startSession(session,p));
         assertThrows(TenantAccessException.class,()->c.endSession(session,p));
         verify(q,never()).executeUpdate();
+        verify(em,times(2)).createNativeQuery(contains("FOR UPDATE OF ls"));
+        verify(em,never()).createNativeQuery(contains("FOR SHARE OF ls"));
     }
 
     private TaizUserPrincipal principal(String role,UUID user,UUID tenant,UUID school){
@@ -66,6 +68,7 @@ class StreamingSessionAuthorizationTest {
         ReflectionTestUtils.setField(c,"em",em);
         assertThrows(TenantAccessException.class,()->c.joinLiveSession(session,false,principal("lecturer",user,tenant,school)));
         verify(q,never()).executeUpdate();
-        verify(em).createNativeQuery(contains("FOR UPDATE OF ls"));
+        verify(em).createNativeQuery(contains("FOR SHARE OF ls"));
+        verify(em,never()).createNativeQuery(contains("FOR UPDATE OF ls"));
     }
 }

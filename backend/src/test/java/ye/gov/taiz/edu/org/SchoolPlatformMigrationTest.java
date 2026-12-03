@@ -18,6 +18,62 @@ class SchoolPlatformMigrationTest {
     @Container
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
+    // Use an independent synthetic row and real PostgreSQL connections. NOWAIT
+    // verifies conflict behavior without an unbounded wait or timing assumptions.
+    @Test
+    void sharedJoinLocksPermitReadersAndExcludeSessionManager() throws Exception {
+        try(var setup=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+            var ddl=setup.createStatement()){
+            ddl.execute("CREATE TABLE streaming_lock_fixture (id int PRIMARY KEY, state text NOT NULL)");
+            try {
+                ddl.execute("INSERT INTO streaming_lock_fixture VALUES (1,'live')");
+                try(var first=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+                    var second=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+                    var manager=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());
+                    var a=first.createStatement();var b=second.createStatement();var m=manager.createStatement()){
+                    first.setAutoCommit(false);
+                    second.setAutoCommit(false);
+                    manager.setAutoCommit(false);
+                    try {
+                        try(var row=a.executeQuery("SELECT state FROM streaming_lock_fixture WHERE id=1 FOR SHARE NOWAIT")){
+                            assertTrue(row.next());
+                            assertEquals("live",row.getString(1));
+                        }
+                        try(var row=b.executeQuery("SELECT state FROM streaming_lock_fixture WHERE id=1 FOR SHARE NOWAIT")){
+                            assertTrue(row.next());
+                            assertEquals("live",row.getString(1));
+                        }
+                        var blocked=assertThrows(java.sql.SQLException.class,()->m.executeQuery(
+                            "SELECT state FROM streaming_lock_fixture WHERE id=1 FOR UPDATE NOWAIT"));
+                        assertEquals("55P03",blocked.getSQLState());
+                        manager.rollback();
+                        first.rollback();
+                        second.rollback();
+                        try(var row=m.executeQuery("SELECT state FROM streaming_lock_fixture WHERE id=1 FOR UPDATE NOWAIT")){
+                            assertTrue(row.next());
+                        }
+                        var blockedJoin=assertThrows(java.sql.SQLException.class,()->a.executeQuery(
+                            "SELECT state FROM streaming_lock_fixture WHERE id=1 FOR SHARE NOWAIT"));
+                        assertEquals("55P03",blockedJoin.getSQLState());
+                        first.rollback();
+                        assertEquals(1,m.executeUpdate("UPDATE streaming_lock_fixture SET state='ended' WHERE id=1"));
+                        manager.commit();
+                        try(var row=b.executeQuery("SELECT state FROM streaming_lock_fixture WHERE id=1 FOR SHARE NOWAIT")){
+                            assertTrue(row.next());
+                            assertEquals("ended",row.getString(1));
+                        }
+                    } finally {
+                        first.rollback();
+                        second.rollback();
+                        manager.rollback();
+                    }
+                }
+            } finally {
+                ddl.execute("DROP TABLE streaming_lock_fixture");
+            }
+        }
+    }
+
     @Test
     void upgradeFromV8BackfillsAndProvisionsNewSchoolsAtomically() {
         var source = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
