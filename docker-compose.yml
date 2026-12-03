@@ -60,6 +60,7 @@ services:
       TAIZ_JWT_SECRET: ${TAIZ_JWT_SECRET:?Set a unique JWT secret}
       TAIZ_MFA_ENCRYPTION_KEY: ${TAIZ_MFA_ENCRYPTION_KEY:-}
       TAIZ_REQUIRE_PRIVILEGED_MFA: ${TAIZ_REQUIRE_PRIVILEGED_MFA:-true}
+      TAIZ_ALLOWED_ORIGINS: "${TAIZ_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
     ports:
       - "8080:8080"
 
