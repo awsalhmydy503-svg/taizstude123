@@ -1,21 +1,42 @@
-# منصة التعليم الإلكتروني بمحافظة تعز — الإصدار النهائي الكامل (V1.0 Production & GitHub Ready)
-**الجهة المالكة:** مكتب التربية والتعليم بمحافظة تعز – الجمهورية اليمنية  
-**المرجع الهندسي:** وثيقة التصميم الهندسي والتشغيلي التأسيسية `SDD V2.0`
+# منصة التعليم الإلكتروني — مكتب التربية والتعليم تعز
 
----
+منظومة تعليمية وإدارية متكاملة لمكتب التربية والتعليم بمحافظة تعز (الجمهورية اليمنية)، تشمل بوابة المدرسة الرقمية (**SDD School Portal 1.0**) وبوابات المعلمين والطلاب والبث المباشر، وفق نموذج مجاني بالكامل (بدون رسوم دراسية أو اشتراكات) وبعزل منطقي مستقل لبيانات كل مدرسة مع الربط بالإدارة المركزية والمديرية.
 
-## مكونات المنظومة الكاملة
-1. **قاعدة البيانات والعزل (`database/migrations/V1..V8`)**: مخطط `PostgreSQL 16` الكامل (16 نطاقاً)، سياسات `Row-Level Security`، المديريات الـ 23، وكلمات مرور اختبارية مشفرة وموثقة بـ `BCrypt` (`TaizEdu@2026`).
-2. **الخلفية البرمجية (`backend/` — Java 21 / Spring Boot 3.3)**: المصادقة الموحدة `JWT + MFA`، العزل المؤسسي `TenantRlsAspect`، المدرسة الافتراضية والشُعب والجدول والحضور، الاختبارات المؤمّنة واستعادة الجلسات `Heartbeat`، ولي الأمر، التوجيه بالمحاور العشرة، مركز العمليات `NOC/SOC`، سجل التدقيق الأمني، ونقاط `Actuator / Prometheus`.
-3. **الواجهة الأمامية (`frontend/` — Next.js 14 / TypeScript / RTL)**: جميع البوابات العشر بالهوية الوزارية المعتمدة والشعار الرسمي الأصلي، مع لوحة إضافة المدارس وسجل التدقيق وعرض الحساب النشط.
-4. **تطبيق الهاتف (`mobile-flutter/`)**: نواة Android & iOS بوضع الإنترنت الضعيف (`48 kbps`) مفعّلاً افتراضياً.
-5. **البنية التشغيلية والمراقبة (`Docker + SSL + MediaMTX + Prometheus + Grafana`)**:
-   - التشغيل الأساسي: `docker compose up -d --build`
-   - التشغيل مع `HTTPS / SSL`: `docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build`
-   - إضافة المراقبة (`Prometheus :9090` + `Grafana :3001`): `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d`
-6. **الأتمتة والاختبارات والـ CI/CD**:
-   - سير عمل تلقائي على GitHub: `.github/workflows/ci-cd.yml`
-   - مشغّل مباشر لـ Windows بدون Docker: `scripts/start-windows-native.ps1`
-   - النسخ الاحتياطي والتحقق من الاستعادة: `scripts/backup-postgres.sh` و `scripts/verify-restore.sh`
-   - اختبارات الحمل (`k6` و Python): `loadtest/`
-   - سيناريو العرض التنفيذي ومعاينة فورية بدون خادم: `docs/EXECUTIVE_LAUNCH_CHECKLIST.md` و `docs/interactive-preview/taiz-elearning-platform.html`
+## روابط التشغيل اليومي (الواجهة الأمامية)
+
+| الخدمة / البوابة | الوصف | الرابط المباشر |
+| --- | --- | --- |
+| الصفحة الرئيسية والدخول الموحد | نقطة الدخول الأساسية لجميع الحسابات على Vercel | https://frontend-aws-041c.vercel.app |
+| قاعة البث المباشر (بوابة المعلم) | إدارة الحصص، بدء البث بالكاميرا أو الشاشة، ومتابعة الحضور | https://frontend-aws-041c.vercel.app/dashboard/studio |
+| بوابة الطالب (مشاهدة الحصص) | متابعة البث المباشر، وضع الصوت فقط، وتسجيل الحضور الآلي | https://frontend-aws-041c.vercel.app/dashboard/student |
+
+## روابط الإدارة السحابية والخوادم التقنية
+
+| الخدمة التقنية | الوصف | الرابط المباشر |
+| --- | --- | --- |
+| لوحة إدارة الواجهة والنشر (Vercel) | متابعة عمليات البناء والنشر التلقائي للواجهة الأمامية | https://vercel.com/aws-041c/frontend |
+| الخادم الخلفي (Spring Boot API) | واجهة البرمجة الخلفية المستضافة على Render | https://taiz-edu-api.onrender.com |
+| لوحة إدارة الخادم وقاعدة البيانات (Render) | إدارة خدمة Spring Boot وقاعدة بيانات PostgreSQL | https://dashboard.render.com |
+| مستودع الكود المصدري (GitHub) | المستودع الرئيسي للواجهة الأمامية والخلفية | https://github.com/awsalhmydy503-svg/taizstude123 |
+| خدمة البث المباشر للفيديو والصوت | محرك نقل الفيديو والصوت المباشر عبر المتصفح (WebRTC) | https://vdo.ninja |
+
+> **ملاحظة تقنية حول قاعدة البيانات:** تُستضاف قاعدة بيانات PostgreSQL سحابياً داخل منصة Render وتُدار حصراً من خلال لوحة تحكم Render عبر رابط الاتصال الداخلي الآمن (`SPRING_DATASOURCE_URL`)، ولا تملك رابط تصفح عام مباشر حفاظاً على أمن البيانات.
+
+## البنية التقنية
+
+- **الواجهة الأمامية (Frontend):** Next.js بواجهة عربية كاملة (RTL) وخطوط `Alexandria` و`IBM Plex Sans Arabic`، مع نشر تلقائي على Vercel من الفرع `main`.
+- **الخادم الخلفي (Backend):** Spring Boot (Java 21 / Maven) مع مصادقة JWT.
+- **قاعدة البيانات:** PostgreSQL 16.
+- **البث المباشر:** WebRTC عبر `VDO.Ninja` مع دعم وضع النطاق الترددي المنخفض (Low-Bandwidth Mode).
+
+## وحدات بوابة المدرسة (SDD School Portal 1.0)
+
+تتكون بوابة المدرسة من 18 وحدة رئيسية موثّقة بالتفصيل في [`docs/SDD_SCHOOL_PORTAL_1.0.md`](docs/SDD_SCHOOL_PORTAL_1.0.md) ومعرّفة برمجياً في [`frontend/src/config/schoolPortalModules.ts`](frontend/src/config/schoolPortalModules.ts).
+
+## الملفات المضافة في هذا التحديث
+
+- `README.md`: الدليل الرئيسي للمستودع وروابط التشغيل والإدارة السحابية.
+- `docs/SERVICES_AND_INFRASTRUCTURE.md`: دليل روابط الخدمات والبنية التحتية السحابية.
+- `docs/SDD_SCHOOL_PORTAL_1.0.md`: المخطط التصميمي والتشغيلي المعتمد لبوابة المدرسة (18 وحدة).
+- `frontend/src/config/schoolPortalModules.ts`: تعريف وحدات بوابة المدرسة الـ 18 وروابط المنصة للاستخدام المباشر في Next.js.
+- `frontend/.env.example` و `backend/.env.example`: قوالب متغيرات البيئة للربط بين Vercel وRender وVDO.Ninja.
