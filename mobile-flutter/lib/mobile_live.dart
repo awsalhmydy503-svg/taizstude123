@@ -75,6 +75,7 @@ class _MobileLiveState extends State<MobileLive>{
    final media=classroomMediaUri(joined['room_code'].toString(),teacher:widget.teacher,lowBandwidth:low,rear:rear);
    if(!mounted)return;
    await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>_MediaScreen(uri:media,teacher:widget.teacher,title:joined['title_ar']?.toString()??'الحصة',attendance:joined['attendance_recorded']==true)));
+   if(mounted){setState(()=>busy=false);await refresh();}
   }catch(e){if(mounted)setState(()=>error=e is FormatException?e.message:'تعذر فتح القاعة؛ تحقق من الاتصال وحالة الجلسة');}
   finally{if(mounted)setState(()=>busy=false);}
  }
@@ -137,7 +138,7 @@ class _MediaScreenState extends State<_MediaScreen> with WidgetsBindingObserver{
    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
    await controller.setBackgroundColor(const Color(0xFF071E3D));
    await controller.setNavigationDelegate(NavigationDelegate(
-    onNavigationRequest:(r)=>trustedMediaUri(Uri.tryParse(r.url))?NavigationDecision.navigate:NavigationDecision.prevent,
+    onNavigationRequest:(r)=>(closed&&r.url=='about:blank')||(!closed&&trustedMediaUri(Uri.tryParse(r.url)))?NavigationDecision.navigate:NavigationDecision.prevent,
     onWebResourceError:(e){if(mounted&&!closed&&e.isForMainFrame==true)setState(()=>error='تعذر فتح مشغل الفيديو؛ أعد المحاولة');},
    ));
    if(!mounted||closed)return;
@@ -151,6 +152,6 @@ class _MediaScreenState extends State<_MediaScreen> with WidgetsBindingObserver{
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.title),actions:[IconButton(tooltip:'إغلاق الفيديو',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded))]),body:Column(children:[
   Padding(padding:const EdgeInsets.all(10),child:Text(widget.teacher?'اختر الكاميرا والميكروفون واضغط بدء المشاركة داخل النافذة. لا يكفي ظهور المعاينة لإثبات وصول البث.':widget.attendance?'تم تأكيد الحضور في سجل المدرسة.':'لم يؤكد الخادم تسجيل الحضور.')),
   if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!)),
-  Expanded(child:ready&&!closed?WebViewWidget(controller:controller):const Center(child:CircularProgressIndicator())),
+  Expanded(child:ready&&!closed?WebViewWidget(controller:controller):error!=null?Center(child:FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('العودة وإعادة المحاولة'))):const Center(child:CircularProgressIndicator())),
  ]));
 }
