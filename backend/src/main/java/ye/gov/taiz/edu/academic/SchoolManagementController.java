@@ -56,7 +56,10 @@ public class SchoolManagementController {
             WHERE sub.tenant_id=? ORDER BY g.sort_order,sub.name_ar
             """,p.tenantId());
         var teachers=db.queryForList("""
-            SELECT t.id,t.employee_number,t.specialization,u.full_name_ar,u.account_status
+            SELECT t.id,t.employee_number,t.specialization,u.full_name_ar,u.account_status,
+              (u.account_status='active' AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                WHERE ur.user_id=u.id AND r.code='lecturer' AND ur.scope_type='school' AND ur.scope_id=t.school_id
+                AND ur.valid_from<=NOW() AND (ur.valid_until IS NULL OR ur.valid_until>NOW()))) AS eligible_for_assignment
             FROM teachers t JOIN users u ON u.id=t.user_id AND u.school_id=t.school_id
             WHERE t.school_id=? AND u.tenant_id=? ORDER BY u.full_name_ar,t.id
             """,sid,p.tenantId());
@@ -70,7 +73,12 @@ public class SchoolManagementController {
             WHERE st.school_id=? AND u.tenant_id=? ORDER BY u.full_name_ar,st.id
             """,sid,p.tenantId());
         var courses=db.queryForList("""
-            SELECT c.id,c.title_ar,c.class_section_id,cs.section_name,g.name_ar AS grade_name,
+            SELECT c.id,c.title_ar,c.class_section_id,c.subject_id,cs.section_name,g.name_ar AS grade_name,
+              (SELECT COUNT(*) FROM teacher_assignments ta JOIN teachers t ON t.id=ta.teacher_id AND t.school_id=c.school_id
+                JOIN users u ON u.id=t.user_id AND u.school_id=t.school_id AND u.tenant_id=ay.tenant_id AND u.account_status='active'
+                WHERE ta.course_id=c.id AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                  WHERE ur.user_id=u.id AND r.code='lecturer' AND ur.scope_type='school' AND ur.scope_id=t.school_id
+                    AND ur.valid_from<=NOW() AND (ur.valid_until IS NULL OR ur.valid_until>NOW()))) AS eligible_teacher_count,
               COALESCE((SELECT string_agg(u.full_name_ar,'، ' ORDER BY u.full_name_ar)
                 FROM teacher_assignments ta JOIN teachers t ON t.id=ta.teacher_id AND t.school_id=c.school_id
                 JOIN users u ON u.id=t.user_id AND u.school_id=t.school_id AND u.tenant_id=ay.tenant_id

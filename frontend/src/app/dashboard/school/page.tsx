@@ -63,6 +63,7 @@ function validSection(overview:AcademicOverview|null,grade:string,name:string){
 export default function SchoolPortalPage() {
   const [requests, setRequests] = useState<EnrollmentReq[]>([]);
   const [overview, setOverview] = useState<AcademicOverview | null>(null);
+  const [managementRevision,setManagementRevision]=useState(0);
   const [attendance, setAttendance] = useState<AttendanceItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [error,setError]=useState<string|null>(null);
@@ -75,7 +76,7 @@ export default function SchoolPortalPage() {
   async function loadAll() {
     const version=++loadVersion.current;
     loadLock.current=true;setLoading(true);setError(null);
-    setRequests([]);setOverview(null);setAttendance([]);
+    setRequests([]);setAttendance([]);
     try {
       const [reqs, ov, att] = await Promise.all([
         apiFetch<EnrollmentReq[]>('/enrollment-requests',{cache:'no-store'}),
@@ -87,7 +88,7 @@ export default function SchoolPortalPage() {
       setOverview(ov);
       setAttendance(att);return true;
     } catch (err: unknown) {
-      if(version===loadVersion.current)setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المدرسة');
+      if(version===loadVersion.current){setOverview(null);setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المدرسة');}
       return false;
     } finally {
       if(version===loadVersion.current){loadLock.current=false;setLoading(false);}
@@ -117,7 +118,7 @@ export default function SchoolPortalPage() {
         }),
       });
       setMsg(res.message_ar);
-      await loadAll();
+      setManagementRevision(v=>v+1);await loadAll();
     } catch (err: unknown) {
       await loadAll();
       setError((err instanceof Error ? err.message : 'فشل تنفيذ الإجراء')+' — تحقق من حالة الطلب قبل إعادة المحاولة.');
@@ -134,7 +135,7 @@ export default function SchoolPortalPage() {
         body: JSON.stringify({ gradeCode: newGradeCode, sectionName: newSectionName.trim() }),
       });
       setMsg(res.message_ar);
-      await loadAll();
+      setManagementRevision(v=>v+1);await loadAll();
     } catch (err: unknown) {
       await loadAll();
       setError((err instanceof Error ? err.message : 'تعذر إنشاء الشعبة')+' — تحقق من القائمة قبل إعادة المحاولة.');
@@ -182,7 +183,7 @@ export default function SchoolPortalPage() {
         )}
 
         <SchoolWorkspace />
-        <div id="school-management"><SchoolManagement /></div>
+        <SchoolManagement revision={managementRevision} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />
 
         {/* School Sections & Daily Bell Schedule */}
         <section id="school-sections" className="grid gap-6">
@@ -231,7 +232,7 @@ export default function SchoolPortalPage() {
 
         </section>
 
-        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
+        <div>{overview?<SchoolTimetable refreshing={busy||loading} sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />:<p id="school-timetable" className="teds-panel p-4">الجدول الدراسي غير متاح حتى تحميل بيانات المدرسة.</p>}</div>
 
         {/* Live School Attendance Register */}
         <section id="school-attendance" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
