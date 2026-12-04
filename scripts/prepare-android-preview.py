@@ -15,9 +15,13 @@ def prepare(path):
     app.set(attr("label"), "رؤية تعز - نسخة معاينة")
     app.set(attr("allowBackup"), "false")
     app.set(attr("usesCleartextTraffic"), "false")
-    if not any(p.get(attr("name")) == "android.permission.INTERNET" for p in root.findall("uses-permission")):
-        permission = ET.Element("uses-permission", {attr("name"): "android.permission.INTERNET"})
-        root.insert(0, permission)
+    for name in ("INTERNET", "CAMERA", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"):
+        full_name = "android.permission." + name
+        if not any(p.get(attr("name")) == full_name for p in root.findall("uses-permission")):
+            root.insert(0, ET.Element("uses-permission", {attr("name"): full_name}))
+    for name in ("android.hardware.camera", "android.hardware.microphone"):
+        if not any(p.get(attr("name")) == name for p in root.findall("uses-feature")):
+            root.insert(0, ET.Element("uses-feature", {attr("name"): name, attr("required"): "false"}))
     tree.write(path, encoding="utf-8", xml_declaration=True)
 if __name__ == "__main__":
     prepare(Path(sys.argv[1]))

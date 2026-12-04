@@ -202,11 +202,11 @@ class SchoolPlatformMigrationTest {
             """,principal.schoolId());
         assertFalse(assigned.isEmpty());
         var item=assigned.getFirst();
-        var payload=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload((UUID)item.get("class_section_id"),(UUID)item.get("course_id"),(UUID)item.get("teacher_id"),"thursday",8,"20:00","20:45");
+        var payload=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload((UUID)item.get("class_section_id"),(UUID)item.get("course_id"),(UUID)item.get("teacher_id"),"thursday",7,"20:00","20:45");
         var created=tx.execute(status->timetable.create(principal,payload));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM timetable_slots WHERE id=? AND school_id=?",Integer.class,created.get("id"),principal.schoolId()));
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->timetable.create(principal,payload)));
-        var overlap=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",7,"20:30","21:00");
+        var overlap=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",6,"20:30","21:00");
         assertThrows(IllegalArgumentException.class,()->tx.execute(status->timetable.create(principal,overlap)));
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->timetable.create(other,payload)));
         var invalid=new ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload(payload.classSectionId(),payload.courseId(),payload.teacherId(),"thursday",7,"25:00","26:00");

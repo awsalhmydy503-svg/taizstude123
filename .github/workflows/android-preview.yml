@@ -29,6 +29,8 @@ jobs:
           test ! -d mobile-flutter/android
           cp -a "$RUNNER_TEMP/taiz_android_scaffold/android" mobile-flutter/android
           python3 scripts/prepare-android-preview.py mobile-flutter/android/app/src/main/AndroidManifest.xml
+      - name: Prepare bundled Arabic typography
+        run: bash scripts/prepare-mobile-fonts.sh
       - name: Resolve dependencies and test
         working-directory: mobile-flutter
         run: |
@@ -51,13 +53,19 @@ jobs:
       - name: Build debug preview (no API configured)
         working-directory: mobile-flutter
         run: bash ../scripts/retry-dependency-download.sh flutter build apk --debug
+      - name: Build connected isolated demo APK
+        working-directory: mobile-flutter
+        run: |
+          mkdir -p ../apk-evidence
+          cp build/app/outputs/flutter-apk/app-debug.apk ../apk-evidence/taiz-ui-preview-debug.apk
+          bash ../scripts/retry-dependency-download.sh flutter build apk --debug --dart-define=TAIZ_API_BASE=https://taiz-education-v2-api-preview.onrender.com/api/v1
       - name: Save checksum and label
         shell: bash
         run: |
           mkdir -p apk-evidence
-          cp mobile-flutter/build/app/outputs/flutter-apk/app-debug.apk apk-evidence/taiz-ui-preview-debug.apk
-          (cd apk-evidence && sha256sum taiz-ui-preview-debug.apk > SHA256SUMS)
-          printf '%s\n' 'DEBUG UI PREVIEW ONLY. No API configured. Not a production-signed release. No student data.' > apk-evidence/README.txt
+          cp mobile-flutter/build/app/outputs/flutter-apk/app-debug.apk apk-evidence/taiz-connected-demo-debug.apk
+          (cd apk-evidence && sha256sum *.apk > SHA256SUMS)
+          printf '%s\n' 'taiz-ui-preview-debug.apk: UI preview without API.' 'taiz-connected-demo-debug.apk: isolated demo API only; use demo accounts, never production credentials or real student data.' 'Both are debug-signed test packages, not production releases.' > apk-evidence/README.txt
       - uses: actions/upload-artifact@v4
         with:
           name: taiz-android-ui-preview
