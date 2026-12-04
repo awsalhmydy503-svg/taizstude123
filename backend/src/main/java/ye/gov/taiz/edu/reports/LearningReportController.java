@@ -14,10 +14,7 @@ import java.util.*;
 public class LearningReportController {
     private final JdbcTemplate db;
     public LearningReportController(JdbcTemplate db){this.db=db;}
-    @GetMapping("/schools")
-    @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR','SUPERVISOR','SCHOOL_PRINCIPAL')")
-    @Transactional(readOnly=true)
-    public Map<String,Object> schools(@AuthenticationPrincipal TaizUserPrincipal p){
+    private String requireReportScope(TaizUserPrincipal p){
         if(p==null||p.tenantId()==null||p.roleCode()==null||!Set.of("governorate_admin","central_ops","district_director","supervisor","school_principal").contains(p.roleCode()))
             throw new TenantAccessException("غير مصرح بالتقارير");
         String role=p.roleCode();
@@ -33,6 +30,69 @@ public class LearningReportController {
                   OR (r.code='school_principal' AND u.school_id=CAST(? AS uuid) AND ur.scope_type='school' AND ur.scope_id=u.school_id)))
             """,Boolean.class,p.userId(),p.tenantId(),role,p.districtId(),p.schoolId())))
             throw new TenantAccessException("صلاحية التقارير غير نشطة");
+        return role;
+    }
+
+    @GetMapping("/attendance")
+    @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR','SUPERVISOR','SCHOOL_PRINCIPAL')")
+    @Transactional(readOnly=true)
+    public Map<String,Object> attendance(@AuthenticationPrincipal TaizUserPrincipal p,
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to){
+        String role=requireReportScope(p);
+        if(from==null||to==null||to.isBefore(from)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>30)
+            throw new IllegalArgumentException("حدد فترة صحيحة لا تتجاوز 31 يوماً");
+        var zone=java.time.ZoneId.of("Asia/Aden");
+        if(to.isAfter(java.time.LocalDate.now(zone)))
+            throw new IllegalArgumentException("لا يمكن طلب تقرير حضور عن تاريخ مستقبلي");
+        var start=from.atStartOfDay(zone).toOffsetDateTime();
+        var end=to.plusDays(1).atStartOfDay(zone).toOffsetDateTime();
+        var rows=db.queryForList("""
+            WITH scoped AS (
+              SELECT s.id,s.name_ar,d.name_ar AS district_name
+              FROM schools s JOIN districts d ON d.id=s.district_id AND d.tenant_id=s.tenant_id AND d.is_active
+              WHERE s.tenant_id=? AND s.status='active' AND
+                (? IN ('governorate_admin','central_ops')
+                 OR (?='district_director' AND s.district_id=CAST(? AS uuid))
+                 OR (?='school_principal' AND s.id=CAST(? AS uuid))
+                 OR (?='supervisor' AND s.district_id=CAST(? AS uuid) AND EXISTS(
+                   SELECT 1 FROM supervisor_assignments sa JOIN supervisors sup ON sup.id=sa.supervisor_id
+                   WHERE sa.school_id=s.id AND sup.user_id=?)))
+            ), sessions AS (
+              SELECT ls.id,vc.school_id,vc.class_section_id,
+                     (ls.scheduled_start AT TIME ZONE 'Asia/Aden')::date AS day
+              FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
+              JOIN scoped s ON s.id=vc.school_id
+              JOIN courses c ON c.id=vc.course_id AND c.school_id=s.id AND c.class_section_id=vc.class_section_id
+              JOIN class_sections cs ON cs.id=vc.class_section_id AND cs.school_id=s.id AND cs.academic_year_id=c.academic_year_id
+              JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.tenant_id=?
+              WHERE vc.room_scope='school' AND ls.session_status='ended'
+                AND ls.scheduled_start>=? AND ls.scheduled_start<?
+            ), counts AS (
+              SELECT se.id,COUNT(ar.student_id) AS records,
+                     COUNT(*) FILTER(WHERE ar.status::text='present') AS present,
+                     COUNT(*) FILTER(WHERE ar.status::text='late') AS late,
+                     COUNT(*) FILTER(WHERE ar.status::text='absent') AS absent,
+                     COUNT(*) FILTER(WHERE ar.status::text='excused') AS excused
+              FROM sessions se LEFT JOIN attendance_records ar ON ar.session_id=se.id AND ar.school_id=se.school_id
+                AND EXISTS(SELECT 1 FROM students st WHERE st.id=ar.student_id AND st.school_id=se.school_id)
+              GROUP BY se.id
+            )
+            SELECT s.id AS school_id,s.name_ar AS school_name,s.district_name,se.day::text AS day,
+                   COUNT(*) AS ended_lessons,SUM(c.records) AS recorded,SUM(c.present) AS present,
+                   SUM(c.late) AS late,SUM(c.absent) AS absent,SUM(c.excused) AS excused
+            FROM sessions se JOIN scoped s ON s.id=se.school_id JOIN counts c ON c.id=se.id
+            GROUP BY s.id,s.name_ar,s.district_name,se.day ORDER BY se.day,s.district_name,s.name_ar,s.id
+            """,p.tenantId(),role,role,p.districtId(),role,p.schoolId(),role,p.districtId(),p.userId(),p.tenantId(),start,end);
+        return Map.of("from",from.toString(),"to",to.toString(),"rows",rows,"scope",role,
+            "generated_at",java.time.Instant.now().toString());
+    }
+
+    @GetMapping("/schools")
+    @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR','SUPERVISOR','SCHOOL_PRINCIPAL')")
+    @Transactional(readOnly=true)
+    public Map<String,Object> schools(@AuthenticationPrincipal TaizUserPrincipal p){
+        String role=requireReportScope(p);
         var years=db.queryForList("SELECT id,code,name_ar FROM academic_years WHERE tenant_id=? AND is_current",p.tenantId());
         if(years.size()!=1)throw new IllegalArgumentException("يجب تحديد عام دراسي حالي واحد");
         var year=years.getFirst();

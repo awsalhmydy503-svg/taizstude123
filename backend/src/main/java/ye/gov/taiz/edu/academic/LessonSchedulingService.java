@@ -21,6 +21,9 @@ public class LessonSchedulingService {
     public Map<String,Object> schedule(TaizUserPrincipal p,UUID slot,LocalDate date){
         UUID sid=management.scope(p,true);
         if(date==null)throw new IllegalArgumentException("حدد تاريخ الحصة");
+        // Same lock as timetable creation: avoid concurrent overlapping sessions.
+        if(db.queryForList("SELECT id FROM schools WHERE id=? AND tenant_id=? FOR UPDATE",sid,p.tenantId()).isEmpty())
+            throw new IllegalArgumentException("المدرسة خارج نطاق صلاحيتك");
         var rows=db.queryForList("""
             SELECT ts.id,ts.class_section_id,ts.course_id,ts.teacher_id,ts.day_of_week,ts.start_time,ts.end_time,c.title_ar
             FROM timetable_slots ts
@@ -49,7 +52,7 @@ public class LessonSchedulingService {
         }catch(DateTimeException e){throw new IllegalArgumentException("توقيت الحصة غير صالح");}
         if(!start.isBefore(end))throw new IllegalArgumentException("توقيت الحصة غير صالح");
         var existing=db.queryForList("SELECT id AS session_id,session_status FROM live_sessions WHERE timetable_slot_id=? AND lesson_date=?",slot,date);
-        if(!existing.isEmpty())return Map.of("session_id",existing.getFirst().get("session_id"),"session_status",existing.getFirst().get("session_status"),"message_ar","توجد جلسة لهذا الموعد مسبقاً");
+        if(!existing.isEmpty())return Map.of("session_id",existing.getFirst().get("session_id"),"session_status",existing.getFirst().get("session_status"),"created",false,"message_ar","توجد جلسة لهذا الموعد مسبقاً");
         if(!start.isAfter(OffsetDateTime.now(ZONE)))throw new IllegalArgumentException("اختر موعداً مستقبلياً");
         if(Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
@@ -68,6 +71,6 @@ public class LessonSchedulingService {
             VALUES (?,?,?,?,'scheduled',?,?)
             """,session,room,start,end,slot,date);
         audit.log(p.userId(),p.tenantId(),sid,"TIMETABLE_SESSION_SCHEDULED","live_sessions",session,"{}",null);
-        return Map.of("session_id",session,"session_status","scheduled","message_ar","تمت جدولة الحصة؛ ستظهر للمعلم والطلاب المخولين");
+        return Map.of("session_id",session,"session_status","scheduled","created",true,"message_ar","تمت جدولة الحصة؛ ستظهر للمعلم والطلاب المخولين");
     }
 }

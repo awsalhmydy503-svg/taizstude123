@@ -39,7 +39,7 @@ export default function GuardianPortalPage() {
     let active=true;
     setLoadState('loading');setLoadError(null);setChildren([]);
     apiFetch<ChildProfile[]>('/guardians/my-children',{cache:'no-store'})
-      .then(data=>{if(active){setChildren(data);setSelectedId(prev=>findChild(data,prev)?.student_id??null);setLoadState('ready');}})
+      .then(data=>{if(active){setChildren(data);setSelectedId(prev=>findChild(data,prev)?.student_id??(data.length===1?data[0].student_id:null));setLoadState('ready');}})
       .catch(err=>{if(active){setChildren([]);setSelectedId(null);setLoadError(err instanceof Error?err.message:'تعذر عرض بيانات الأبناء');setLoadState('error');}});
     return ()=>{active=false;};
   }, [revision]);
@@ -61,13 +61,16 @@ export default function GuardianPortalPage() {
   }
 
   const activeChild = loadState==='ready'?findChild(children,selectedId):undefined;
+  const homeworkCounts = activeChild ? ['open','overdue','submitted','graded'].map(status=>activeChild.homework.filter(h=>h.status===status).length) : [];
+  const [homeworkFilter,setHomeworkFilter]=useState('all');
+  const shownHomework=activeChild?.homework.filter(h=>homeworkFilter==='all'||h.status===homeworkFilter)||[];
 
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard"><WorkspaceNav title="متابعة أبنائي" items={[["#workspace-overview","نظرة عامة"],["#guardian-children","الأبناء وتقاريرهم"],["#guardian-link","طلب ربط ابن أو ابنة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
-          <span className="text-xs font-bold text-[#E8C95A]">الفصل 11 • بوابة ولي الأمر والمتابعة الأسرية الموثقة</span>
+          <span className="text-xs font-bold text-[#E8C95A]">بوابة ولي الأمر • المتابعة الأسرية الموثقة</span>
           <h2 className="text-2xl font-extrabold mt-1">متابعة الأبناء المرتبطين والموثقين لدى مدارسهم</h2>
         </div>
 
@@ -89,7 +92,7 @@ export default function GuardianPortalPage() {
             <button type="button"
               key={ch.student_id}
               aria-pressed={selectedId===ch.student_id}
-              onClick={() => setSelectedId(ch.student_id)}
+              onClick={() => {setSelectedId(ch.student_id);setHomeworkFilter('all');}}
               className={`w-full text-right p-5 rounded-xl border-2 transition ${
                 selectedId === ch.student_id
                   ? 'bg-[#0B2D5B]/5 border-[#0B2D5B] shadow-md'
@@ -119,17 +122,17 @@ export default function GuardianPortalPage() {
               التقرير الأكاديمي والحضور: {activeChild.full_name_ar}
             </h3>
             <div className="grid md:grid-cols-3 gap-4 text-center">
-              <div className="p-4 rounded-xl bg-slate-50 border">
+              <div className="teds-kpi-card">
                 <div className="text-xs text-slate-500">الحصص المسجلة بحالة حاضر (العام الحالي)</div>
                 <div className="text-2xl font-extrabold text-[#168578] mt-1">{activeChild.attended_lessons_count} حصة</div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 border">
+              <div className="teds-kpi-card">
                 <div className="text-xs text-slate-500">المدرسة والصف</div>
                 <div className="text-sm font-extrabold text-[#0B2D5B] mt-2">
                   {activeChild.school_name_ar} — {activeChild.grade_name_ar}
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 border">
+              <div className="teds-kpi-card">
                 <div className="text-xs text-slate-500">النتائج المنشورة المعروضة</div>
                 <div className="text-2xl font-extrabold text-[#0B2D5B] mt-1">{activeChild.published_grades.length}</div>
               </div>
@@ -162,9 +165,11 @@ export default function GuardianPortalPage() {
                 </tbody>
               </table>
             </div>
-            <h4 className="font-bold text-[#0B2D5B]">الواجبات المنزلية — العام الحالي</h4>
-            <div className="space-y-2">{activeChild.homework.map((h,i)=><article key={i} className="border rounded-lg p-3 text-sm"><strong>{h.title} — {h.subject}</strong><p>{({graded:'تم التصحيح',submitted:'تم التسليم',overdue:'انتهى الموعد دون تسليم',open:'متاح للتسليم'} as Record<string,string>)[h.status]}{h.score!==null?' • '+h.score+' / '+h.max_score:''}</p>{h.feedback&&<p className="text-slate-600">ملاحظات المعلم: {h.feedback}</p>}</article>)}{!activeChild.homework.length&&<p className="text-sm text-slate-600">لا توجد واجبات معروضة.</p>}</div>
-            <h4 className="font-bold text-[#0B2D5B]">نتائج التدريبات (غير رسمية)</h4>
+            <h4 className="teds-workspace-section-title">الواجبات المنزلية — العام الحالي</h4>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" aria-label="حالات الواجبات">{[["open","متاحة للتسليم"],["overdue","متأخرة"],["submitted","بانتظار التصحيح"],["graded","مصححة"]].map(([status,label],i)=><button type="button" key={status} aria-pressed={homeworkFilter===status} onClick={()=>setHomeworkFilter(v=>v===status?"all":status)} className={"teds-kpi-card text-right "+(homeworkFilter===status?"ring-2 ring-[#0B2D5B]":"")}><div className="teds-kpi-value">{homeworkCounts[i]}</div><div className="teds-kpi-label">{label}</div></button>)}</div>
+            <div className="flex justify-between items-center text-sm"><span>الواجبات المعروضة: {shownHomework.length}</span><button type="button" className="font-bold underline text-[#0B2D5B]" onClick={()=>setHomeworkFilter("all")}>عرض الكل</button></div>
+            <div className="space-y-2">{shownHomework.map((h,i)=><article key={i} className="border rounded-lg p-3 text-sm"><strong>{h.title} — {h.subject}</strong><p>{({graded:'تم التصحيح',submitted:'تم التسليم',overdue:'انتهى الموعد دون تسليم',open:'متاح للتسليم'} as Record<string,string>)[h.status]}{h.score!==null?' • '+h.score+' / '+h.max_score:''}</p>{h.feedback&&<p className="text-slate-600">ملاحظات المعلم: {h.feedback}</p>}</article>)}{!shownHomework.length&&<p className="text-sm text-slate-600">لا توجد واجبات مطابقة للتصفية.</p>}</div>
+            <h4 className="teds-workspace-section-title">نتائج التدريبات (غير رسمية)</h4>
             {activeChild.practice.map((p,i)=><div key={i} className="border rounded-lg p-3 text-sm">{p.title} — {p.subject}: {p.score} / {p.total}</div>)}{!activeChild.practice.length&&<p className="text-sm text-slate-600">لا توجد محاولات تدريب معروضة.</p>}
           </section>
         )}

@@ -201,6 +201,12 @@ public class AcademicController {
         ));
     }
 
+    @GetMapping("/my-timetable")
+    @PreAuthorize("hasAnyRole('STUDENT','LECTURER')")
+    public List<Map<String,Object>> myTimetable(@AuthenticationPrincipal TaizUserPrincipal principal){
+        return timetableService.myTimetable(principal);
+    }
+
     @PostMapping("/timetable")
     @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
     @Transactional
@@ -208,6 +214,59 @@ public class AcademicController {
             @Valid @RequestBody CreateTimetableSlotPayload payload,
             @AuthenticationPrincipal TaizUserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(timetableService.create(principal,payload));
+    }
+
+    public record ScheduleWeek(@NotNull UUID classSectionId,@NotNull java.time.LocalDate weekStart){}
+    @PostMapping("/timetable/schedule-week")
+    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    public Map<String,Object> scheduleWeek(@Valid @RequestBody ScheduleWeek req,
+            @AuthenticationPrincipal TaizUserPrincipal principal){
+        UUID schoolId=management.scope(principal,true);
+        var first=req.weekStart();
+        if(first.getDayOfWeek()!=java.time.DayOfWeek.SATURDAY)
+            throw new IllegalArgumentException("اختر يوم السبت لبداية الأسبوع الدراسي");
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Aden"));
+        if(first.plusDays(5).isBefore(today)||first.isAfter(today.plusDays(90)))
+            throw new IllegalArgumentException("اختر الأسبوع الحالي أو أسبوعاً خلال التسعين يوماً المقبلة");
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows=em.createNativeQuery("""
+            SELECT ts.id,ts.day_of_week,ts.period_number,c.title_ar
+            FROM timetable_slots ts
+            JOIN class_sections cs ON cs.id=ts.class_section_id AND cs.school_id=ts.school_id
+            JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current
+            JOIN schools s ON s.id=cs.school_id AND s.tenant_id=ay.tenant_id
+            JOIN courses c ON c.id=ts.course_id AND c.school_id=s.id
+                AND c.class_section_id=cs.id AND c.academic_year_id=ay.id
+            WHERE s.id=:sid AND s.tenant_id=:tid AND cs.id=:section
+            ORDER BY CASE ts.day_of_week WHEN 'saturday' THEN 1 WHEN 'sunday' THEN 2
+                WHEN 'monday' THEN 3 WHEN 'tuesday' THEN 4 WHEN 'wednesday' THEN 5
+                WHEN 'thursday' THEN 6 ELSE 7 END,ts.period_number
+            """).setParameter("sid",schoolId).setParameter("tid",principal.tenantId())
+              .setParameter("section",req.classSectionId()).setMaxResults(49).getResultList();
+        if(rows.isEmpty())throw new IllegalArgumentException("لا توجد حصص أسبوعية متاحة لهذه الشعبة");
+        if(rows.size()>48)throw new IllegalArgumentException("يتجاوز الجدول الحد المتوقع؛ راجع الإدارة");
+        List<String> days=List.of("saturday","sunday","monday","tuesday","wednesday","thursday");
+        List<Map<String,Object>> outcomes=new ArrayList<>();
+        int created=0,existing=0,failed=0;
+        for(var row:rows){
+            int offset=days.indexOf(row[1]);
+            if(offset<0){failed++;outcomes.add(Map.of("slot_id",row[0],"status","failed","message_ar","يوم الحصة غير صالح"));continue;}
+            var date=first.plusDays(offset);
+            var item=new LinkedHashMap<String,Object>();
+            item.put("slot_id",row[0]);item.put("date",date.toString());
+            item.put("period_number",row[2]);item.put("course_title_ar",row[3]);
+            try{
+                var result=scheduling.schedule(principal,(UUID)row[0],date);
+                boolean isNew=Boolean.TRUE.equals(result.get("created"));
+                if(isNew)created++;else existing++;
+                item.put("status",isNew?"created":"existing");
+                item.put("message_ar",result.get("message_ar"));
+            }catch(IllegalArgumentException e){
+                failed++;item.put("status","failed");item.put("message_ar",e.getMessage());
+            }
+            outcomes.add(item);
+        }
+        return Map.of("created",created,"existing",existing,"failed",failed,"outcomes",outcomes);
     }
 
     public record ScheduleLesson(@NotNull java.time.LocalDate date){}
