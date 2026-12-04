@@ -37,7 +37,8 @@ public class LearningReportController {
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR','SUPERVISOR','SCHOOL_PRINCIPAL')")
     @Transactional(readOnly=true)
     public Map<String,Object> attendance(@AuthenticationPrincipal TaizUserPrincipal p,
-        @RequestParam java.time.LocalDate from,@RequestParam java.time.LocalDate to){
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+        @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to){
         String role=requireReportScope(p);
         if(from==null||to==null||to.isBefore(from)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>30)
             throw new IllegalArgumentException("حدد فترة صحيحة لا تتجاوز 31 يوماً");
@@ -69,10 +70,10 @@ public class LearningReportController {
                 AND ls.scheduled_start>=? AND ls.scheduled_start<?
             ), counts AS (
               SELECT se.id,COUNT(ar.student_id) AS records,
-                     COUNT(*) FILTER(WHERE ar.status='present') AS present,
-                     COUNT(*) FILTER(WHERE ar.status='late') AS late,
-                     COUNT(*) FILTER(WHERE ar.status='absent') AS absent,
-                     COUNT(*) FILTER(WHERE ar.status='excused') AS excused
+                     COUNT(*) FILTER(WHERE ar.status::text='present') AS present,
+                     COUNT(*) FILTER(WHERE ar.status::text='late') AS late,
+                     COUNT(*) FILTER(WHERE ar.status::text='absent') AS absent,
+                     COUNT(*) FILTER(WHERE ar.status::text='excused') AS excused
               FROM sessions se LEFT JOIN attendance_records ar ON ar.session_id=se.id AND ar.school_id=se.school_id
                 AND EXISTS(SELECT 1 FROM students st WHERE st.id=ar.student_id AND st.school_id=se.school_id)
               GROUP BY se.id
