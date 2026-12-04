@@ -20,6 +20,24 @@ public class LessonSchedulingService {
     @Transactional
     public Map<String,Object> schedule(TaizUserPrincipal p,UUID slot,LocalDate date){
         UUID sid=management.scope(p,true);
+        return scheduleScoped(sid,p.tenantId(),p.userId(),slot,date,false);
+    }
+
+    // Called only by the opt-in isolated recurring scheduler, never by an HTTP controller.
+    @Transactional
+    public Map<String,Object> scheduleRecurring(UUID sid,UUID tenant,UUID slot,LocalDate date){
+        if(!"taiz_education_isolated_demo_db".equals(db.queryForObject("SELECT current_database()",String.class)))
+            throw new IllegalStateException("Recurring scheduling is restricted to the isolated demo database");
+        var schools=db.queryForList("""
+            SELECT s.id FROM schools s JOIN tenants t ON t.id=s.tenant_id
+            WHERE s.id=? AND t.id=? AND s.status='active' AND t.code='TAIZ-DEMO' AND t.is_active
+            FOR UPDATE OF s
+            """,sid,tenant);
+        if(schools.isEmpty())throw new IllegalArgumentException("المدرسة خارج البيئة التجريبية");
+        return scheduleScoped(sid,tenant,null,slot,date,true);
+    }
+
+    private Map<String,Object> scheduleScoped(UUID sid,UUID tenant,UUID actor,UUID slot,LocalDate date,boolean automatic){
         if(date==null)throw new IllegalArgumentException("حدد تاريخ الحصة");
         var rows=db.queryForList("""
             SELECT ts.id,ts.class_section_id,ts.course_id,ts.teacher_id,ts.day_of_week,ts.start_time,ts.end_time,c.title_ar
@@ -37,7 +55,7 @@ public class LessonSchedulingService {
               AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
                  WHERE ur.user_id=u.id AND r.code='lecturer' AND ur.scope_type='school' AND ur.scope_id=s.id
                  AND ur.valid_from<=NOW() AND (ur.valid_until IS NULL OR ur.valid_until>NOW()))
-            """,slot,sid,p.tenantId(),date);
+            """,slot,sid,tenant,date);
         if(rows.isEmpty())throw new IllegalArgumentException("الحصة غير متاحة أو خارج العام الدراسي الحالي");
         var r=rows.getFirst();
         if(!date.getDayOfWeek().name().equalsIgnoreCase((String)r.get("day_of_week")))
@@ -67,7 +85,7 @@ public class LessonSchedulingService {
             INSERT INTO live_sessions(id,classroom_id,scheduled_start,scheduled_end,session_status,timetable_slot_id,lesson_date)
             VALUES (?,?,?,?,'scheduled',?,?)
             """,session,room,start,end,slot,date);
-        audit.log(p.userId(),p.tenantId(),sid,"TIMETABLE_SESSION_SCHEDULED","live_sessions",session,"{}",null);
+        audit.log(actor,tenant,sid,automatic?"TIMETABLE_SESSION_AUTO_SCHEDULED":"TIMETABLE_SESSION_SCHEDULED","live_sessions",session,"{}",null);
         return Map.of("session_id",session,"session_status","scheduled","message_ar","تمت جدولة الحصة؛ ستظهر للمعلم والطلاب المخولين");
     }
 }
