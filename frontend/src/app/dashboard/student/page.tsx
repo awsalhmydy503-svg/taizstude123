@@ -9,6 +9,7 @@ import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
 import SchoolHomework from '@/components/SchoolHomework';
+import MyWeeklyTimetable from '@/components/MyWeeklyTimetable';
 import PracticeLearning from '@/components/PracticeLearning';
 import StudyGuide from '@/components/StudyGuide';
 
@@ -128,7 +129,7 @@ export default function StudentPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="رحلتي التعليمية" items={[["#workspace-overview","الحصص المباشرة"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"],["/dashboard/exams","الاختبارات والنتائج"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#workspace-overview","الحصص المباشرة"],["#my-weekly-timetable","الجدول الأسبوعي"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"],["/dashboard/exams","الاختبارات والنتائج"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
@@ -282,6 +283,7 @@ export default function StudentPortalPage() {
           <button type="button" aria-expanded={showWhiteboard} className="text-sm font-bold underline text-[#0B2D5B]" onClick={()=>setShowWhiteboard(v=>!v)}>{showWhiteboard?'إخفاء السبورة الإلكترونية':'عرض السبورة الإلكترونية إذا استخدمها المعلم (اختياري)'}</button>
           {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
         </section>}
+        <MyWeeklyTimetable />
         <SchoolHomework />
         <PracticeLearning />
         <StudyGuide />
