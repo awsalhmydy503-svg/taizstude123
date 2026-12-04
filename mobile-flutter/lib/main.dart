@@ -6,6 +6,7 @@ import 'mobile_library.dart';
 import 'mobile_homework.dart';
 import 'mobile_timetable.dart';
 import 'mobile_practice.dart';
+import 'mobile_live.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -34,7 +35,9 @@ class TaizElearningApp extends StatelessWidget {
           primary: const Color(0xFF0B2D5B),
           secondary: const Color(0xFFD4AF37),
         ),
-        // Use installed device fonts; no external font download on weak connections.
+        // Arabic-first platform fallbacks, without network font requests.
+        fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'],
+        textTheme:const TextTheme(headlineSmall:TextStyle(fontWeight:FontWeight.w800,height:1.45),titleLarge:TextStyle(fontWeight:FontWeight.w700,height:1.4),bodyMedium:TextStyle(height:1.5)),
         inputDecorationTheme: InputDecorationTheme(
           filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14)),
         ),
@@ -90,13 +93,15 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (res.statusCode == 200) {
         if (!mounted) return;
-        if(data['user']['role_code']!='student'){setState(()=>_error='هذه النسخة من التطبيق مخصصة للطلاب فقط');return;}
+        final role=data['user']['role_code'];
+        if(role!='student'&&role!='lecturer'){setState(()=>_error='هذه النسخة تدعم الطالب والمعلم');return;}
         _passCtrl.clear();
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (_) => StudentMobileHome(
               token: data['access_token'],
+              teacher: role=='lecturer',
               fullName: data['user']['full_name_ar'],
               accountId: data['user']['id'].toString(),
               schoolId: data['user']['school_id'].toString(),
@@ -193,97 +198,43 @@ class StudentMobileHome extends StatefulWidget {
   final String fullName;
   final String accountId;
   final String schoolId;
-  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId});
+  final bool teacher;
+  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId,this.teacher=false});
 
   @override
   State<StudentMobileHome> createState() => _StudentMobileHomeState();
 }
 
 class _StudentMobileHomeState extends State<StudentMobileHome> {
-  List<dynamic> _sessions = [];
   int _tab=0;
-  bool _scheduleLoaded=false;
-  bool _scheduleStale=false;
-  String _localClock(dynamic value){
-    final instant=DateTime.tryParse(value?.toString()??'');
-    if(instant==null||!instant.isUtc)return 'موعد غير متاح';
-    final local=instant.toUtc().add(const Duration(hours:3));
-    String two(int n)=>n.toString().padLeft(2,'0');
-    return '${local.year}-${two(local.month)}-${two(local.day)} • ${two(local.hour)}:${two(local.minute)}';
-  }
-  bool _loadingSchedule=false;
-  String? _statusMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchSchedule();
-  }
-
-  Future<void> _fetchSchedule() async {
-    if(_loadingSchedule)return;
-    setState(()=>_loadingSchedule=true);
-    try{
-      final res=await http.get(Uri.parse('${_MobileLoginScreenState.apiBase}/classrooms/my-schedule'),headers:{'Authorization':'Bearer ${widget.token}'}).timeout(const Duration(seconds:20));
-      if(!mounted)return;
-      setState((){
-        if(res.statusCode==200){_sessions=jsonDecode(utf8.decode(res.bodyBytes)) as List;_scheduleLoaded=true;_scheduleStale=false;_statusMessage=null;}
-        else{_sessions=[];_scheduleLoaded=false;_scheduleStale=false;_statusMessage='تعذر تحميل الجدول؛ تحقق من الدخول';}
-      });
-    }catch(_){if(mounted)setState(()=>{_scheduleStale=_scheduleLoaded,_statusMessage='تعذر الاتصال؛ يمكنك فتح المكتبة والكتب المحفوظة مؤقتاً'});}
-    finally{if(mounted)setState(()=>_loadingSchedule=false);}
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF0B2D5B),
         foregroundColor: Colors.white,
-        title: Text('مرحباً، ${widget.fullName}', style: const TextStyle(fontSize: 15)),
+        title: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.teacher?'بوابة المعلم':'بوابة الطالب',style:const TextStyle(fontSize:12,color:Color(0xFFF3D778))),Text(widget.fullName,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold))]),
         actions:[IconButton(tooltip:'تسجيل الخروج',icon:const Icon(Icons.logout),onPressed:()=>Navigator.pushReplacement(context,MaterialPageRoute<void>(builder:(_)=>const MobileLoginScreen())))],
       ),
-      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الجدول'),NavigationDestination(icon:Icon(Icons.live_tv),label:'البث'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة'),NavigationDestination(icon:Icon(Icons.assignment),label:'الواجبات'),NavigationDestination(icon:Icon(Icons.quiz_outlined),label:'التدريبات')]),
-      body: IndexedStack(index:_tab,children:[MobileTimetable(apiBase:_MobileLoginScreenState.apiBase,token:widget.token),Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            FilledButton.icon(onPressed:_loadingSchedule?null:_fetchSchedule,icon:const Icon(Icons.refresh),label:const Text('تحديث جدول الحصص')),
-            const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('مشاهدة البث من منصة الويب حالياً؛ التطبيق يعرض المواعيد فقط.',textAlign:TextAlign.center)),
-            if(_scheduleStale)const Text('المواعيد المعروضة من آخر تحديث في هذه الجلسة.'),
-            if(_scheduleLoaded&&!_loadingSchedule&&_sessions.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد حصص بث مباشرة أو قادمة حالياً.')),
-            if(_loadingSchedule)const LinearProgressIndicator(),
-            if (_statusMessage != null)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF168578).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(_statusMessage!, style: const TextStyle(color: Color(0xFF168578), fontWeight: FontWeight.bold)),
-              ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _sessions.length,
-                itemBuilder: (ctx, i) {
-                  final s = _sessions[i];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      title: Text(s['title_ar'], style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0B2D5B))),
-                      subtitle: Text('${s['school_name_ar']} • ${s['lecturer_name_ar']}\n${_localClock(s['scheduled_start'])} (اليمن)'),
-                      isThreeLine:true,
-                      trailing: Chip(label:Text(s['session_status']=='live'&&!_scheduleStale?'مباشرة':_scheduleStale?'آخر حالة':'مجدولة')),
-                    ),
-                  );
-                },
-              ),
-            ),
+      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),
+        destinations:[
+          const NavigationDestination(icon:Icon(Icons.calendar_month_outlined),selectedIcon:Icon(Icons.calendar_month_rounded),label:'الجدول'),
+          NavigationDestination(icon:Icon(widget.teacher?Icons.videocam_outlined:Icons.live_tv_outlined),selectedIcon:Icon(widget.teacher?Icons.videocam_rounded:Icons.live_tv_rounded),label:widget.teacher?'الاستوديو':'البث'),
+          if(!widget.teacher)...const [
+            NavigationDestination(icon:Icon(Icons.menu_book_outlined),selectedIcon:Icon(Icons.menu_book_rounded),label:'المكتبة'),
+            NavigationDestination(icon:Icon(Icons.assignment_outlined),selectedIcon:Icon(Icons.assignment_rounded),label:'الواجبات'),
+            NavigationDestination(icon:Icon(Icons.quiz_outlined),selectedIcon:Icon(Icons.quiz_rounded),label:'التدريبات'),
           ],
-        ),
-      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobilePractice(apiBase:_MobileLoginScreenState.apiBase,token:widget.token)]),
+        ]),
+      body: IndexedStack(index:_tab,children:[
+        MobileTimetable(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,teacher:widget.teacher),
+        MobileLive(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,teacher:widget.teacher),
+        if(!widget.teacher)...[
+          MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),
+          MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),
+          MobilePractice(apiBase:_MobileLoginScreenState.apiBase,token:widget.token),
+        ],
+      ]),
     );
   }
 }
