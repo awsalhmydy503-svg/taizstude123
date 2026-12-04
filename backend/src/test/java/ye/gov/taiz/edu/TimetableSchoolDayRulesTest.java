@@ -4,12 +4,29 @@ import org.junit.jupiter.api.Test;
 import ye.gov.taiz.edu.academic.AcademicController.CreateTimetableSlotPayload;
 import ye.gov.taiz.edu.academic.TimetableService;
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import ye.gov.taiz.edu.common.TenantAccessException;
+import ye.gov.taiz.edu.security.TaizUserPrincipal;
+import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TimetableSchoolDayRulesTest {
     private CreateTimetableSlotPayload slot(int period,String start,String end){
         return new CreateTimetableSlotPayload(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),
                 "saturday",period,start,end);
+    }
+
+    @Test void rejectsUnscopedOrUnauthorizedReadWithoutDatabaseAccess(){
+        JdbcTemplate db=mock(JdbcTemplate.class);
+        var service=new TimetableService(db,null,null);
+        var tenant=UUID.randomUUID();
+        var district=UUID.randomUUID();
+        assertThrows(TenantAccessException.class,()->service.myTimetable(null));
+        assertThrows(TenantAccessException.class,()->service.myTimetable(
+            new TaizUserPrincipal(UUID.randomUUID(),"test","test","student",tenant,district,null)));
+        assertThrows(TenantAccessException.class,()->service.myTimetable(
+            new TaizUserPrincipal(UUID.randomUUID(),"test","test","guardian",tenant,district,UUID.randomUUID())));
+        verifyNoInteractions(db);
     }
 
     @Test void acceptsFirstAndSeventhPeriod(){
