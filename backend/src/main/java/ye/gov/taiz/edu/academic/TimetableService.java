@@ -27,6 +27,42 @@ public class TimetableService {
             throw new IllegalArgumentException("تحقق من اليوم ورقم الحصة ووقت البداية والنهاية");
     }
 
+    public record DayPeriod(UUID courseId,UUID teacherId){}
+    public record FixedDay(UUID classSectionId,String dayOfWeek,int lessonMinutes,List<DayPeriod> periods){}
+
+    static List<AcademicController.CreateTimetableSlotPayload> expandDay(FixedDay day){
+        if(day==null||day.classSectionId()==null||day.periods()==null||day.periods().isEmpty()||
+            day.periods().size()>7||day.lessonMinutes()<15||day.lessonMinutes()>90)
+            throw new IllegalArgumentException("حدد شعبة ويومًا ومن حصة إلى سبع حصص بمدة بين 15 و90 دقيقة");
+        var result=new ArrayList<AcademicController.CreateTimetableSlotPayload>();
+        var start=java.time.LocalTime.of(8,0);
+        for(int i=0;i<day.periods().size();i++){
+            DayPeriod p=day.periods().get(i);
+            if(p==null)throw new IllegalArgumentException("اختر مقررًا ومعلمًا لكل حصة");
+            var end=start.plusMinutes(day.lessonMinutes());
+            var slot=new AcademicController.CreateTimetableSlotPayload(day.classSectionId(),p.courseId(),p.teacherId(),
+                day.dayOfWeek(),i+1,start.toString(),end.toString());
+            validate(slot);
+            result.add(slot);start=end;
+        }
+        return result;
+    }
+
+    @Transactional
+    public Map<String,Object> createFixedDay(TaizUserPrincipal p,FixedDay day){
+        var sid=management.scope(p,true);
+        var slots=expandDay(day);
+        if(Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM timetable_slots ts
+              JOIN class_sections cs ON cs.id=ts.class_section_id AND cs.school_id=ts.school_id
+              JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current AND ay.tenant_id=?
+              WHERE ts.school_id=? AND ts.class_section_id=? AND ts.day_of_week=?)
+            """,Boolean.class,p.tenantId(),sid,day.classSectionId(),day.dayOfWeek())))
+            throw new IllegalArgumentException("توجد حصص لهذا اليوم والشعبة؛ لم يتم تعديل الجدول القائم");
+        for(var slot:slots)create(p,slot);
+        return Map.of("count",slots.size(),"message_ar","تم حفظ اليوم الدراسي الأسبوعي من الساعة الثامنة صباحًا");
+    }
+
     @Transactional
     public Map<String,Object> create(TaizUserPrincipal p,AcademicController.CreateTimetableSlotPayload req){
         UUID sid=management.scope(p,true);

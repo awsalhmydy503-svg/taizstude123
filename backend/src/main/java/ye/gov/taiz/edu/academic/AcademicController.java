@@ -210,6 +210,13 @@ public class AcademicController {
         return ResponseEntity.status(HttpStatus.CREATED).body(timetableService.create(principal,payload));
     }
 
+    @PostMapping("/timetable/fixed-day")
+    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    public Map<String,Object> createFixedDay(@RequestBody TimetableService.FixedDay day,
+            @AuthenticationPrincipal TaizUserPrincipal principal){
+        return timetableService.createFixedDay(principal,day);
+    }
+
     public record ScheduleLesson(@NotNull java.time.LocalDate date){}
     @PostMapping("/timetable/{id}/schedule")
     @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
