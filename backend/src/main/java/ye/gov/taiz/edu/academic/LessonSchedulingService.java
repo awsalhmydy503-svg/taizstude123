@@ -21,6 +21,9 @@ public class LessonSchedulingService {
     public Map<String,Object> schedule(TaizUserPrincipal p,UUID slot,LocalDate date){
         UUID sid=management.scope(p,true);
         if(date==null)throw new IllegalArgumentException("حدد تاريخ الحصة");
+        // Same lock as timetable creation: avoid concurrent overlapping sessions.
+        if(db.queryForList("SELECT id FROM schools WHERE id=? AND tenant_id=? FOR UPDATE",sid,p.tenantId()).isEmpty())
+            throw new IllegalArgumentException("المدرسة خارج نطاق صلاحيتك");
         var rows=db.queryForList("""
             SELECT ts.id,ts.class_section_id,ts.course_id,ts.teacher_id,ts.day_of_week,ts.start_time,ts.end_time,c.title_ar
             FROM timetable_slots ts
