@@ -36,6 +36,7 @@ class TaizElearningApp extends StatelessWidget {
           secondary: const Color(0xFFD4AF37),
         ),
         // Arabic-first platform fallbacks, without network font requests.
+        fontFamily:'Tajawal',
         fontFamilyFallback:const ['Noto Sans Arabic','Noto Naskh Arabic','Tahoma','Arial'],
         textTheme:const TextTheme(headlineSmall:TextStyle(fontWeight:FontWeight.w800,height:1.45),titleLarge:TextStyle(fontWeight:FontWeight.w700,height:1.4),bodyMedium:TextStyle(height:1.5)),
         inputDecorationTheme: InputDecorationTheme(
