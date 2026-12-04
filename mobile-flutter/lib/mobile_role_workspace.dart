@@ -48,6 +48,7 @@ class MobileRoleWorkspace extends StatelessWidget{
   ])),
   const SizedBox(height:16),
   for(final section in roleSections(role))Card(child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFFE8EFF7),child:Icon(section.icon,color:const Color(0xFF0B2D5B))),title:Text(section.title,style:const TextStyle(fontWeight:FontWeight.bold)),trailing:const Icon(Icons.chevron_left_rounded),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_RoleDataScreen(apiBase:apiBase,token:token,role:role,section:section))))),
+  if(role=='guardian')Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person_add_alt_1_outlined)),title:const Text('طلب ربط ابن أو ابنة'),trailing:const Icon(Icons.chevron_left_rounded),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>_GuardianLinkScreen(apiBase:apiBase,token:token))))),
   const Padding(padding:EdgeInsets.all(8),child:Text('تظهر البيانات وفق نطاق الحساب. الإجراءات غير المتاحة في التطبيق تبقى في منصة الويب.')),
  ]);
 }
@@ -75,6 +76,26 @@ class _RoleDataState extends State<_RoleDataScreen>{
   }catch(e){if(mounted)setState(()=>error=e is FormatException?e.message:'تعذر الاتصال بالخادم');}
   finally{if(mounted)setState(()=>busy=false);}
  }
+ Future<void> reviewEnrollment(Map<String,dynamic> row,String decision)async{
+  if(busy||widget.role!='school_principal'||widget.section.path!='/enrollment-requests'||row['requestStatus']!='pending')return;
+  final id=row['id']?.toString()??'';
+  if(id.isEmpty)return;
+  final notes=TextEditingController();
+  final reason=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(decision=='approved'?'اعتماد طلب التسجيل':'إرجاع الطلب للتصحيح'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   Text(displayValue(row['fullNameAr'])),
+   const Text('تحقق من مستندات الهوية والأهلية قبل الاعتماد.'),
+   TextField(controller:notes,maxLength:500,decoration:const InputDecoration(labelText:'ملاحظات القرار')),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,notes.text.trim()),child:const Text('تأكيد القرار'))]));
+  notes.dispose();
+  if(reason==null||reason.isEmpty||!mounted||busy)return;
+  setState(()=>{busy=true,error=null});
+  try{
+   final res=await client.post(Uri.parse(widget.apiBase+'/enrollment-requests/'+Uri.encodeComponent(id)+'/approve'),headers:{'Authorization':'Bearer ${widget.token}','Content-Type':'application/json'},body:jsonEncode({'decision':decision,'notes':reason})).timeout(const Duration(seconds:20));
+   if(res.statusCode<200||res.statusCode>=300)throw const FormatException('لم يؤكد الخادم تنفيذ القرار');
+   if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ القرار في الخادم')));setState(()=>busy=false);await load();}
+  }catch(e){if(mounted)setState(()=>error=e is FormatException?e.message:'تعذر تنفيذ القرار؛ حدّث البيانات قبل المحاولة مجدداً');}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
  @override Widget build(BuildContext context){
   final section=widget.section;final shown=rows.where((r)=>search.trim().isEmpty||[r[section.nameKey],...section.fields.keys.map((k)=>r[k])].any((v)=>displayValue(v).contains(search.trim()))).toList();
   return Scaffold(appBar:AppBar(title:Text(section.title)),body:RefreshIndicator(onRefresh:load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(16),children:[
@@ -87,6 +108,10 @@ class _RoleDataState extends State<_RoleDataScreen>{
    for(final row in shown)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     if(section.nameKey.isNotEmpty)Text(displayValue(row[section.nameKey]),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w800,color:Color(0xFF0B2D5B))),
     for(final field in section.fields.entries)Padding(padding:const EdgeInsets.only(top:5),child:Text(field.value+': '+displayValue(row[field.key]))),
+    if(widget.role=='school_principal'&&section.path=='/enrollment-requests'&&row['requestStatus']=='pending')Wrap(spacing:8,children:[
+     FilledButton(onPressed:busy?null:()=>reviewEnrollment(row,'approved'),child:const Text('اعتماد')),
+     OutlinedButton(onPressed:busy?null:()=>reviewEnrollment(row,'returned_for_correction'),child:const Text('إرجاع للتصحيح')),
+    ]),
     if(widget.role=='guardian'&&section.path=='/guardians/my-children')...[
      for(final group in const {'homework':'الواجبات','practice':'التدريبات','published_grades':'النتائج المنشورة'}.entries)
       ExpansionTile(tilePadding:EdgeInsets.zero,title:Text(group.value),children:[
@@ -97,4 +122,32 @@ class _RoleDataState extends State<_RoleDataScreen>{
    ]))),
   ])));
  }
+}
+
+class _GuardianLinkScreen extends StatefulWidget{
+ final String apiBase,token;
+ const _GuardianLinkScreen({required this.apiBase,required this.token});
+ @override State<_GuardianLinkScreen> createState()=>_GuardianLinkState();
+}
+class _GuardianLinkState extends State<_GuardianLinkScreen>{
+ final number=TextEditingController();final client=http.Client();String relation='father';String? message;bool busy=false,success=false;
+ @override void dispose(){number.dispose();client.close();super.dispose();}
+ Future<void> submit()async{
+  if(busy||number.text.trim().isEmpty)return;
+  setState(()=>{busy=true,message=null,success=false});
+  try{
+   final res=await client.post(Uri.parse(widget.apiBase+'/guardians/links'),headers:{'Authorization':'Bearer ${widget.token}','Content-Type':'application/json'},body:jsonEncode({'studentNumber':number.text.trim(),'relationshipType':relation})).timeout(const Duration(seconds:20));
+   if(res.statusCode<200||res.statusCode>=300)throw const FormatException('لم يقبل الخادم طلب الربط؛ تحقق من البيانات والصلاحية');
+   if(mounted)setState(()=>{success=true,message='تم إرسال الطلب إلى المدرسة للتحقق؛ لا يمنح الطلب وصولاً إلى بيانات الطالب قبل الاعتماد'});
+  }catch(e){if(mounted)setState(()=>message=e is FormatException?e.message:'تعذر الاتصال بالخادم');}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('طلب ربط طالب')),body:ListView(padding:const EdgeInsets.all(16),children:[
+  const Text('ربط الطالب يتطلب مراجعة المدرسة واعتماد صلة القرابة.'),
+  const SizedBox(height:12),
+  TextField(controller:number,enabled:!busy&&!success,maxLength:50,decoration:const InputDecoration(labelText:'الرقم المدرسي للطالب')),
+  DropdownButtonFormField<String>(initialValue:relation,decoration:const InputDecoration(labelText:'صلة القرابة'),items:const [DropdownMenuItem(value:'father',child:Text('أب')),DropdownMenuItem(value:'mother',child:Text('أم')),DropdownMenuItem(value:'legal_guardian',child:Text('ولي قانوني'))],onChanged:busy||success?null:(v)=>setState(()=>relation=v??'father')),
+  const SizedBox(height:12),FilledButton(onPressed:busy||success?null:submit,child:Text(busy?'جارٍ الإرسال...':'إرسال طلب الربط')),
+  if(message!=null)Padding(padding:const EdgeInsets.all(12),child:Text(message!,style:TextStyle(color:success?const Color(0xFF087568):Theme.of(context).colorScheme.error))),
+ ]));
 }
