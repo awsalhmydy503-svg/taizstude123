@@ -27,7 +27,8 @@ List<TimetableSlot> slotsForDay(List<TimetableSlot> slots,String day) =>
 
 class MobileTimetable extends StatefulWidget {
   final String apiBase,token;
-  const MobileTimetable({super.key,required this.apiBase,required this.token});
+  final bool teacher;
+  const MobileTimetable({super.key,required this.apiBase,required this.token,this.teacher=false});
   @override State<MobileTimetable> createState()=>_MobileTimetableState();
 }
 class _MobileTimetableState extends State<MobileTimetable>{
@@ -57,7 +58,7 @@ class _MobileTimetableState extends State<MobileTimetable>{
       physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(16),
       children:[
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF071E3D),Color(0xFF16447A)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFFD4AF37))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('جدول حصصي الأسبوعي',style:TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.bold)),
+          Text(widget.teacher?'جدول تدريسي الأسبوعي':'جدول حصصي الأسبوعي',style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.bold)),
           const SizedBox(height:6),const Text('السبت – الخميس • توقيت اليمن',style:TextStyle(color:Color(0xFFF3D778))),
           if(loaded)Padding(padding:const EdgeInsets.only(top:12),child:Text('${slots.length} حصة أسبوعياً',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold))),
         ])),
