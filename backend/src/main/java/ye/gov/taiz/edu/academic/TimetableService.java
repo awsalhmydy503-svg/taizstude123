@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ye.gov.taiz.edu.audit.AuditLogService;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
+import ye.gov.taiz.edu.common.TenantAccessException;
 import java.util.*;
 
 @Service
@@ -30,10 +31,49 @@ public class TimetableService {
             throw new IllegalArgumentException("تبدأ الحصة الأولى الساعة 08:00 بتوقيت اليمن، والحصص التالية بعدها");
     }
 
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> myTimetable(TaizUserPrincipal p){
+        if(p==null || p.schoolId()==null || p.tenantId()==null || p.userId()==null ||
+            !List.of("student","lecturer").contains(p.roleCode()==null?"":p.roleCode()))
+            throw new TenantAccessException("الجدول خارج نطاق صلاحيتك");
+        return db.queryForList("""
+            SELECT ts.id,ts.day_of_week,ts.period_number,ts.start_time,ts.end_time,
+                   c.title_ar AS course_title_ar,cs.section_name,g.name_ar AS grade_name_ar,
+                   u.full_name_ar AS teacher_name_ar
+            FROM timetable_slots ts
+            JOIN courses c ON c.id=ts.course_id AND c.school_id=ts.school_id
+                AND c.class_section_id=ts.class_section_id AND c.is_active
+            JOIN class_sections cs ON cs.id=ts.class_section_id AND cs.school_id=ts.school_id
+                AND cs.academic_year_id=c.academic_year_id
+            JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current
+            JOIN schools s ON s.id=ts.school_id AND s.tenant_id=ay.tenant_id
+            JOIN grades g ON g.id=cs.grade_id AND g.tenant_id=s.tenant_id
+            JOIN teachers t ON t.id=ts.teacher_id AND t.school_id=s.id
+            JOIN teacher_assignments ta ON ta.teacher_id=t.id AND ta.course_id=c.id
+            JOIN users u ON u.id=t.user_id AND u.school_id=s.id AND u.tenant_id=s.tenant_id AND u.account_status='active'
+            WHERE s.id=? AND s.tenant_id=?
+              AND (s.education_stage='combined' OR s.education_stage=g.stage)
+              AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                WHERE ur.user_id=u.id AND r.code='lecturer' AND ur.scope_type='school' AND ur.scope_id=s.id
+                AND ur.valid_from<=NOW() AND (ur.valid_until IS NULL OR ur.valid_until>NOW()))
+              AND ((?='lecturer' AND t.user_id=?) OR (?='student' AND EXISTS(
+                  SELECT 1 FROM students st JOIN enrollments e ON e.student_id=st.id
+                  WHERE st.user_id=? AND st.school_id=s.id AND st.enrollment_status='active'
+                  AND e.school_id=s.id AND e.class_section_id=cs.id AND e.academic_year_id=ay.id
+                  AND e.status='approved')))
+            ORDER BY CASE ts.day_of_week WHEN 'saturday' THEN 1 WHEN 'sunday' THEN 2
+                WHEN 'monday' THEN 3 WHEN 'tuesday' THEN 4 WHEN 'wednesday' THEN 5
+                WHEN 'thursday' THEN 6 ELSE 7 END,ts.period_number,ts.start_time,ts.id
+            """,p.schoolId(),p.tenantId(),p.roleCode(),p.userId(),p.roleCode(),p.userId());
+    }
+
     @Transactional
     public Map<String,Object> create(TaizUserPrincipal p,AcademicController.CreateTimetableSlotPayload req){
         UUID sid=management.scope(p,true);
         validate(req);
+        // Serialize timetable writes for the same school before checking conflicts.
+        if(db.queryForList("SELECT id FROM schools WHERE id=? AND tenant_id=? FOR UPDATE",sid,p.tenantId()).isEmpty())
+            throw new TenantAccessException("المدرسة خارج نطاق صلاحيتك");
         UUID id=UUID.randomUUID();
         int n=db.update("""
           INSERT INTO timetable_slots(id,school_id,class_section_id,course_id,teacher_id,day_of_week,period_number,start_time,end_time)
