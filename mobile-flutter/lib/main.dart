@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
 import 'mobile_homework.dart';
 import 'mobile_timetable.dart';
+import 'mobile_practice.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -242,7 +243,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
         title: Text('مرحباً، ${widget.fullName}', style: const TextStyle(fontSize: 15)),
         actions:[IconButton(tooltip:'تسجيل الخروج',icon:const Icon(Icons.logout),onPressed:()=>Navigator.pushReplacement(context,MaterialPageRoute<void>(builder:(_)=>const MobileLoginScreen())))],
       ),
-      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الجدول'),NavigationDestination(icon:Icon(Icons.live_tv),label:'البث'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة'),NavigationDestination(icon:Icon(Icons.assignment),label:'الواجبات')]),
+      bottomNavigationBar: NavigationBar(selectedIndex:_tab,onDestinationSelected:(v)=>setState(()=>_tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.calendar_month),label:'الجدول'),NavigationDestination(icon:Icon(Icons.live_tv),label:'البث'),NavigationDestination(icon:Icon(Icons.menu_book),label:'المكتبة'),NavigationDestination(icon:Icon(Icons.assignment),label:'الواجبات'),NavigationDestination(icon:Icon(Icons.quiz_outlined),label:'التدريبات')]),
       body: IndexedStack(index:_tab,children:[MobileTimetable(apiBase:_MobileLoginScreenState.apiBase,token:widget.token),Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -282,7 +283,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
             ),
           ],
         ),
-      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)]),
+      ),MobileLibrary(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobileHomework(apiBase:_MobileLoginScreenState.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId),MobilePractice(apiBase:_MobileLoginScreenState.apiBase,token:widget.token)]),
     );
   }
 }
