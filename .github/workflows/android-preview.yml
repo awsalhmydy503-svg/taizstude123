@@ -29,6 +29,8 @@ jobs:
           test ! -d mobile-flutter/android
           cp -a "$RUNNER_TEMP/taiz_android_scaffold/android" mobile-flutter/android
           python3 scripts/prepare-android-preview.py mobile-flutter/android/app/src/main/AndroidManifest.xml
+      - name: Prepare bundled Arabic typography
+        run: bash scripts/prepare-mobile-fonts.sh
       - name: Resolve dependencies and test
         working-directory: mobile-flutter
         run: |
