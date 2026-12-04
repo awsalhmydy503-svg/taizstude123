@@ -13,7 +13,8 @@ dependencies:
     sdk: flutter
   http: ^1.2.2
   webview_flutter: ^4.14.1
-  permission_handler: ^13.0.2
+  # Keep Android preview compatible with Flutter's compileSdk 36.
+  permission_handler: 12.0.3
   shared_preferences: ^2.3.2
   pdfrx: 2.4.8
   cryptography: 2.9.0
