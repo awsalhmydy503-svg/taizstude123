@@ -19,12 +19,15 @@ public class TimetableService {
     public static void validate(AcademicController.CreateTimetableSlotPayload req){
         if(req==null || req.classSectionId()==null || req.courseId()==null || req.teacherId()==null ||
            req.dayOfWeek()==null || !List.of("saturday","sunday","monday","tuesday","wednesday","thursday").contains(req.dayOfWeek())
-           || req.periodNumber()<1 || req.periodNumber()>8 ||
+           || req.periodNumber()<1 || req.periodNumber()>7 ||
            req.startTime()==null || req.endTime()==null ||
            !req.startTime().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]") ||
            !req.endTime().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]") ||
            req.startTime().compareTo(req.endTime())>=0)
-            throw new IllegalArgumentException("تحقق من اليوم ورقم الحصة ووقت البداية والنهاية");
+            throw new IllegalArgumentException("تحقق من اليوم ورقم الحصة (1–7) ووقت البداية والنهاية");
+        if ((req.periodNumber()==1 && !req.startTime().equals("08:00")) ||
+            (req.periodNumber()>1 && req.startTime().compareTo("08:00")<=0))
+            throw new IllegalArgumentException("تبدأ الحصة الأولى الساعة 08:00 بتوقيت اليمن، والحصص التالية بعدها");
     }
 
     @Transactional
@@ -50,8 +53,12 @@ public class TimetableService {
               WHERE ts.school_id=c.school_id AND sc.academic_year_id=ay.id AND ts.day_of_week=?
                 AND (ts.teacher_id=t.id OR ts.class_section_id=cs.id)
                 AND (ts.period_number=? OR (ts.start_time<? AND ts.end_time>?)))
+            AND NOT EXISTS(SELECT 1 FROM timetable_slots ts WHERE ts.school_id=c.school_id
+              AND ts.class_section_id=cs.id AND ts.day_of_week=?
+              AND ((ts.period_number<? AND ts.end_time>?) OR (ts.period_number>? AND ts.start_time<?)))
           """,id,req.dayOfWeek(),req.periodNumber(),req.startTime(),req.endTime(),
-          req.courseId(),req.classSectionId(),req.teacherId(),sid,p.tenantId(),req.dayOfWeek(),req.periodNumber(),req.endTime(),req.startTime());
+          req.courseId(),req.classSectionId(),req.teacherId(),sid,p.tenantId(),req.dayOfWeek(),req.periodNumber(),req.endTime(),req.startTime(),
+          req.dayOfWeek(),req.periodNumber(),req.startTime(),req.periodNumber(),req.endTime());
         if(n!=1)throw new IllegalArgumentException("تعارض في الجدول أو أن المعلم غير مسند للمقرر أو أن البيانات خارج نطاق المدرسة");
         audit.log(p.userId(),p.tenantId(),sid,"TIMETABLE_SLOT_CREATED","timetable_slots",id,"{}",null);
         return Map.of("id",id,"message_ar","تم حفظ الحصة في الجدول الأسبوعي");
