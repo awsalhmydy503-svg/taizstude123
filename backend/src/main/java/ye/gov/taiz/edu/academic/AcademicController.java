@@ -201,6 +201,12 @@ public class AcademicController {
         ));
     }
 
+    @GetMapping("/my-timetable")
+    @PreAuthorize("hasAnyRole('STUDENT','LECTURER')")
+    public List<Map<String,Object>> myTimetable(@AuthenticationPrincipal TaizUserPrincipal principal){
+        return timetableService.myTimetable(principal);
+    }
+
     @PostMapping("/timetable")
     @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
     @Transactional
