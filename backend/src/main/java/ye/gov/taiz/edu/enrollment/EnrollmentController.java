@@ -60,8 +60,11 @@ public class EnrollmentController {
 
     public record DecisionPayload(
             @NotBlank String decision,
-            @Size(max=1000) String notes
-    ) {}
+            @Size(max=1000) String notes,
+            UUID classSectionId
+    ) {
+        public DecisionPayload(String decision,String notes) { this(decision,notes,null); }
+    }
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> submitSelfRegistration(
@@ -151,7 +154,9 @@ public class EnrollmentController {
         };
 
         boolean provision = "approved".equals(newStatus) && req.registrationPasswordHash()!=null;
-        if (provision) admission.activate(req,principal.userId());
+        if(payload.classSectionId()!=null && (!provision || !"student".equals(req.getRequestedRole())))
+            throw new IllegalArgumentException("اختيار الشعبة متاح عند قبول طالب مسجل بكلمة مرور فقط");
+        if (provision) admission.activate(req,principal.userId(),payload.classSectionId());
         if (!"returned_for_correction".equals(newStatus)) req.setRegistrationPasswordHash(null);
         req.setRequestStatus(newStatus);
         req.setReviewNotes(payload.notes());

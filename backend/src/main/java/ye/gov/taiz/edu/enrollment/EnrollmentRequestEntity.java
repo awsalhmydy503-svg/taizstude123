@@ -65,6 +65,8 @@ public class EnrollmentRequestEntity {
     public void setGender(String value) { gender = value; }
     void setRegistrationPasswordHash(String value) { registrationPasswordHash = value; }
     String registrationPasswordHash() { return registrationPasswordHash; }
+    @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    public boolean isAccountProvisionable() { return "pending".equals(requestStatus) && registrationPasswordHash != null; }
 
     public UUID getId() { return id; }
     public UUID getTenantId() { return tenantId; }

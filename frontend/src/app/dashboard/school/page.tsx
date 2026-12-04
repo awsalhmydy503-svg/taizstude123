@@ -21,7 +21,7 @@ interface EnrollmentReq {
   id: string;
   fullNameAr: string;
   phone: string;
-  requestedGradeCode: string; requestedRole?:string;
+  requestedGradeCode: string; requestedRole?:string; accountProvisionable?:boolean;
   guardianNameAr: string;
   requestStatus: string;
 }
@@ -68,6 +68,7 @@ export default function SchoolPortalPage() {
   const [error,setError]=useState<string|null>(null);
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
   const actionLock=useRef(false),loadLock=useRef(false),loadVersion=useRef(0);
+  const [selectedSections,setSelectedSections]=useState<Record<string,string>>({});
   const [newGradeCode, setNewGradeCode] = useState('G09');
   const [newSectionName, setNewSectionName] = useState('شعبة (ج)');
 
@@ -100,6 +101,10 @@ export default function SchoolPortalPage() {
 
   async function handleDecision(id: string, decision: 'approved' | 'returned_for_correction') {
     if(actionLock.current||loadLock.current||!overview||!canReview(requests,id,decision))return;
+    const req=requests.find(r=>r.id===id);
+    const needsSection=decision==='approved'&&req?.accountProvisionable===true&&(req.requestedRole||'student')==='student';
+    const section=needsSection?selectedSections[id]:undefined;
+    if(needsSection&&!overview.sections.some(s=>s.id===section&&s.grade_code===req?.requestedGradeCode)){setError('اختر شعبة مناسبة للطالب قبل الاعتماد');return;}
     if(!window.confirm(decision==='approved'?'هل تحققت من هوية مقدم الطلب وترغب في اعتماده؟':'إرجاع الطلب لاستكمال البيانات؟'))return;
     actionLock.current=true;setBusy(true);setError(null);setMsg(null);
     try {
@@ -107,6 +112,7 @@ export default function SchoolPortalPage() {
         method: 'POST',
         body: JSON.stringify({
           decision,
+          ...(section?{classSectionId:section}:{}),
           notes: decision === 'approved' ? 'تمت المراجعة والاعتماد' : 'يرجى استكمال البيانات',
         }),
       });
@@ -275,7 +281,7 @@ export default function SchoolPortalPage() {
         {/* Enrollment Requests Queue */}
         <div id="school-enrollment" className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="p-4 border-b">
-            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات تسجيل الطلاب — مراجعة الطلب لا تنشئ حساباً</h3>
+            <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات التسجيل والقبول وإصدار الحسابات</h3>
           </div>
           <table className="w-full text-sm text-right">
             <thead className="bg-[#0B2D5B] text-white">
@@ -285,7 +291,7 @@ export default function SchoolPortalPage() {
                 <th className="p-3">الهاتف</th>
                 <th className="p-3">ولي الأمر</th>
                 <th className="p-3">الحالة</th>
-                <th className="p-3">إجراء الاعتماد</th>
+                <th className="p-3">الشعبة وإجراء الاعتماد</th>
               </tr>
             </thead>
             <tbody>
@@ -302,8 +308,17 @@ export default function SchoolPortalPage() {
                     </span>
                   </td>
                   <td className="p-3"><div className="flex flex-wrap gap-2">
-                    {r.requestStatus==='pending'?<><button
-                      disabled={busy||loading||!overview}
+                    {r.requestStatus==='pending'?<>
+                    {r.accountProvisionable===true&&(r.requestedRole||'student')==='student'&&<label className="block w-full text-xs font-bold">شعبة الطالب
+                      <select aria-label="شعبة الطالب" className="block w-full border rounded-lg p-2 mt-1" disabled={busy||loading||!overview} value={selectedSections[r.id]||''} onChange={e=>setSelectedSections(prev=>({...prev,[r.id]:e.target.value}))}>
+                        <option value="">اختر الشعبة</option>
+                        {overview?.sections.filter(s=>s.grade_code===r.requestedGradeCode).map(s=><option key={s.id} value={s.id}>{s.section_name}</option>)}
+                      </select>
+                      {!overview?.sections.some(s=>s.grade_code===r.requestedGradeCode)&&<span className="text-red-800">أضف شعبة للصف أولاً.</span>}
+                    </label>}
+                    {r.accountProvisionable===false&&<p className="text-xs text-slate-600 w-full">طلب قديم: اعتماد إداري دون إصدار حساب.</p>}
+                    <button
+                      disabled={busy||loading||!overview||(r.accountProvisionable===true&&(r.requestedRole||'student')==='student'&&!overview.sections.some(s=>s.id===selectedSections[r.id]&&s.grade_code===r.requestedGradeCode))}
                       onClick={() => handleDecision(r.id, 'approved')}
                       className="px-3 py-1.5 rounded-lg bg-[#168578] text-white text-xs font-bold"
                     >

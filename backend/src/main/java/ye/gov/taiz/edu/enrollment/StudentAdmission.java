@@ -15,7 +15,9 @@ class StudentAdmission {
     }
     String hash(String password) { return encoder.encode(password); }
 
-    void activate(EnrollmentRequestEntity request, UUID reviewer) {
+    void activate(EnrollmentRequestEntity request, UUID reviewer) { activate(request,reviewer,null); }
+
+    void activate(EnrollmentRequestEntity request, UUID reviewer, UUID classSectionId) {
         var user=UUID.randomUUID();
         int inserted=db.update("""
             INSERT INTO users(id,tenant_id,district_id,school_id,username,phone,full_name_ar,password_hash,account_status)
@@ -49,9 +51,10 @@ class StudentAdmission {
             JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current
             JOIN grades g ON g.id=cs.grade_id AND g.tenant_id=ay.tenant_id
             WHERE cs.school_id=? AND ay.tenant_id=? AND g.sort_order=?
+              AND (CAST(? AS uuid) IS NULL OR cs.id=CAST(? AS uuid))
             ORDER BY cs.section_name,cs.id LIMIT 1
-            """,request.getSchoolId(),request.getTenantId(),Integer.parseInt(request.getRequestedGradeCode().substring(1)));
-        if(sections.isEmpty()) throw new IllegalArgumentException("أضف شعبة لهذا الصف في السنة الحالية قبل قبول الطالب");
+            """,request.getSchoolId(),request.getTenantId(),Integer.parseInt(request.getRequestedGradeCode().substring(1)),classSectionId,classSectionId);
+        if(sections.isEmpty()) throw new IllegalArgumentException(classSectionId==null?"أضف شعبة لهذا الصف في السنة الحالية قبل قبول الطالب":"الشعبة المختارة ليست ضمن صف الطالب ومدرسته في السنة الدراسية الحالية");
         var section=sections.get(0);
         var student=UUID.randomUUID();
         db.update("""
