@@ -176,6 +176,51 @@ public class HomeworkController {
             WHERE hs.homework_id=? ORDER BY hs.submitted_at,hs.id LIMIT 500
             """,p.schoolId(),p.tenantId(),id);
     }
+    @GetMapping("/{id}/roster")
+    @PreAuthorize("hasRole('LECTURER')")
+    @Transactional(readOnly=true)
+    public Map<String,Object> roster(@PathVariable UUID id,@AuthenticationPrincipal TaizUserPrincipal p,
+            @RequestParam(defaultValue="all") String status,@RequestParam(defaultValue="") String search,
+            @RequestParam(defaultValue="0") int page){
+        requireTeacher(id,p);
+        if(!Set.of("all","graded","submitted","open","overdue").contains(status)||search.length()>100||page<0||page>100000)
+            throw new IllegalArgumentException("تحقق من مرشحات كشف الواجب");
+        String roster="""
+            WITH roster AS (
+              SELECT st.id AS student_id,st.student_number,u.full_name_ar AS student_name,
+                     hs.id AS submission_id,hs.score,hs.submitted_at,
+                     CASE WHEN hs.score IS NOT NULL THEN 'graded'
+                          WHEN hs.id IS NOT NULL THEN 'submitted'
+                          WHEN h.due_at<=NOW() THEN 'overdue' ELSE 'open' END AS status
+              FROM school_homework h JOIN courses c ON c.id=h.course_id AND c.is_active
+              JOIN schools s ON s.id=c.school_id AND s.status='active'
+              JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_current AND ay.tenant_id=s.tenant_id
+              JOIN class_sections cs ON cs.id=c.class_section_id AND cs.school_id=s.id AND cs.academic_year_id=ay.id
+              JOIN enrollments e ON e.class_section_id=cs.id AND e.school_id=s.id AND e.academic_year_id=ay.id
+                AND e.grade_id=cs.grade_id AND e.status='approved'
+                AND (e.approved_at IS NULL OR e.approved_at<=h.created_at)
+              JOIN students st ON st.id=e.student_id AND st.school_id=s.id AND st.enrollment_status='active'
+              JOIN users u ON u.id=st.user_id AND u.school_id=s.id AND u.tenant_id=s.tenant_id
+              LEFT JOIN homework_submissions hs ON hs.homework_id=h.id AND hs.student_id=st.id
+              WHERE h.id=? AND s.id=? AND s.tenant_id=?
+                AND (strpos(u.full_name_ar,?)>0 OR strpos(st.student_number,?)>0 OR ?='')
+            )
+            """;
+        Object[] args={id,p.schoolId(),p.tenantId(),search.trim(),search.trim(),search.trim()};
+        var counts=db.queryForMap(roster+"""
+            SELECT COUNT(*) AS total,COUNT(*) FILTER(WHERE status='graded') AS graded,
+              COUNT(*) FILTER(WHERE status='submitted') AS submitted,
+              COUNT(*) FILTER(WHERE status='open') AS open,
+              COUNT(*) FILTER(WHERE status='overdue') AS overdue FROM roster
+            """,args);
+        var listArgs=new ArrayList<Object>(Arrays.asList(args));
+        Collections.addAll(listArgs,status,status,page*100L);
+        var rows=db.queryForList(roster+"""
+            SELECT * FROM roster WHERE (?='all' OR status=?)
+            ORDER BY student_name,student_id LIMIT 100 OFFSET ?
+            """,listArgs.toArray());
+        return Map.of("counts",counts,"rows",rows,"page",page);
+    }
     public record Grade(@NotNull @Min(0) @Max(100) Integer score,@Size(max=2000) String feedback){}
     @PostMapping("/{id}/submissions/{submissionId}/grade")
     @PreAuthorize("hasRole('LECTURER')")
