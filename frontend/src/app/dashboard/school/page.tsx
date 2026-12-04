@@ -6,6 +6,7 @@ import {registrationRoles} from '@/components/FirstRegistration';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import AttendanceReport from '@/components/AttendanceReport';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
@@ -146,7 +147,7 @@ export default function SchoolPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#attendance-report","كشف الحضور"],["#school-attendance","آخر سجلات الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -234,6 +235,7 @@ export default function SchoolPortalPage() {
 
         <div>{overview?<SchoolTimetable refreshing={busy||loading} sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />:<p id="school-timetable" className="teds-panel p-4">الجدول الدراسي غير متاح حتى تحميل بيانات المدرسة.</p>}</div>
 
+        <AttendanceReport staff />
         {/* Live School Attendance Register */}
         <section id="school-attendance" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <div className="flex justify-between items-center border-b pb-2">

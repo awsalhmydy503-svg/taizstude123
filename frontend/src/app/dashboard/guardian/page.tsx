@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import AttendanceReport from '@/components/AttendanceReport';
 import { apiFetch } from '@/lib/api';
 
 interface ChildProfile {
@@ -169,6 +170,7 @@ export default function GuardianPortalPage() {
           </section>
         )}
 
+        {activeChild&&<AttendanceReport key={activeChild.student_id} studentId={activeChild.student_id}/>}
         {/* Request Linking Another Child */}
         <section id="guardian-link" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <h3 className="text-base font-extrabold text-[#0B2D5B]">+ ربط ابن/ابنة إضافي بالرقم المدرسي</h3>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import AttendanceReport from '@/components/AttendanceReport';
 import PersonalWeeklyTimetable from '@/components/PersonalWeeklyTimetable';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
@@ -305,7 +306,7 @@ export default function TeacherBroadcastStudioPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#personal-weekly-timetable","الجدول الأسبوعي"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#personal-weekly-timetable","الجدول الأسبوعي"],["#attendance-report","كشف الحضور"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
@@ -448,6 +449,7 @@ export default function TeacherBroadcastStudioPage() {
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
         </section>}
         <PersonalWeeklyTimetable teacher />
+        <AttendanceReport staff />
         <SchoolHomework teacher />
         <PracticeLearning teacher />
         <OfficialExamAdmin />
