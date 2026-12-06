@@ -37,6 +37,12 @@ def copy_snapshot(pg, dest):
           AND c.table_name <> 'flyway_schema_history' ORDER BY c.table_name,c.ordinal_position
         """):
         src.setdefault(identifier(table), {})[identifier(col)] = kind
+    all_tables = {row[0] for row in pg.execute("""
+        SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname <> 'flyway_schema_history'
+        """)}
+    if all_tables != set(src):
+        raise ValueError("Source account cannot inspect every application table")
     if not {'users','schools','exam_grades'} <= src.keys():
         raise ValueError("Unexpected source database")
     with dest.cursor() as out:
@@ -49,7 +55,7 @@ def copy_snapshot(pg, dest):
                        WHERE table_schema=DATABASE()""")
         target = {}
         for table, col, extra in out:
-            if 'GENERATED' not in extra.upper() or 'DEFAULT_GENERATED' in extra.upper():
+            if 'STORED GENERATED' not in extra.upper() and 'VIRTUAL GENERATED' not in extra.upper():
                 target.setdefault(table, set()).add(col)
         for table in src:
             if not src[table].keys() <= target.get(table, set()):
