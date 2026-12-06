@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 const glyphs: Record<string, string> = {
@@ -55,6 +55,9 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
   const [expanded,setExpanded]=useState(true);
   const [layout,setLayout]=useState<'grid'|'list'>('grid');
   const panelId=useId();
+  const drawerTitle=useId();
+  const drawerRef=useRef<HTMLDialogElement>(null);
+  const drawerTrigger=useRef<HTMLButtonElement>(null);
   const searchId=useId();
   const normalize=(value:string)=>value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase('ar').trim();
   const visible=items.filter(([,label])=>normalize(label).includes(normalize(query)));
@@ -68,7 +71,7 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
       <span className="teds-service-eyebrow">مساحة العمل · الخدمات الرقمية</span>
       <h2>{title}</h2>
       <p>اختر الخدمة للانتقال مباشرة إلى قسمها.</p>
-    </div><div className="teds-service-controls"><button type="button" className="teds-view-control" aria-pressed={layout==='list'} onClick={()=>setLayout(v=>v==='grid'?'list':'grid')}>{layout==='list'?'عرض البطاقات':'عرض القائمة'}</button><button type="button" className="teds-view-control" aria-controls={panelId} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'طي الخدمات':'إظهار الخدمات'}</button></div></div>
+    </div><div className="teds-service-controls"><button ref={drawerTrigger} type="button" className="teds-view-control" aria-haspopup="dialog" onClick={()=>drawerRef.current?.showModal()}>القائمة الجانبية</button><button type="button" className="teds-view-control" aria-pressed={layout==='list'} onClick={()=>setLayout(v=>v==='grid'?'list':'grid')}>{layout==='list'?'عرض البطاقات':'عرض القائمة'}</button><button type="button" className="teds-view-control" aria-controls={panelId} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'طي الخدمات':'إظهار الخدمات'}</button></div></div>
     <div id={panelId} hidden={!expanded} className="teds-service-body">
     {items.length>=5&&<div className="teds-service-search"><label htmlFor={searchId}>البحث في الخدمات</label><div className="teds-service-search-field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id={searchId} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث باسم الخدمة"/>{query&&<button type="button" onClick={()=>setQuery('')} aria-label="مسح البحث">×</button>}</div><p aria-live="polite" className="teds-service-count">{visible.length} من {items.length} خدمات</p></div>}
     <nav className={'teds-service-grid'+(layout==='list'?' teds-service-list':'')} aria-label="اختصارات مساحة العمل">
@@ -80,5 +83,9 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
     </nav>
     {visible.length===0&&<p className="teds-service-empty" role="status">لا توجد خدمة مطابقة. جرّب كلمة أخرى أو امسح البحث.</p>}
     </div>
+    <dialog ref={drawerRef} className="teds-service-drawer" aria-labelledby={drawerTitle} onClose={()=>drawerTrigger.current?.focus()}>
+      <div className="teds-drawer-header"><img src="/images/taiz-digital-mark.svg" alt="" width="52" height="52"/><div><p>رؤية تعز · الخدمات</p><h2 id={drawerTitle}>{title}</h2></div><button type="button" className="teds-display-button" aria-label="إغلاق القائمة الجانبية" onClick={()=>drawerRef.current?.close()}>×</button></div>
+      <nav aria-label="القائمة الجانبية للخدمات" className="teds-drawer-links">{items.map(([href,label])=>{const current=href.startsWith('#')?hash===href:pathname===href;const body=<><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={glyphs[iconFor(href)]}/></svg><span>{label}</span><span aria-hidden="true">←</span></>;return href.startsWith('#')?<a key={href} href={href} aria-current={current?'location':undefined} onClick={()=>drawerRef.current?.close()}>{body}</a>:<Link key={href} href={href} aria-current={current?'page':undefined} onClick={()=>drawerRef.current?.close()}>{body}</Link>;})}</nav>
+    </dialog>
   </section>;
 }
