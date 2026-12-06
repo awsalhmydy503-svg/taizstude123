@@ -53,12 +53,12 @@ export default function MinisterialHeader(){
  {!ready?<span role="status" className="text-xs text-blue-100">جارٍ تحميل بيانات الحساب...</span>:user?<><LearningAlerts key={user.username} role={user.role_code}/><div className="hidden lg:block text-right max-w-40"><p className="text-xs truncate font-bold">{user.full_name_ar||user.username}</p><p className="text-[11px] text-[#F3D778]">{role?.name||'حساب مسجل'}</p></div><button type="button" onClick={logout} className="teds-nav-button">خروج</button></>:<Link href="/login" className="teds-header-login">الدخول الموحد</Link>}
  </div></div>
  <div className="teds-navigation"><div className="teds-header-inner flex-wrap gap-2">
- <button ref={menuButton} type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
+ <button ref={menuButton} type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d={menu?'M6 6l12 12M18 6 6 18':'M4 6h16M4 12h16M4 18h16'}/></svg>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
  <nav id="portal-navigation" aria-label="التنقل الرئيسي" className={(menu?'flex':'hidden')+' sm:flex flex-wrap items-center gap-1 w-full sm:w-auto'}>
  <Link href="/" aria-current={pathname==='/'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">الرئيسية</Link>
  <Link href="/#about" onClick={()=>setMenu(false)} className="teds-nav-link">عن المنصة</Link>
  {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">{label}</Link>)}
- {ready&&!user&&<Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس والتسجيل</Link>}
+ {ready&&!user&&<><Link href="/#role-guide" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المستخدمين</Link><Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس</Link><Link href="/#student-registration" onClick={()=>setMenu(false)} className="teds-nav-link">الالتحاق</Link><Link href="/#portal-help" onClick={()=>setMenu(false)} className="teds-nav-link">المساعدة</Link></>}
  </nav><span className="teds-role-label text-xs text-slate-600">{user?role?.name:ready?'المنظومة التعليمية الرقمية':''}</span>
  </div></div></header>;
 }
