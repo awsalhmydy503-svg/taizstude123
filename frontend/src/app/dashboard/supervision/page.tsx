@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import LearningReports from '@/components/LearningReports';
 import { apiFetch } from '@/lib/api';
@@ -129,6 +130,7 @@ export default function SupervisionPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="التوجيه والرقابة" items={[["#inspection-form","بطاقة التقييم"],["#inspection-history","سجل الزيارات"],["#learning-reports","تقارير التعليم"]]}/>
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">الفصل 12 • بوابة التوجيه والرقابة وتقييم الجودة</span>
           <h2 className="text-2xl font-extrabold mt-1">بطاقة التقييم التوجيهي ذات المحاور العشرة المستقلة</h2>
@@ -149,7 +151,7 @@ export default function SupervisionPortalPage() {
         )}
 
         {/* Evaluation Form */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <section id="inspection-form" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
             + توثيق زيارة توجيهية جديدة (المدارس المكلف بها: {loading || loadError ? '—' : schools.length})
           </h3>
@@ -243,7 +245,7 @@ export default function SupervisionPortalPage() {
         </section>
 
         {/* Documented Inspection Visits */}
-        <section className="space-y-4">
+        <section id="inspection-history" className="space-y-4">
           <h3 className="text-lg font-extrabold text-[#0B2D5B]">📋 سجل الزيارات التوجيهية الموثقة ({loading || loadError ? '—' : visits.length})</h3>
           {!loading && !loadError && visits.length === 0 && <p className="text-sm text-slate-600">لا توجد زيارات موثقة ضمن نطاق التكليف.</p>}
           {!loading && !loadError && visits.map((v) => (
