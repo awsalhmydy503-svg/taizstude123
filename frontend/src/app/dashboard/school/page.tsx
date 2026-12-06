@@ -7,6 +7,7 @@ import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
+import AccountRoster from '@/components/AccountRoster';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -138,7 +139,7 @@ export default function SchoolPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#enrollment-queue","طلبات الالتحاق"],["#official-exam-admin","إدارة الاختبارات"],["#lesson-videos","أرشيف الدروس"],["#guardian-review","أولياء الأمور"],["#school-timetable-area","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#account-rosters","الكشوفات ومطابقة الحسابات"],["#enrollment-queue","طلبات الالتحاق"],["#official-exam-admin","إدارة الاختبارات"],["#lesson-videos","أرشيف الدروس"],["#guardian-review","أولياء الأمور"],["#school-timetable-area","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -179,6 +180,7 @@ export default function SchoolPortalPage() {
         <InspectionFollowups mode="school"/>
         <LearningReports />
         <AccountReadiness />
+        <AccountRoster />
         <SchoolManagement />
         <div id="guardian-review"><GuardianLinkReview /></div>
 
