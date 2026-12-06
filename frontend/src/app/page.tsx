@@ -95,36 +95,36 @@ export default function HomePage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
 
-      <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
+      <main id="main-content" className="portal-home max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
         <section className="teds-hero portal-cover">
           <div className="space-y-5 relative z-10">
-            <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
+            <p className="portal-hero-kicker"><span aria-hidden="true" className="portal-diamond"/>مكتب التربية والتعليم • محافظة تعز</p>
             <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">رؤية تعز<br /><span className="text-[#F3D778]">للتعليم عن بُعد</span></h2>
             <p className="text-blue-50 max-w-xl leading-8">ادخل إلى حسابك لمتابعة يومك الدراسي، أو ابحث عن مدرستك وقدّم طلب التحاق.</p>
             <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
           <div className="teds-hero-art" aria-hidden="true">
-            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
+            <div className="teds-brand-hero"><div className="portal-seal"><div className="portal-seal-inner"><img src="/images/taiz-digital-mark.svg" alt="" className="w-32 lg:w-40 h-auto"/></div></div><p className="portal-seal-caption">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]" dir="ltr">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
         <WorkspaceNav title="خدمات البوابة العامة" items={[["/login","الدخول إلى الحساب"],["#schools-directory","دليل المدارس"],["#student-registration","طلب الالتحاق"],["#about","عن المنصة"]]}/>
 
         <section id="about" aria-labelledby="about-title" className="portal-about">
-          <h2 id="about-title">عن المنصة</h2>
+          <span className="portal-section-kicker">رؤيتنا ورسالتنا</span><h2 id="about-title">عن المنصة</h2>
           <p>تربط رؤية تعز الطالب بمدرسته عندما يتعذّر الحضور إلى الفصل. يجد الطالب جدول حصصه وواجباته، ويشارك المعلم دروسه ويتابع أعمال طلابه، ويطّلع ولي الأمر على نتائج أبنائه بعد ربط حسابه بهم.</p>
           <p>تراجع المدرسة طلبات الالتحاق، ويتابع الموجّه ومكتب التربية سير التعليم في المدارس التابعة لهما.</p>
         </section>
         <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">نطاق المشروع المستهدف</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">التعليم الأساسي والثانوي في تعز</h3></div>{[['1,142,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
-        <section aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
-          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
+        <section aria-labelledby="main-portals-title" className="portal-gate-grid grid md:grid-cols-2 gap-5"><div className="portal-section-title md:col-span-2"><span className="portal-section-kicker">منظومة واحدة · مسارات متكاملة</span><h2 id="main-portals-title">البوابات الرئيسية</h2></div>
+          <article className="teds-panel portal-gate portal-gate-primary p-6 md:p-8 space-y-4"><div className="portal-gate-top"><span className="portal-gate-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-7h6v7M9 10h6"/></svg></span><span className="portal-gate-number" dir="ltr" aria-hidden="true">01</span></div>
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
             <h3 className="text-2xl font-extrabold text-[#0B2D5B]">إدارة وتحكم منصات المدارس</h3>
             <p className="text-slate-600 leading-7">المركز الرئيسي لإدارة المدارس والمديريات ومتابعة العملية التعليمية، مع تطوير منصات مدرسية مستقلة ضمن المنظومة المركزية.</p>
             <Link href="/login" className="teds-primary-button">الدخول إلى المنظومة</Link>
             <a href="#schools-directory" className="block text-sm font-bold text-[#0B2D5B] underline underline-offset-4">دليل المدارس والتسجيل</a>
           </article>
-          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#D4AF37]">
+          <article className="teds-panel portal-gate portal-gate-future p-6 md:p-8 space-y-4"><div className="portal-gate-top"><span className="portal-gate-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 7 12 3l10 4-10 4-10-4ZM5 9v7c4 3 10 3 14 0V9M22 7v8"/></svg></span><span className="portal-gate-number" dir="ltr" aria-hidden="true">02</span></div>
             <p className="text-sm font-bold text-slate-600">البوابة الثانية • مرحلة مستقبلية</p>
             <h3 className="text-2xl font-extrabold text-[#0B2D5B]">منصة التعليم الإلكتروني الشاملة</h3>
             <p className="text-slate-600 leading-7">مساحة مخصصة للمنصة التعليمية الشاملة لجميع المراحل. لم يتم تفعيلها بعد، وفق خطة التطوير المرحلية.</p>
@@ -279,7 +279,7 @@ export default function HomePage() {
           </div>
         </section>
       </main>
-      <footer className="bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]">
+      <footer className="portal-footer bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]"><div className="portal-footer-brand"><img src="/images/taiz-digital-mark.svg" alt="" width="44" height="44"/><span>رؤية تعز للتعليم عن بُعد</span></div>
         <a href="#main-content" className="font-bold underline underline-offset-4">العودة إلى أعلى الصفحة</a>
         <p className="text-sm text-blue-100 mt-2">مكتب التربية والتعليم بمحافظة تعز — الإدارة العامة للمنصة الإلكترونية</p>
       </footer>
