@@ -472,3 +472,37 @@ h1, h2, h3, h4 { font-weight: 800; }
   html[data-teds-theme="dark"] .teds-directory-panel tbody tr:hover { background: #30435a; }
   html[data-teds-theme="dark"] :is(.portal-help details,.portal-role-action,.portal-section-title) { border-color: #43566e; }
 }
+
+
+@media screen {
+  .teds-service-drawer { position: fixed; inset-block: 0; inset-inline-start: 0; inset-inline-end: auto; margin: 0; width: min(380px,92vw); max-width: 100%; height: 100%; max-height: 100%; padding: 0; background: #fffdfa; color: #0c2542; border: 0; border-inline-end: 2px solid #b88b39; box-shadow: 0 0 45px #091b3040; overflow-y: auto; }
+  .teds-service-drawer::backdrop { background: #081a30a6; }
+  .teds-drawer-header { background: #0c2542; color: #f1d692; display: flex; align-items: center; gap: .75rem; padding: 1.25rem 1rem; border-block-end: 2px solid #c7a25b; }
+  .teds-drawer-header>div { flex: 1; min-width: 0; }
+  .teds-drawer-header p { color: #f1d692; font-size: .72rem; }
+  .teds-drawer-header h2 { color: #fff; font-size: 1.05rem; font-weight: 800; overflow-wrap: anywhere; }
+  .teds-drawer-links { display: flex; flex-direction: column; padding: 1rem; gap: .45rem; }
+  .teds-drawer-links a { display: grid; grid-template-columns: 1.5rem minmax(0,1fr) auto; align-items: center; gap: .65rem; min-height: 50px; padding: .7rem; color: #153957; background: #fff; border: 1px solid #e2e7ee; border-radius: 10px; font-size: .9rem; font-weight: 700; }
+  .teds-drawer-links a:hover,.teds-drawer-links a[aria-current] { border-color: #b88b39; background: #f7efdf; }
+  .teds-account-summary { position: relative; flex: 0 1 auto; }
+  .teds-account-summary summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; list-style: none; cursor: pointer; }
+  .teds-account-summary summary::-webkit-details-marker { display: none; }
+  .teds-account-avatar { width: 42px; height: 42px; border-radius: 50%; border: 1px solid #c4a05b; background: #ffffff0d; color: #f1d692; display: grid; place-items: center; }
+  .teds-account-caption { max-width: 9rem; display: flex; flex-direction: column; font-size: .76rem; }
+  .teds-account-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .teds-account-caption small { color: #f1d692; }
+  .teds-account-card { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); z-index: 65; width: min(290px,calc(100vw - 2rem)); border-radius: 14px; padding: 1rem; color: #fff; background: linear-gradient(135deg,#153957,#0c2542); border: 1px solid #c4a05b; box-shadow: 0 10px 25px #091b3040; }
+  .teds-account-card-heading { display: flex; align-items: center; gap: .65rem; padding-block-end: .8rem; border-block-end: 1px solid #c4a05b66; }
+  .teds-account-card-heading p { font-size: .7rem; color: #f1d692; }
+  .teds-account-card-heading strong { font-size: .9rem; }
+  .teds-account-name { font-size: 1.05rem; font-weight: 800; margin-block-start: .8rem; overflow-wrap: anywhere; }
+  .teds-account-role { font-size: .8rem; color: #f1d692; }
+  .teds-account-disclaimer { margin-block-start: .7rem; font-size: .72rem; color: #e2eaf5; line-height: 1.6; }
+  html[data-teds-theme="dark"] .teds-service-drawer { background: #142338; color: #e5eaf1; }
+  html[data-teds-theme="dark"] .teds-drawer-links a { background: #1d3048; color: #e5eaf1; border-color: #43566e; }
+  html[data-teds-theme="dark"] .teds-drawer-links a:hover,html[data-teds-theme="dark"] .teds-drawer-links a[aria-current] { background: #30435a; color: #f1d692; border-color: #c4a05b; }
+  @media(max-width:767px) {
+    .teds-account-caption { display: none; }
+    .teds-account-card { position: fixed; inset-inline: 1rem; top: 7rem; width: auto; max-width: 340px; margin-inline: auto; }
+  }
+}
