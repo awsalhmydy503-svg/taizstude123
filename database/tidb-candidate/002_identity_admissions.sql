@@ -229,8 +229,10 @@ CREATE TABLE account_roster_import_batches (
  imported_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  imported_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  row_count INTEGER NOT NULL CHECK(row_count BETWEEN 1 AND 500),
- inserted_count INTEGER NOT NULL CHECK(inserted_count BETWEEN 0 AND row_count),
- duplicate_count INTEGER NOT NULL CHECK(duplicate_count=row_count-inserted_count),
+ inserted_count INTEGER NOT NULL,
+ duplicate_count INTEGER NOT NULL,
+ CHECK(inserted_count BETWEEN 0 AND row_count),
+ CHECK(duplicate_count=row_count-inserted_count),
     FOREIGN KEY (tenant_id) REFERENCES tenants(id),
     FOREIGN KEY (imported_by) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
