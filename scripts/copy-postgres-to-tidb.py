@@ -6,6 +6,7 @@ PG* (libpq) and TIDB_HOST, TIDB_PORT, TIDB_DATABASE, TIDB_USERNAME, DB_PASSWORD.
 Optional TIDB_CA_FILE selects a private CA. No connection strings or row values
 are printed. This command does not change application routing.
 """
+import argparse
 import datetime as dt
 import json
 import os
@@ -25,9 +26,8 @@ def identifier(value):
     return value
 
 
-def copy_snapshot(pg, dest):
+def copy_snapshot(pg, dest, add_missing=False):
     pg.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-    pg.execute("SET LOCAL row_security = off")
     pg.execute("SET LOCAL TIME ZONE 'UTC'")
     pg.execute("SET LOCAL row_security = off")  # PostgreSQL must refuse any filtered read.
     src = {}
@@ -62,6 +62,8 @@ def copy_snapshot(pg, dest):
             if not src[table].keys() <= target.get(table, set()):
                 raise ValueError(f"Missing target columns in {table}")
         for table in target:
+            if add_missing and table in src:
+                continue
             out.execute(f"SELECT 1 FROM `{identifier(table)}` LIMIT 1")
             if out.fetchone():
                 raise ValueError(f"Target must be empty: {table}")
@@ -90,10 +92,18 @@ def copy_snapshot(pg, dest):
                               for c,kind in columns.items())
             names = ','.join(f'`{c}`' for c in columns)
             insert = f"INSERT INTO `{table}` ({names}) VALUES ({','.join(['%s']*len(columns))})"
+            match = ' AND '.join(f'`{c}`=%s' for c in pk)
+            key_indices = [list(columns).index(c) for c in pk]
+            new_parents = []
             count = 0
             with pg.cursor(name="source_rows") as rows:
                 rows.execute(f'SELECT {select} FROM public."{table}"')
                 for row in rows:
+                    count += 1
+                    if add_missing:
+                        out.execute(f"SELECT 1 FROM `{table}` WHERE {match}", [row[i] for i in key_indices])
+                        if out.fetchone():
+                            continue
                     values = list(row)
                     for i,value in enumerate(values):
                         if isinstance(value,dt.datetime) and value.tzinfo:
@@ -101,16 +111,16 @@ def copy_snapshot(pg, dest):
                         elif isinstance(value,memoryview):
                             values[i] = bytes(value)
                     if table == "administrative_units":
-                        values[list(columns).index("parent_unit_id")] = None
+                        parent_index = list(columns).index("parent_unit_id")
+                        if values[parent_index] is not None:
+                            new_parents.append((values[parent_index], values[list(columns).index("id")]))
+                        values[parent_index] = None
                     out.execute(insert,values)
-                    count += 1
-            if table == "administrative_units":
-                for child,parent in pg.execute("SELECT id,parent_unit_id FROM public.administrative_units WHERE parent_unit_id IS NOT NULL"):
-                    out.execute("UPDATE administrative_units SET parent_unit_id=%s WHERE id=%s",(str(parent),str(child)))
+            for parent, child in new_parents:
+                out.execute("UPDATE administrative_units SET parent_unit_id=%s WHERE id=%s", (parent, child))
             out.execute(f"SELECT COUNT(*) FROM `{table}`")
             if count != out.fetchone()[0]:
                 raise ValueError(f"Count mismatch in {table}")
-            match = ' AND '.join(f'`{c}`=%s' for c in pk)
             with pg.cursor(name="verify_rows") as rows:
                 rows.execute(f'SELECT {select} FROM public."{table}"')
                 for row in rows:
@@ -132,6 +142,10 @@ def copy_snapshot(pg, dest):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--add-missing", action="store_true",
+                        help="Insert missing rows into an existing snapshot. Any differing or extra row aborts the transaction.")
+    args = parser.parse_args()
     local = os.environ.get('TAIZ_TEST_LOCAL_TIDB') == 'true'
     host = os.environ['TIDB_HOST']
     if local and (host != '127.0.0.1' or os.environ.get('PGHOST') != '127.0.0.1'):
@@ -142,7 +156,7 @@ def main():
                              database=os.environ['TIDB_DATABASE'],user=os.environ['TIDB_USERNAME'],
                              password=os.environ['DB_PASSWORD'],ssl=context,charset='utf8mb4',
                              autocommit=False) as dest:
-            copy_snapshot(pg,dest)
+            copy_snapshot(pg, dest, args.add_missing)
 
 
 if __name__ == '__main__':

@@ -42,3 +42,21 @@ for version in sorted({25, max(migrations)}):
     subprocess.run(cmd,env=env,check=True)
     retry = subprocess.run(cmd,env=env,capture_output=True,text=True)
     assert retry.returncode and "Target must be empty" in retry.stderr
+    incremental = cmd + ["--add-missing"]
+    subprocess.run(incremental, env=env, check=True)
+    with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target, autocommit=True) as db:
+        with db.cursor() as cur:
+            cur.execute("DELETE FROM exam_grades LIMIT 1")
+    subprocess.run(incremental, env=env, check=True)
+    with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target, autocommit=True) as db:
+        with db.cursor() as cur:
+            cur.execute("UPDATE schools SET name_ar=CONCAT(name_ar, ' fixture') LIMIT 1")
+            cur.execute("DELETE FROM exam_grades LIMIT 1")
+            cur.execute("SELECT COUNT(*) FROM exam_grades")
+            expected_count = cur.fetchone()[0]
+    conflict = subprocess.run(incremental, env=env, capture_output=True, text=True)
+    assert conflict.returncode and "Value mismatch" in conflict.stderr
+    with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target) as db:
+        with db.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM exam_grades")
+            assert cur.fetchone()[0] == expected_count
