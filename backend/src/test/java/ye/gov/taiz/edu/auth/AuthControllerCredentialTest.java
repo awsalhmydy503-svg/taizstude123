@@ -96,4 +96,46 @@ class AuthControllerCredentialTest {
             assertFalse(validator.validate(new AuthController.LoginRequest(" ","example",null)).isEmpty());
         }
     }
+
+    @Test void tidbLoginMapsStringIdsAndRetainsMfaAndRoleChecks() {
+        var encoder=mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn("dummy-hash");
+        when(encoder.matches("test-password","stored-hash")).thenReturn(true);
+        var jwt=mock(JwtTokenProvider.class);
+        when(jwt.generateToken(any())).thenReturn("synthetic-token");
+        var audit=mock(AuditLogService.class);
+        var totp=mock(TotpService.class);
+        var limiter=mock(LoginRateLimiter.class);
+        when(limiter.admit(anyString(),anyString())).thenReturn(LoginRateLimiter.Decision.ALLOWED);
+        var controller=new AuthController(encoder,jwt,audit,totp,limiter,new ye.gov.taiz.edu.security.DemoAccountPolicy(false),true);
+        var em=mock(EntityManager.class);
+        var query=mock(Query.class);
+        when(em.createNativeQuery(anyString())).thenReturn(query);
+        when(query.setParameter(anyString(),any())).thenReturn(query);
+        ReflectionTestUtils.setField(controller,"entityManager",em);
+        ReflectionTestUtils.setField(controller,"tidb",true);
+        UUID user=UUID.randomUUID(), tenant=UUID.randomUUID(), school=UUID.randomUUID(), district=UUID.randomUUID();
+        Object[] row={user.toString(),"synthetic","اختبار","stored-hash",0,"active",tenant.toString(),district.toString(),school.toString(),"student",null};
+        when(query.getResultList()).thenReturn(java.util.Collections.singletonList(row));
+        var http=new MockHttpServletRequest();
+        assertEquals(200,controller.login(new AuthController.LoginRequest("synthetic","test-password",null,"student"),http).getStatusCode().value());
+        verify(em).createNativeQuery(argThat(sql->sql.contains("AND r.code = :requestedRole") && !sql.contains("CAST(:requestedRole") && sql.contains(ye.gov.taiz.edu.security.ActiveRoleService.VALID_SCOPE)));
+        verify(query).setParameter("requestedRole","student");
+        verify(jwt).generateToken(argThat(p->p.userId().equals(user) && p.tenantId().equals(tenant) && p.schoolId().equals(school)));
+        clearInvocations(query,em,jwt,audit);
+        assertEquals(200,controller.login(new AuthController.LoginRequest("synthetic","test-password",null),http).getStatusCode().value());
+        verify(query,never()).setParameter(eq("requestedRole"),any());
+        clearInvocations(jwt,audit);
+        row[4]=1; row[9]="governorate_admin"; row[10]="encrypted";
+        assertEquals(401,controller.login(new AuthController.LoginRequest("synthetic","test-password","123456","governorate_admin"),http).getStatusCode().value());
+        verify(totp).verifyAndConsume(user,"encrypted","123456");
+        verifyNoInteractions(jwt,audit);
+        ReflectionTestUtils.setField(controller,"isolatedDemo",true);
+        ReflectionTestUtils.setField(controller,"demoPhone","700000000");
+        ReflectionTestUtils.setField(controller,"demoPhonePasswordHash","alias-hash");
+        ReflectionTestUtils.setField(controller,"publicDemoPhoneLogin",true);
+        clearInvocations(em);
+        assertEquals(401,controller.login(new AuthController.LoginRequest("700000000","test-password",null),http).getStatusCode().value());
+        verifyNoInteractions(em,jwt,audit);
+    }
 }
