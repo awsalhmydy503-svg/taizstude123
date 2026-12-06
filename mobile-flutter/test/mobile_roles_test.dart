@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:taiz_elearning_mobile/main.dart';
+import 'package:taiz_elearning_mobile/mobile_roles.dart';
+
+void main() {
+  test('Known non-student roles have only fixed scoped read routes', () {
+    expect(mobileRoles.keys.toSet(), {
+      'lecturer','school_principal','guardian','supervisor','governorate_admin',
+      'central_ops','district_director','exam_committee','noc_soc_engineer',
+    });
+    for (final role in mobileRoles.values) {
+      expect(role.sections, isNotEmpty);
+      for (final section in role.sections) {
+        expect(section.endpoint, startsWith('/'));
+        expect(section.endpoint, isNot(contains('://')));
+        expect(section.titleKeys, isNotEmpty);
+      }
+    }
+    expect(mobileRoles['guardian']!.sections.map((s)=>s.endpoint),
+      ['/guardians/my-children']);
+    expect(mobileRoles['exam_committee']!.sections.map((s)=>s.endpoint),
+      ['/official-exams']);
+    expect(mobileRoles.containsKey('unknown'), isFalse);
+  });
+
+  for (final entry in mobileRoles.entries) {
+    testWidgets('Arabic dashboard renders for ${entry.key}', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('ar','YE'),
+        supportedLocales: const [Locale('ar','YE')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: TaizMobileDesign.theme(),
+        home: RoleMobileHome(role: entry.key, fullName: 'حساب اختبار',
+          token: 'synthetic-only', apiBase: 'https://example.invalid/api/v1',
+          onLogout: () {}),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value.title), findsOneWidget);
+      expect(find.text('مرحباً، حساب اختبار'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      for (final section in entry.value.sections) {
+        expect(find.text(section.title), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
