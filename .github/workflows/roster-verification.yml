@@ -5,6 +5,7 @@ on:
     paths:
       - 'backend/src/main/java/ye/gov/taiz/edu/auth/*Roster*.java'
       - 'backend/src/main/java/ye/gov/taiz/edu/auth/AccountRegistrationController.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/EducationCardController.java'
       - 'backend/src/main/java/ye/gov/taiz/edu/auth/LoginRateLimiter.java'
       - 'backend/src/main/java/ye/gov/taiz/edu/security/SecurityConfig.java'
       - 'backend/src/test/java/ye/gov/taiz/edu/auth/AccountRosterTest.java'
@@ -15,6 +16,9 @@ on:
       - 'backend/pom.xml'
       - 'frontend/src/components/AccountRoster.tsx'
       - 'frontend/src/components/AccountApplications.tsx'
+      - 'frontend/src/components/EducationCard.tsx'
+      - 'frontend/src/app/dashboard/student/**'
+      - 'frontend/src/app/dashboard/studio/**'
       - 'frontend/src/app/register/**'
       - 'frontend/src/app/login/**'
       - 'frontend/src/app/page.tsx'
