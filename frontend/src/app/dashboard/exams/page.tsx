@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 
@@ -165,6 +166,7 @@ export default function SecureExamsPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <WorkspaceNav title="اختباراتي ونتائجي" items={[["#available-exams","الاختبارات المتاحة"],["#published-results","النتائج المعتمدة"]]}/>
         <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">منظومة الاختبارات المركزية والمدرسية</span>
           <h2 className="text-2xl font-extrabold mt-1">بوابة الاختبارات الإلكترونية وحفظ الإجابات</h2>
@@ -237,7 +239,7 @@ export default function SecureExamsPortalPage() {
         )}
 
         {/* Available Exams List */}
-        <section className="grid md:grid-cols-2 gap-5">
+        <section id="available-exams" className="grid md:grid-cols-2 gap-5">
           {exams.map((ex) => (
             <div key={ex.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div className="flex justify-between items-center">
@@ -266,7 +268,7 @@ export default function SecureExamsPortalPage() {
         </section>
 
         {/* Published Results */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+        <section id="published-results" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">📊 كشف النتائج المعتمدة والمنشورة</h3>
           <div className="overflow-x-auto border rounded-lg">
             <table className="w-full text-sm text-right">
