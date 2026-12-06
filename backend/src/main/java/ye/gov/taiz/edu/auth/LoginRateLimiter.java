@@ -48,11 +48,11 @@ public class LoginRateLimiter {
 
     // Separate budget for public account applications/status checks; never consume login quotas.
     public Decision admitRegistration(String remoteAddress,String operation) {
-        if(remoteAddress==null||remoteAddress.isBlank()||!List.of("submit","track").contains(operation))return Decision.UNAVAILABLE;
+        if(remoteAddress==null||remoteAddress.isBlank()||!List.of("submit","track","activate").contains(operation))return Decision.UNAVAILABLE;
         try {
             String ip=hash(remoteAddress);
             Long result=redis.execute(RESERVE,List.of("taiz:registration:{"+ip+"}:ip","taiz:registration:{"+ip+"}:"+operation),
-                "60","submit".equals(operation)?"12":"60","60");
+                "60","track".equals(operation)?"60":"12","60");
             if(Long.valueOf(1).equals(result))return Decision.ALLOWED;
             if(Long.valueOf(0).equals(result))return Decision.LIMITED;
             return Decision.UNAVAILABLE;
