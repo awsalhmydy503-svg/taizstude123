@@ -1,0 +1,41 @@
+'use client';
+import {useState,useRef,useEffect} from 'react';
+import {apiFetch} from '@/lib/api';
+type Row={id:string;username:string;full_name_ar:string;created_at:string;request_status:string;match_status:string};
+type Decision={requestId:string;decision:'approved'|'returned_for_correction'|'rejected';reference:string;identityVerified:boolean};
+const states:Record<string,string>={pending:'قيد المراجعة',approved:'معتمد إدارياً',returned_for_correction:'معاد للتصحيح',rejected:'مرفوض'};
+const matches:Record<string,string>={matched:'مطابق للكشف',unlinked:'غير موجود في الكشف',name_conflict:'اختلاف الاسم',already_claimed:'سبق اعتماد طلب لنفس السجل'};
+export default function AccountApplications({role,scope}:{role:string;scope:string}){
+ const [status,setStatus]=useState('pending'),[rows,setRows]=useState<Row[]|null>(null),[page,setPage]=useState(0),[more,setMore]=useState(false);
+ const [choices,setChoices]=useState<Record<string,Decision>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const lock=useRef(false),alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ const query=new URLSearchParams({role,scopeId:scope}).toString();
+ const picked=Object.values(choices);
+ async function load(nextPage:number,nextStatus=status){
+  if(lock.current)return;lock.current=true;setBusy(true);setError('');setRows(null);setChoices({});
+  try{const r=await apiFetch<{rows:Row[];has_more:boolean}>('/account-registration/requests?'+query+'&'+new URLSearchParams({page:String(nextPage),status:nextStatus}),{cache:'no-store'});if(alive.current){setRows(r.rows);setPage(nextPage);setMore(r.has_more);}}
+  catch(e){if(alive.current)setError(e instanceof Error?e.message:'تعذر تحميل الطلبات');}finally{lock.current=false;if(alive.current)setBusy(false);}
+ }
+ function select(row:Row,decision:Decision['decision']|''){
+  setChoices(prev=>{const next={...prev};if(!decision)delete next[row.id];else if(next[row.id]||Object.keys(next).length<20)next[row.id]={requestId:row.id,decision,reference:'',identityVerified:false};return next;});
+ }
+ function edit(id:string,patch:Partial<Decision>){setChoices(p=>p[id]?({...p,[id]:{...p[id],...patch}}):p);}
+ async function save(){
+  if(lock.current||!picked.length||picked.some(d=>!d.reference.trim()||(d.decision==='approved'&&!d.identityVerified)))return;
+  if(!window.confirm('تأكيد حفظ '+picked.length+' قرار إداري بعد مراجعتها؟ لا يؤدي ذلك إلى إنشاء الحسابات أو تفعيلها.'))return;
+  lock.current=true;setBusy(true);setError('');setNotice('');
+  try{const r=await apiFetch<{message_ar:string}>('/account-registration/review?'+query,{method:'POST',body:JSON.stringify({decisions:picked.map(d=>({...d,reference:d.reference.trim()}))})});if(alive.current){setNotice(r.message_ar);setChoices({});setRows(null);}}
+  catch(e){if(alive.current){setError(e instanceof Error?e.message:'تعذر حفظ القرارات');setRows(null);setChoices({});}}finally{lock.current=false;if(alive.current)setBusy(false);}
+ }
+ return <section className="border rounded-xl p-4 space-y-3" aria-label="طلبات الحسابات الذاتية"><span className="portal-section-kicker">مراجعة جماعية آمنة</span><h4 className="text-xl font-extrabold text-[#0B2D5B]">طلبات الحسابات الذاتية</h4><p className="text-sm text-slate-600">راجع الطلبات المطابقة للكشف. يمكن توثيق حتى 20 قراراً معاً؛ يلزم التحقق من هوية كل مقدم طلب على حدة.</p>
+ <label className="block text-sm font-bold">حالة الطلب<select className="w-full border rounded-xl p-2 bg-white" disabled={busy} value={status} onChange={e=>{setStatus(e.target.value);setRows(null);setChoices({});setNotice('');setPage(0);}}>{Object.entries(states).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+ <button type="button" className="teds-primary-button" disabled={busy} onClick={()=>void load(0)}>عرض الطلبات ومطابقتها</button>
+ {error&&<p role="alert" className="text-red-800 bg-red-50 p-3 rounded-xl">{error}</p>}{notice&&<p role="status" className="text-emerald-800 bg-emerald-50 p-3 rounded-xl">{notice}</p>}
+ {rows&&<><div className="space-y-2">{rows.map(row=><article key={row.id} className="border rounded-xl p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong>{row.full_name_ar}</strong><span>{matches[row.match_status]||row.match_status}</span></div><p className="text-xs text-slate-600">{row.username} • {new Date(row.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p>
+ {status==='pending'&&<><label className="block text-sm">القرار<select className="block w-full border rounded-lg p-2" disabled={busy||(!choices[row.id]&&picked.length>=20)} value={choices[row.id]?.decision||''} onChange={e=>select(row,e.target.value as Decision['decision']|'')}><option value="">لم يحدد</option><option value="approved" disabled={row.match_status!=='matched'}>اعتماد إداري</option><option value="returned_for_correction">إعادة للتصحيح</option><option value="rejected">رفض</option></select></label>{choices[row.id]&&<><label className="block text-sm">مرجع المراجعة الإداري (دون معلومات حساسة)<textarea className="block w-full border rounded-lg p-2" maxLength={1000} disabled={busy} value={choices[row.id].reference} onChange={e=>edit(row.id,{reference:e.target.value})}/></label>{choices[row.id].decision==='approved'&&<label className="flex gap-2 text-sm"><input type="checkbox" disabled={busy} checked={choices[row.id].identityVerified} onChange={e=>edit(row.id,{identityVerified:e.target.checked})}/>تحققت من الهوية والسجل الرسمي مستقلاً عن الاسم.</label>}</>}</>}
+ </article>)}</div>{!rows.length&&<p>لا توجد طلبات في هذا النطاق والحالة.</p>}
+ <div className="flex gap-2 items-center"><button type="button" className="teds-view-control" disabled={busy||page===0} onClick={()=>void load(page-1)}>السابق</button><span>صفحة {page+1}</span><button type="button" className="teds-view-control" disabled={busy||!more} onClick={()=>void load(page+1)}>التالي</button></div>
+ {status==='pending'&&<button type="button" className="teds-gold-button" disabled={busy||!picked.length||picked.some(d=>!d.reference.trim()||(d.decision==='approved'&&!d.identityVerified))} onClick={()=>void save()}>حفظ القرارات ({picked.length}/20)</button>}</>}
+ <p className="text-xs text-slate-600">الموافقة إدارية فقط. إنشاء حساب أو نقل أو تعديل الصلاحيات أو إصدار بطاقة رسمية يحتاج إجراءً منفصلاً.</p></section>;
+}
