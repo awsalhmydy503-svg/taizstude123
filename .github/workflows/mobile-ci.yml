@@ -1,15 +1,7 @@
 name: Mobile Flutter verification
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'mobile-flutter/**'
-      - '.github/workflows/mobile-ci.yml'
   push:
-    branches: ['develop/taiz-digital-schools-v2']
-    paths:
-      - 'mobile-flutter/**'
-      - '.github/workflows/mobile-ci.yml'
+    branches: ['verification/taiz-full-suite-v3']
 permissions:
   contents: read
 jobs:

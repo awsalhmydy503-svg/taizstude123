@@ -1,8 +1,7 @@
 name: Isolated preview browser smoke
 on:
-  pull_request:
-    branches: [main]
-    paths: ['frontend/**', 'backend/**', 'docker-compose.preview.yml', 'docker-compose.preview-ci.yml', 'scripts/preview-smoke.cjs', 'scripts/preview-student-flow.cjs', 'loadtest/python/**', 'scripts/retry-dependency-download.sh', '.github/workflows/preview-ci.yml']
+  push:
+    branches: ['verification/taiz-full-suite-v3']
 permissions:
   contents: read
 jobs:

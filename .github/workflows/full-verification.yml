@@ -1,0 +1,101 @@
+name: Taiz E-Learning Platform CI/CD
+
+on:
+  push:
+    branches: ['verification/taiz-full-suite-v3']
+permissions:
+  contents: read
+
+jobs:
+  backend-test-and-build:
+    name: Backend (Java 21 + Isolation Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run Tenant Isolation & Security Unit Tests
+        working-directory: ./backend
+        run: mvn -B test
+
+      - name: Build Production JAR
+        working-directory: ./backend
+        run: mvn -B package -DskipTests
+
+  frontend-build:
+    name: Frontend (Next.js 14 + TypeScript Check)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: ./frontend
+        run: npm install
+
+      - name: Test report export safety
+        working-directory: ./frontend
+        run: npm run test:reports
+
+      - name: Build Next.js Production Bundle
+        working-directory: ./frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api.edu-taiz.gov.ye/api/v1
+        run: npm run build
+
+  docker-build-verify:
+    name: Verify Docker Images Build
+    needs: [backend-test-and-build, frontend-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Backend Docker Image
+        run: docker build -t taiz-elearning-backend:ci ./backend
+
+      - name: Build Frontend Docker Image
+        run: docker build -t taiz-elearning-frontend:ci ./frontend
+
+  backup-restore-drill:
+    name: Encrypted PostgreSQL backup and isolated restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run synthetic backup and recovery test
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          temp="$(mktemp -d)"
+          source_id=""
+          trap 'if [[ -n "$source_id" ]]; then docker rm -f "$source_id" >/dev/null 2>&1 || true; fi; rm -rf "$temp"' EXIT
+          export TAIZ_BACKUP_KEY_FILE="$temp/key"
+          openssl rand -hex 32 > "$TAIZ_BACKUP_KEY_FILE"
+          source_id="$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=fixture postgres:16-alpine)"
+          ready=false
+          for i in $(seq 1 60); do
+            if docker exec "$source_id" pg_isready -U postgres -d fixture >/dev/null 2>&1 && docker exec "$source_id" sh -c 'test "$(cat /proc/1/comm)" = postgres'; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          docker exec "$source_id" psql -U postgres -d fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE fixture(id int PRIMARY KEY, name text); INSERT INTO fixture VALUES(1,'synthetic');"
+          export PG_CONTAINER="$source_id" POSTGRES_USER=postgres POSTGRES_DB=fixture
+          bash -n scripts/backup-postgres.sh scripts/verify-backup-restore.sh
+          result="$(bash scripts/backup-postgres.sh "$temp/backups")"
+          bash scripts/verify-backup-restore.sh "$result"
+          printf 'corrupted' >> "$result/database.dump.gpg"
+          if bash scripts/verify-backup-restore.sh "$result"; then echo "Corrupted backup accepted" >&2; exit 1; fi

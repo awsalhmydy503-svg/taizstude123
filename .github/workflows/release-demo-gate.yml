@@ -1,8 +1,7 @@
 name: Isolated release demo role gate
 on:
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  push:
+    branches: ['verification/taiz-full-suite-v3']
 permissions:
   contents: read
 jobs:

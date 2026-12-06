@@ -38,13 +38,28 @@ async function run(){
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:3000/',{waitUntil:'domcontentloaded'});
-   await page.getByRole('heading',{name:/تعليم رقمي\s*لمستقبل أفضل/}).waitFor();
+   await page.getByRole('heading',{name:/رؤية تعز\s*للتعليم عن بُعد/}).waitFor();
    await page.locator('img[src="/images/official-emblem.jpg"]').first().waitFor();
    await page.waitForFunction(()=>Array.from(document.images).filter(i=>i.src.includes('official-emblem.jpg')||i.src.includes('taiz-digital-mark.svg')).every(i=>i.complete&&i.naturalWidth>0));
    await page.getByText(/\d+ مدرسة نشطة مطابقة/).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('بحث-لا-يطابق-أي-مدرسة-123456');
    await page.getByText('0 مدرسة نشطة مطابقة',{exact:true}).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('');
+   const hub=page.locator('.teds-service-hub').first();
+   await hub.getByRole('searchbox').fill('دليل المدارس');
+   await hub.getByRole('link',{name:/دليل المدارس/}).first().waitFor();
+   await hub.getByRole('button',{name:'مسح البحث'}).click();
+   const favorite=hub.getByRole('button',{name:'إضافة إلى المفضلة: دليل المدارس',exact:true});
+   await favorite.click();
+   await hub.getByRole('button',{name:/^المفضلة/}).click();
+   assert.equal(await hub.locator('.teds-service-grid .teds-service-entry').count(),1);
+   await hub.getByRole('button',{name:/^المفضلة/}).click();
+   await hub.getByRole('button',{name:'القائمة الجانبية'}).click();
+   await hub.locator('dialog').waitFor({state:'visible'});
+   await hub.getByRole('button',{name:'إغلاق القائمة الجانبية'}).click();
+   await page.getByRole('button',{name:'تفعيل الوضع الليلي'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-teds-theme'),'dark');
+   await page.getByRole('button',{name:'تفعيل الوضع النهاري'}).click();
    await assertLayout(page,name+' home');
    if(name==='mobile'){
     const menu=page.locator('button[aria-controls="portal-navigation"]');
@@ -57,8 +72,7 @@ async function run(){
    }
    await page.screenshot({path:'preview-evidence/home-'+name+'.png',fullPage:true});
    await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).click();
-   await page.waitForURL('**/login');
-   await page.getByRole('button',{name:/لدي حساب/}).click();
+   await page.waitForURL('**/login?signin=1');
    await page.locator('input[type="password"]').waitFor();
    const password=page.locator('input[autocomplete="current-password"]');
    await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).click();
