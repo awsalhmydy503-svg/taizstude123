@@ -6,6 +6,7 @@ import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
+import AccountRoster from '@/components/AccountRoster';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import PlatformRegistry from '@/components/PlatformRegistry';
@@ -85,7 +86,7 @@ export default function CentralDashboardPage(){
   const metrics:[string,number][]=[['المديريات في نطاقك',data?.districts.length||0],['المدارس المسجلة',schools.length],['المنصات المهيأة',schools.filter(s=>s.platform_provisioned).length],['مدارس بانتظار الاعتماد',schools.filter(s=>s.status==='pending').length],['حسابات الطلاب النشطة',sum('student_accounts')],['حسابات المعلمين النشطة',sum('teacher_accounts')],['مساحات الاستوديو',sum('studios')],['الكتب الرقمية',sum('books')]];
   return <div className="flex-1 flex flex-col"><MinisterialHeader/>
     <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#create-school","إضافة مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","منصات المدارس"],["#security-audit","سجل التدقيق"],["#learning-reports","مؤشرات التعليم"],["#account-readiness","جاهزية الحسابات"],["#official-exam-admin","إدارة الاختبارات"]]}/>
+        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#create-school","إضافة مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","منصات المدارس"],["#security-audit","سجل التدقيق"],["#learning-reports","مؤشرات التعليم"],["#account-readiness","جاهزية الحسابات"],["#account-rosters","الكشوفات ومطابقة الحسابات"],["#official-exam-admin","إدارة الاختبارات"]]}/>
       <div className="teds-hero !grid-cols-1">
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
@@ -129,6 +130,7 @@ export default function CentralDashboardPage(){
         <InspectionFollowups mode="read"/>
         <LearningReports />
         <div id="account-readiness"><AccountReadiness /></div>
+        <AccountRoster />
         <OfficialExamAdmin />
     </main></div>;
 }
