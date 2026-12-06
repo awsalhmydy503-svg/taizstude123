@@ -16,6 +16,15 @@ import ye.gov.taiz.edu.security.TaizUserPrincipal;
 public class AttendanceReportController {
     private final JdbcTemplate db;
     private final AuditLogService audit;
+    @org.springframework.beans.factory.annotation.Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+
+    private Object reportParameter(Object value){
+        if (!tidb) return value;
+        if(value instanceof UUID id) return id.toString();
+        if(value instanceof OffsetDateTime time) return time.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        return value;
+    }
     private static final ZoneId ZONE=ZoneId.of("Asia/Aden");
     private static final Set<String> STATUSES=Set.of("present","late","absent","excused");
     public AttendanceReportController(JdbcTemplate db,AuditLogService audit){this.db=db;this.audit=audit;}
@@ -38,6 +47,12 @@ public class AttendanceReportController {
         LEFT JOIN attendance_records ar ON ar.student_id=st.id AND ar.session_id=ls.id AND ar.school_id=sc.id
         """;
     private static final String STAFF=" AND sc.id=? AND (?='school_principal' OR (?='lecturer' AND t.user_id=?)) ";
+    private static final String VIEWER_SCOPE="""
+        AND EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id=u.id
+          JOIN roles r ON r.id=ur.role_id
+          WHERE u.id=? AND u.tenant_id=sc.tenant_id AND u.account_status='active' AND r.code=?
+            AND (r.code='guardian' OR u.school_id=sc.id) AND
+        """+ye.gov.taiz.edu.security.ActiveRoleService.VALID_SCOPE+") ";
     static LocalDate[] dates(LocalDate anchor,String period){
         if(anchor==null||period==null)throw new IllegalArgumentException("حدد تاريخ التقرير والفترة");
         return switch(period){
@@ -54,7 +69,7 @@ public class AttendanceReportController {
        @RequestParam LocalDate date,@RequestParam(defaultValue="week") String period,
        @RequestParam(required=false) UUID studentId,@RequestParam(defaultValue="") String search,
        @RequestParam(defaultValue="0") int page){
-        if(p==null||p.tenantId()==null||p.userId()==null||page<0||page>100000||search.length()>100)
+        if(p==null||p.tenantId()==null||p.userId()==null||p.roleCode()==null||page<0||page>100000||search==null||search.length()>100)
             throw new IllegalArgumentException("بيانات التقرير غير صالحة");
         var range=dates(date,period);
         var args=new ArrayList<Object>();
@@ -75,7 +90,13 @@ public class AttendanceReportController {
             }
             default -> throw new TenantAccessException("غير مصرح");
         }
-        if(!search.isBlank()){where+=" AND (strpos(su.full_name_ar,?)>0 OR strpos(st.student_number,?)>0) ";Collections.addAll(args,search.trim(),search.trim());}
+        where+=VIEWER_SCOPE;
+        Collections.addAll(args,p.userId(),p.roleCode());
+        if(!search.isBlank()){
+            String function=tidb ? "INSTR" : "strpos";
+            where+=" AND ("+function+"(su.full_name_ar,?)>0 OR "+function+"(st.student_number,?)>0) ";
+            Collections.addAll(args,search.trim(),search.trim());
+        }
         String query="""
           WITH roster AS (
            SELECT ls.id AS session_id,st.id AS student_id,st.student_number,su.full_name_ar AS student_name,
@@ -84,15 +105,15 @@ public class AttendanceReportController {
           """+ROSTER+where+"""
           )
           SELECT *,COUNT(*) OVER() AS total,
-             COUNT(*) FILTER(WHERE status='present') OVER() AS present_count,
-             COUNT(*) FILTER(WHERE status='late') OVER() AS late_count,
-             COUNT(*) FILTER(WHERE status='absent') OVER() AS absent_count,
-             COUNT(*) FILTER(WHERE status='excused') OVER() AS excused_count,
-             COUNT(*) FILTER(WHERE status='unreviewed') OVER() AS unreviewed_count
+             COUNT(CASE WHEN status='present' THEN 1 END) OVER() AS present_count,
+             COUNT(CASE WHEN status='late' THEN 1 END) OVER() AS late_count,
+             COUNT(CASE WHEN status='absent' THEN 1 END) OVER() AS absent_count,
+             COUNT(CASE WHEN status='excused' THEN 1 END) OVER() AS excused_count,
+             COUNT(CASE WHEN status='unreviewed' THEN 1 END) OVER() AS unreviewed_count
           FROM roster ORDER BY scheduled_start DESC,session_id,student_number,student_id LIMIT 100 OFFSET ?
           """;
         args.add(page*100L);
-        var rows=db.queryForList(query,args.toArray());
+        var rows=db.queryForList(query,args.stream().map(this::reportParameter).toArray());
         var counts=new LinkedHashMap<String,Object>();
         for(String k:List.of("total","present_count","late_count","absent_count","excused_count","unreviewed_count"))
             counts.put(k,rows.isEmpty()?0:rows.getFirst().get(k));
