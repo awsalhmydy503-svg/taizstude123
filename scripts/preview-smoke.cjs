@@ -58,6 +58,7 @@ async function run(){
    await page.screenshot({path:'preview-evidence/home-'+name+'.png',fullPage:true});
    await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).click();
    await page.waitForURL('**/login');
+   await page.getByRole('button',{name:/لدي حساب/}).click();
    await page.getByRole('heading',{name:/تسجيل الدخول الموحد/}).waitFor();
    await page.locator('input[type="password"]').waitFor();
    const password=page.locator('input[autocomplete="current-password"]');
