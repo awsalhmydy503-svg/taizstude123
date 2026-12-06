@@ -15,9 +15,6 @@ CREATE TABLE inspection_visits (
     scheduled_date DATE NOT NULL,
     axes_scores JSON NOT NULL, 
     recommendations TEXT,
-    evidence_notes TEXT,
-    follow_up_date DATE,
-    completion_percentage INT NOT NULL DEFAULT 0 CHECK (completion_percentage BETWEEN 0 AND 100),
     status VARCHAR(20) NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'completed', 'follow_up')),
     FOREIGN KEY (supervisor_id) REFERENCES supervisors(id) ON DELETE RESTRICT,
     FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE RESTRICT
@@ -30,8 +27,6 @@ CREATE TABLE support_tickets (
     category VARCHAR(50) NOT NULL,
     priority VARCHAR(5) NOT NULL CHECK (priority IN ('P1', 'P2', 'P3', 'P4')),
     subject_ar VARCHAR(250) NOT NULL,
-    recorded_v2 BOOLEAN NOT NULL DEFAULT FALSE,
-    revision INT NOT NULL DEFAULT 0 CHECK (revision >= 0),
     status VARCHAR(30) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'assigned', 'escalated', 'resolved', 'closed')),
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE SET NULL,
@@ -54,10 +49,7 @@ CREATE TABLE assets (
     hostname VARCHAR(120) UNIQUE NOT NULL,
     server_role VARCHAR(60) NOT NULL,
     location_datacenter VARCHAR(100) NOT NULL DEFAULT 'مركز بيانات تعز',
-    status VARCHAR(30) NOT NULL DEFAULT 'online',
-    cpu_usage_pct DECIMAL(5,2) NOT NULL DEFAULT 28.50,
-    ram_usage_pct DECIMAL(5,2) NOT NULL DEFAULT 42.00,
-    network_mbps DECIMAL(8,2) NOT NULL DEFAULT 210.00
+    status VARCHAR(30) NOT NULL DEFAULT 'online'
 );
 
 CREATE TABLE backup_jobs (
