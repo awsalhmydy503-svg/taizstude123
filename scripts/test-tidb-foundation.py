@@ -62,3 +62,45 @@ with connection:
         c.execute("SELECT status FROM schools WHERE ministry_code='S1'")
         assert c.fetchone()[0]=="active"
         print("PASS: 12 foundational tables, UUID defaults, Arabic text, uniqueness, FK metadata and enforcement, CHECK, restricted delete")
+
+        # Apply only the candidate identity/admissions schema to the same local fixture.
+        sql = pathlib.Path("database/tidb-candidate/002_identity_admissions.sql").read_text(encoding="utf-8")
+        # The candidate file contains comments, including semicolons in comments.
+        sql = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+        for statement in sql.split(";"):
+            if statement.strip():
+                c.execute(statement)
+        c.execute("SHOW TABLES")
+        names = {row[0] for row in c.fetchall()}
+        assert names == expected | {"users","user_roles","students","enrollments","guardians","guardian_student_links","teachers","teacher_assignments","enrollment_requests","guardian_link_reviews","account_roster_entries","account_registration_requests","account_roster_import_batches","account_activation_invites"}, names
+        c.execute("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND referenced_table_name IS NOT NULL")
+        assert c.fetchone()[0] == 60, "Identity FK metadata mismatch"
+        c.execute("SELECT id FROM schools WHERE ministry_code='S1'")
+        school = c.fetchone()[0]
+        c.execute("INSERT INTO users(tenant_id,district_id,school_id,username,full_name_ar,password_hash) VALUES(%s,%s,%s,'fixture.user','حساب اختبار','!unusable')",(tenant,district,school))
+        c.execute("SELECT id,account_status FROM users WHERE username='fixture.user'")
+        user,status = c.fetchone()
+        assert status == "pending_verification"
+        rejects("INSERT INTO users(tenant_id,username,full_name_ar,password_hash) VALUES(%s,'fixture.user','duplicate','!unusable')",(tenant,))
+        rejects("UPDATE users SET account_status='invalid' WHERE id=%s",(user,))
+        c.execute("INSERT INTO students(user_id,school_id,student_number) VALUES(%s,%s,'ST1')",(user,school))
+        rejects("INSERT INTO students(user_id,school_id,student_number) VALUES(%s,%s,'ST2')",(user,school))
+        rejects("INSERT INTO students(user_id,school_id,student_number) VALUES(%s,%s,'ST3')",("00000000-0000-0000-0000-000000000000",school))
+        c.execute("INSERT INTO account_roster_entries(tenant_id,scope_type,scope_id,role_code,username,full_name_ar,normalized_name,imported_by) VALUES(%s,'school',%s,'student','fixture.student','طالب اختبار','طالب اختبار',%s)",(tenant,school,user))
+        c.execute("SELECT id FROM account_roster_entries WHERE username='fixture.student'")
+        roster=c.fetchone()[0]
+        rejects("UPDATE account_roster_entries SET reviewed_at=NOW() WHERE id=%s",(roster,))
+        def register(ref, digest):
+            c.execute("INSERT INTO account_registration_requests(tenant_id,scope_type,scope_id,role_code,username,full_name_ar,normalized_name,tracking_hash) VALUES(%s,'school',%s,'student',%s,'طالب اختبار','طالب اختبار',%s)",(tenant,school,ref,digest))
+            c.execute("SELECT id FROM account_registration_requests WHERE tracking_hash=%s",(digest,))
+            return c.fetchone()[0]
+        r1=register("fixture.student","a"*64)
+        r2=register("fixture.second","b"*64)
+        rejects("UPDATE account_registration_requests SET request_status='approved' WHERE id=%s",(r1,))
+        c.execute("UPDATE account_registration_requests SET request_status='approved',reviewed_at=NOW(),reviewed_by=%s,reviewed_roster_id=%s,review_note='fixture' WHERE id=%s",(user,roster,r1))
+        rejects("UPDATE account_registration_requests SET request_status='approved',reviewed_at=NOW(),reviewed_by=%s,reviewed_roster_id=%s,review_note='fixture' WHERE id=%s",(user,roster,r2))
+        rejects("INSERT INTO account_activation_invites(request_id,token_hash,user_id,issued_by,issued_at,expires_at) VALUES(%s,%s,%s,%s,'2026-01-02','2026-01-01')",(r1,"c"*64,user,user))
+        c.execute("INSERT INTO account_activation_invites(request_id,token_hash,user_id,issued_by,issued_at,expires_at) VALUES(%s,%s,%s,%s,'2026-01-01','2026-01-02')",(r1,"c"*64,user,user))
+        rejects("INSERT INTO account_activation_invites(request_id,token_hash,user_id,issued_by,issued_at,expires_at) VALUES(%s,%s,%s,%s,'2026-01-01','2026-01-02')",(r1,"d"*64,user,user))
+        rejects("INSERT INTO account_roster_import_batches(tenant_id,scope_type,scope_id,role_code,imported_by,row_count,inserted_count,duplicate_count) VALUES(%s,'school',%s,'student',%s,10,5,4)",(tenant,school,user))
+        print("PASS: 14 identity/admissions candidate tables, pending users, unique roster claim, FK, invite expiry and import consistency")

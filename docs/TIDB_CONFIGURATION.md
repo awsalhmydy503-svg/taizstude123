@@ -19,3 +19,7 @@ Run `python3 scripts/audit-tidb-compatibility.py` from the repository to invento
 ## First foundational schema candidate
 
 `database/tidb-candidate/001_foundation.sql` contains 12 foundational tables derived from the PostgreSQL source, outside active Flyway locations. It uses string UUIDs, explicit foreign keys and DATETIME(6) with UTC required. CHECK enforcement must be confirmed; TiDB disables it by default. The local CI test uses a disposable TiDB 8.5.3 container, synthetic rows only, and verifies constraints. It is not a cloud or Java compatibility test. Runtime credentials now default to the dedicated taiz_app username, overridable through TIDB_USERNAME. No password is stored. Hibernate UUID mapping, JDBC binding, UTC conversion, cross-tenant scope, and migration-only credentials remain open before enabling the profile. Keep the application account limited to DML.
+
+## Identity and admissions candidate
+
+`database/tidb-candidate/002_identity_admissions.sql` ports 14 additional tables and the V11/V21/V25–V29 identity-related changes. A nullable unique index replaces the PostgreSQL partial unique index for reviewed roster IDs. The test verifies account-state checks, foreign keys, duplicate student and account rejection, approved-roster uniqueness, invitation validity and import count consistency on local TiDB only. These are schema-level tests, not Java authentication or tenant isolation tests. No production migration is enabled.
