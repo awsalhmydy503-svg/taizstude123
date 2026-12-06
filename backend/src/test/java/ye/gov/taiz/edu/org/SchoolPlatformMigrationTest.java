@@ -311,6 +311,23 @@ class SchoolPlatformMigrationTest {
             }
             status.setRollbackOnly();
         });
+        var attendanceRoles=new ye.gov.taiz.edu.security.ActiveRoleService(db,new ye.gov.taiz.edu.security.DemoAccountPolicy(true));
+        var attendance=new ye.gov.taiz.edu.academic.AttendanceManagementController(db,attendanceRoles);
+        UUID markedStudent=db.queryForObject("SELECT id FROM students WHERE user_id=?",UUID.class,learner.userId());
+        assertTrue(attendance.sessions(lecturer).stream().anyMatch(r->sessionId.equals(r.get("id"))));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->attendance.roster(sessionId,other));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->attendance.roster(sessionId,learner));
+        tx.executeWithoutResult(status->{
+            var row=attendance.roster(sessionId,principal).stream().filter(r->markedStudent.equals(r.get("student_id"))).findFirst().orElseThrow();
+            String previous=(String)row.get("status");
+            String next="excused".equals(previous)?"late":"excused";
+            var mark=new ye.gov.taiz.edu.academic.AttendanceManagementController.Mark(markedStudent,next,previous);
+            assertEquals(next,attendance.mark(sessionId,lecturer,mark).get("status"));
+            assertEquals(next,db.queryForObject("SELECT status FROM attendance_records WHERE student_id=? AND session_id=?",String.class,markedStudent,sessionId));
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->attendance.mark(sessionId,principal,mark));
+            assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->attendance.mark(sessionId,principal,new ye.gov.taiz.edu.academic.AttendanceManagementController.Mark(UUID.randomUUID(),"present",null)));
+            status.setRollbackOnly();
+        });
         var hand=new ye.gov.taiz.edu.academic.LessonInteractionController.Submission("hand","");
         assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->tx.execute(status->interactions.submit(sessionId,learner,hand)));
         db.update("UPDATE live_sessions SET session_status='live' WHERE id=?",sessionId);

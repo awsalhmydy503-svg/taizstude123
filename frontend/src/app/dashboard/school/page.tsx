@@ -6,6 +6,7 @@ import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
 import LearningReports from '@/components/LearningReports';
+import AttendanceManagement from '@/components/AttendanceManagement';
 import AccountReadiness from '@/components/AccountReadiness';
 import AccountRoster from '@/components/AccountRoster';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
@@ -179,6 +180,7 @@ export default function SchoolPortalPage() {
         <OfficialExamAdmin />
         <InspectionFollowups mode="school"/>
         <LearningReports />
+         <AttendanceManagement />
         <AccountReadiness />
         <AccountRoster />
         <SchoolManagement />

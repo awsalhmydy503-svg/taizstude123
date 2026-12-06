@@ -11,6 +11,7 @@ import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
 import LessonInteractions from '@/components/LessonInteractions';
 import SchoolHomework from '@/components/SchoolHomework';
+import AttendanceManagement from '@/components/AttendanceManagement';
 import PracticeLearning from '@/components/PracticeLearning';
 
 interface ClassroomSession {
@@ -394,7 +395,8 @@ export default function TeacherBroadcastStudioPage() {
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
         </section>}
         <OfficialExamAdmin />
-        <SchoolHomework teacher />
+        <AttendanceManagement />
+         <SchoolHomework teacher />
         <PracticeLearning teacher />
         <div id="teacher-videos"><LessonVideos mode="teacher" /></div>
         <div id="teacher-library"><SchoolLibrary /></div>
