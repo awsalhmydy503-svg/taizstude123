@@ -8,7 +8,8 @@ class PublicPortal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const api = String.fromEnvironment('TAIZ_API_BASE');
+    const api = String.fromEnvironment('TAIZ_PUBLIC_DIRECTORY_BASE',
+      defaultValue: String.fromEnvironment('TAIZ_API_BASE'));
     final server = Uri.tryParse(api);
     final connected = server != null && server.scheme == 'https' && server.host.isNotEmpty &&
       server.userInfo.isEmpty && !server.hasQuery && !server.hasFragment;
