@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import Link from 'next/link';
 import EducationCard from '@/components/EducationCard';
 import AttendanceReport from '@/components/AttendanceReport';
 import PersonalWeeklyTimetable from '@/components/PersonalWeeklyTimetable';
@@ -131,7 +132,7 @@ export default function StudentPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="رحلتي التعليمية" items={[["#education-card","بطاقتي التعليمية"],["#workspace-overview","الحصص المباشرة"],["#personal-weekly-timetable","الجدول الأسبوعي"],["#attendance-report","كشف الحضور"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"],["/dashboard/exams","الاختبارات والنتائج"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#education-card","بطاقتي التعليمية"],["#student-bag","حقيبتي الرقمية"],["#student-achievements","إنجازاتي التعليمية"],["#workspace-overview","الحصص المباشرة"],["#personal-weekly-timetable","الجدول الأسبوعي"],["#attendance-report","كشف الحضور"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"],["/dashboard/exams","الاختبارات والنتائج"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
@@ -289,6 +290,22 @@ export default function StudentPortalPage() {
         <AttendanceReport />
         <SchoolHomework />
         <EducationCard />
+        <section id="student-bag" className="teds-panel teds-student-bag" aria-labelledby="student-bag-title">
+          <div className="teds-bag-heading"><div><span className="portal-section-kicker">مساحتك التعليمية</span><h2 id="student-bag-title">حقيبتي الرقمية</h2><p>الكتب والواجبات والدروس والمراجعة في مكان واحد.</p></div><svg aria-hidden="true" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6V4a4 4 0 0 1 8 0v2M5 6h14l2 15H3zM3 12h18M9 12v4h6v-4"/></svg></div>
+          <div className="teds-bag-grid">{[
+            ['#student-library','المكتبة المدرسية','الكتب والمواد المصرّح بها'],
+            ['#homework','دفتر الواجبات','التسليم والتصحيح'],
+            ['#lesson-videos','أرشيف الدروس','التسجيلات المعتمدة'],
+            ['#practice-learning','دفتر التدريبات','التمارين وبنك الأسئلة'],
+            ['#study-guide','دليل المراجعة','توصيات حسب تدريباتك'],
+            ['/dashboard/exams','الاختبارات','الاختبارات والنتائج المنشورة']
+          ].map(([href,title,description],i)=><Link key={href} href={href} prefetch={false} className="teds-bag-item"><span aria-hidden="true" className="teds-bag-index">{String(i+1).padStart(2,'0')}</span><strong>{title}</strong><span>{description}</span><span aria-hidden="true" className="teds-bag-arrow">←</span></Link>)}</div>
+        </section>
+        <section id="student-achievements" className="teds-panel teds-achievement" aria-labelledby="student-achievement-title">
+          <div className="teds-achievement-heading"><span className="portal-section-kicker">مسار الإنجاز</span><h2 id="student-achievement-title">إنجازاتي التعليمية</h2><p>راجع إنجازاتك الفعلية في السجلات التعليمية المعتمدة، دون احتساب أوسمة أو درجات افتراضية.</p></div>
+          <div className="teds-bag-grid"><a className="teds-bag-item" href="#homework"><strong>الواجبات والتصحيح</strong><span>متابعة التسليم والدرجات في سجل الواجبات.</span></a><a className="teds-bag-item" href="#study-guide"><strong>تقدم المراجعة</strong><span>مؤشرات إجابات التدريبات من دليل المراجعة.</span></a><Link prefetch={false} className="teds-bag-item" href="/dashboard/exams"><strong>نتائجي المنشورة</strong><span>النتائج التي اعتمدتها المدرسة.</span></Link></div>
+        </section>
+        
         <PracticeLearning />
         <StudyGuide />
         <div id="lesson-videos"><LessonVideos mode="student" /></div>
