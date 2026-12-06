@@ -104,8 +104,8 @@ export default function StudentPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="رحلتي التعليمية" items={[["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
-        <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#student-live","حصصي المباشرة"],["/dashboard/exams","اختباراتي"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
+        <div id="student-live" className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
               بوابة الطالب • فصول مدرستك المباشرة
@@ -256,7 +256,7 @@ export default function StudentPortalPage() {
         <SchoolHomework />
         <PracticeLearning />
         <StudyGuide />
-        <div id="lesson-videos"><LessonVideos mode="student" /></div>
+        <LessonVideos mode="student" />
         <div id="student-library"><SchoolLibrary /></div>
       </main>
     </div>
