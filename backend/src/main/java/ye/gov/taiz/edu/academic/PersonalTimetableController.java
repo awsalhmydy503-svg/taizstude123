@@ -13,6 +13,9 @@ import java.util.*;
 @RequestMapping("/schools/me/timetable")
 public class PersonalTimetableController {
     private final JdbcTemplate db;
+    @org.springframework.beans.factory.annotation.Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+    private Object uuidParameter(UUID value){return tidb ? value.toString() : value;}
     public PersonalTimetableController(JdbcTemplate db){this.db=db;}
 
     @GetMapping("/personal")
@@ -28,6 +31,7 @@ public class PersonalTimetableController {
                    tu.full_name_ar AS teacher_name_ar
             FROM timetable_slots ts
             JOIN schools s ON s.id=ts.school_id AND s.status='active'
+            JOIN tenants ten ON ten.id=s.tenant_id AND ten.is_active
             JOIN users viewer ON viewer.id=? AND viewer.tenant_id=s.tenant_id
               AND viewer.school_id=s.id AND viewer.account_status='active'
             JOIN class_sections cs ON cs.id=ts.class_section_id AND cs.school_id=s.id
@@ -38,6 +42,11 @@ public class PersonalTimetableController {
             JOIN teachers t ON t.id=ts.teacher_id AND t.school_id=s.id
             JOIN users tu ON tu.id=t.user_id AND tu.school_id=s.id AND tu.tenant_id=s.tenant_id
             WHERE s.id=? AND s.tenant_id=?
+              AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                WHERE ur.user_id=viewer.id AND r.code=? AND ur.valid_from<=CURRENT_TIMESTAMP(6)
+                  AND (ur.valid_until IS NULL OR ur.valid_until>CURRENT_TIMESTAMP(6))
+                  AND ((r.code='student' AND ur.scope_type='self' AND ur.scope_id=viewer.id)
+                    OR (r.code IN ('lecturer','school_principal') AND ur.scope_type='school' AND ur.scope_id=s.id)))
               AND (?='school_principal' OR (?='lecturer' AND t.user_id=viewer.id
                 AND EXISTS(SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id=t.id AND ta.course_id=c.id))
                 OR (?='student' AND EXISTS(
@@ -48,6 +57,6 @@ public class PersonalTimetableController {
             ORDER BY CASE ts.day_of_week WHEN 'saturday' THEN 1 WHEN 'sunday' THEN 2
                 WHEN 'monday' THEN 3 WHEN 'tuesday' THEN 4 WHEN 'wednesday' THEN 5
                 WHEN 'thursday' THEN 6 ELSE 7 END,ts.period_number,ts.start_time
-            """,p.userId(),p.schoolId(),p.tenantId(),p.roleCode(),p.roleCode(),p.roleCode());
+            """,uuidParameter(p.userId()),uuidParameter(p.schoolId()),uuidParameter(p.tenantId()),p.roleCode(),p.roleCode(),p.roleCode(),p.roleCode());
     }
 }
