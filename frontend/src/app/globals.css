@@ -372,3 +372,42 @@ h1, h2, h3, h4 { font-weight: 800; }
     .teds-service-hub .teds-service-tile { transition: none; }
   }
 }
+
+
+/* Editorial role guide and functional service search; scoped to the portal and workspace. */
+@media screen {
+  .portal-role-guide { padding: clamp(1.15rem,3vw,2.2rem); background: #fffdfa; border: 1px solid #e2d5bc; border-radius: 20px; }
+  .portal-role-guide .portal-section-title p { color: #52627a; font-size: .9rem; margin-block-start: .4rem; }
+  .portal-role-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: .85rem; margin-block-start: 1.2rem; }
+  .portal-role-card { display: flex; align-items: flex-start; gap: .85rem; padding: 1.05rem; background: #fff; border: 1px solid #e2e7ee; border-radius: 12px; min-width: 0; }
+  .portal-role-icon { display: grid; place-items: center; width: 3.15rem; height: 3.15rem; flex-shrink: 0; color: #153957; background: #f4f0e5; border: 1px solid #e8d8b9; border-radius: 10px; }
+  .portal-role-type { color: #805c24; font-size: .75rem; font-weight: 800; }
+  .portal-role-card h3 { font-size: 1.05rem; color: #0c2542; margin-block: .15rem; }
+  .portal-role-card p { color: #52627a; line-height: 1.75; font-size: .85rem; }
+  .portal-role-action { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; margin-block-start: 1.2rem; padding-block-start: 1rem; border-block-start: 1px solid #e8decc; }
+  .portal-role-action p { flex: 1 1 220px; color: #52627a; font-size: .85rem; }
+  .portal-help { padding: clamp(1.15rem,3vw,2rem); border: 1px solid #e2d5bc; border-radius: 18px; background: #fff; }
+  .portal-help details { border-block-end: 1px solid #e6e9ef; padding: .15rem .25rem; }
+  .portal-help details:last-child { border-block-end: 0; }
+  .portal-help summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; cursor: pointer; font-weight: 700; color: #0c2542; padding: .7rem 0; }
+  .portal-help summary::-webkit-details-marker { display: none; }
+  .portal-help summary::after { content: "+"; font-size: 1.4rem; color: #805c24; }
+  .portal-help details[open] summary::after { content: "−"; }
+  .portal-help details p { color: #52627a; max-width: 75ch; font-size: .9rem; }
+  .portal-help-link { display: inline-flex; align-items: center; color: #153957; font-size: .85rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
+  .teds-service-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .9rem; }
+  .teds-service-search { flex: 0 1 300px; width: 100%; }
+  .teds-service-search label { display: block; font-size: .75rem; font-weight: 700; color: #34465a; margin-block-end: .25rem; }
+  .teds-service-search-field { display: flex; align-items: center; gap: .45rem; padding-inline: .65rem; background: #fff; border: 1px solid #d4c6ab; border-radius: 10px; color: #805c24; }
+  .teds-service-search-field input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; padding: .55rem .2rem; color: #0c2542; font-size: .88rem; }
+  .teds-service-search-field input::-webkit-search-cancel-button { display: none; }
+  .teds-service-search-field button { min-height: 44px; min-width: 44px; font-size: 1.3rem; font-weight: 600; color: #0c2542; }
+  .teds-service-count { margin-block-start: .25rem; color: #52627a; font-size: .75rem; }
+  .teds-service-empty { padding: 1rem; border: 1px dashed #d4c6ab; border-radius: 10px; color: #52627a; background: #fff; }
+  @media(max-width:639px) {
+    .teds-navigation button[aria-controls="portal-navigation"] { display: inline-flex; align-items: center; gap: .5rem; }
+    .teds-service-search { flex-basis: 100%; }
+    .portal-role-action .teds-primary-button { width: 100%; }
+    .portal-role-guide,.portal-help { border-radius: 14px; }
+  }
+}
