@@ -46,6 +46,19 @@ public class LoginRateLimiter {
         }
     }
 
+    // Separate budget for public account applications/status checks; never consume login quotas.
+    public Decision admitRegistration(String remoteAddress,String operation) {
+        if(remoteAddress==null||remoteAddress.isBlank()||!List.of("submit","track").contains(operation))return Decision.UNAVAILABLE;
+        try {
+            String ip=hash(remoteAddress);
+            Long result=redis.execute(RESERVE,List.of("taiz:registration:{"+ip+"}:ip","taiz:registration:{"+ip+"}:"+operation),
+                "60","submit".equals(operation)?"12":"60","60");
+            if(Long.valueOf(1).equals(result))return Decision.ALLOWED;
+            if(Long.valueOf(0).equals(result))return Decision.LIMITED;
+            return Decision.UNAVAILABLE;
+        }catch(Exception ex){return Decision.UNAVAILABLE;}
+    }
+
     private static String hash(String value) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
             .digest(value.getBytes(StandardCharsets.UTF_8)));
