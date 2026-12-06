@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import EducationCard from '@/components/EducationCard';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -105,7 +106,8 @@ export default function StudentPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="رحلتي التعليمية" items={[["#student-bag","حقيبتي الرقمية"],["#student-achievements","إنجازاتي التعليمية"],["#student-live","حصصي المباشرة"],["/dashboard/exams","اختباراتي"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
+        <WorkspaceNav title="رحلتي التعليمية" items={[["#education-card","بطاقتي التعليمية"],["#student-bag","حقيبتي الرقمية"],["#student-achievements","إنجازاتي التعليمية"],["#student-live","حصصي المباشرة"],["/dashboard/exams","اختباراتي"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"]]}/>
+        <EducationCard />
         <section id="student-bag" className="teds-panel teds-student-bag" aria-labelledby="student-bag-title">
           <div className="teds-bag-heading"><div><span className="portal-section-kicker">مساحتك التعليمية</span><h2 id="student-bag-title">حقيبتي الرقمية</h2><p>الكتب والواجبات والدروس والمراجعة في مكان واحد.</p></div><svg aria-hidden="true" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6V4a4 4 0 0 1 8 0v2M5 6h14l2 15H3zM3 12h18M9 12v4h6v-4"/></svg></div>
           <div className="teds-bag-grid">{[
