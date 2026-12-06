@@ -15,7 +15,7 @@ public class ActiveRoleService {
     }
 
     public static final String VALID_SCOPE = """
-        ur.valid_from <= NOW() AND (ur.valid_until IS NULL OR ur.valid_until > NOW())
+        ur.valid_from <= CURRENT_TIMESTAMP(6) AND (ur.valid_until IS NULL OR ur.valid_until > CURRENT_TIMESTAMP(6))
         AND (u.district_id IS NULL OR EXISTS(SELECT 1 FROM districts d WHERE d.id=u.district_id AND d.tenant_id=u.tenant_id AND d.is_active))
         AND (u.school_id IS NULL OR EXISTS(SELECT 1 FROM schools s JOIN districts d ON d.id=s.district_id
             WHERE s.id=u.school_id AND s.tenant_id=u.tenant_id AND s.status='active'

@@ -8,16 +8,25 @@ jobs:
   foundation:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pymysql==1.1.2
+      - run: python -m pip install pymysql==1.1.2 "psycopg[binary]>=3.2,<4"
       - name: Start disposable local TiDB
         run: docker run -d --name taiz-tidb-fixture -p 127.0.0.1:14000:4000 pingcap/tidb:v8.5.3 --store=unistore --path=/tmp/tidb-test
       - name: Verify foundational schema
         run: python scripts/test-tidb-foundation.py
+      - name: Verify PostgreSQL snapshot copy to a separate local TiDB database
+        run: python scripts/test-tidb-copy.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Copy a read-only PostgreSQL snapshot into an empty, pre-provisioned TiDB database.
+
+Use a dedicated target with no other writers. Read connection options from
+PG* (libpq) and TIDB_HOST, TIDB_PORT, TIDB_DATABASE, TIDB_USERNAME, DB_PASSWORD.
+Optional TIDB_CA_FILE selects a private CA. No connection strings or row values
+are printed. This command does not change application routing.
+"""
+import datetime as dt
+import json
+import os
+import re
+import ssl
+import sys
+from decimal import Decimal
+from graphlib import TopologicalSorter
+
+import psycopg
+import pymysql
+
+
+def identifier(value):
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", value):
+        raise ValueError("Unsupported database identifier")
+    return value
+
+
+def copy_snapshot(pg, dest):
+    pg.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+    pg.execute("SET LOCAL TIME ZONE 'UTC'")
+    pg.execute("SET LOCAL row_security = off")  # PostgreSQL must refuse any filtered read.
+    src = {}
+    for table, col, kind in pg.execute("""
+        SELECT c.table_name,c.column_name,c.udt_name FROM information_schema.columns c
+        JOIN information_schema.tables t USING(table_schema,table_name)
+        WHERE c.table_schema='public' AND t.table_type='BASE TABLE'
+          AND c.table_name <> 'flyway_schema_history' ORDER BY c.table_name,c.ordinal_position
+        """):
+        src.setdefault(identifier(table), {})[identifier(col)] = kind
+    if not {'users','schools','exam_grades'} <= src.keys():
+        raise ValueError("Unexpected source database")
+    with dest.cursor() as out:
+        out.execute("SET time_zone = '+00:00'")
+        out.execute("SELECT VERSION(),@@foreign_key_checks,@@tidb_enable_check_constraint,@@sql_mode")
+        version, fk, checks, mode = out.fetchone()
+        if 'TiDB' not in version or not fk or not int(checks) or 'STRICT' not in mode:
+            raise ValueError("Target needs TiDB, strict mode, checked constraints and foreign keys")
+        out.execute("""SELECT table_name,column_name,extra FROM information_schema.columns
+                       WHERE table_schema=DATABASE()""")
+        target = {}
+        for table, col, extra in out:
+            if 'GENERATED' not in extra.upper() or 'DEFAULT_GENERATED' in extra.upper():
+                target.setdefault(table, set()).add(col)
+        for table in src:
+            if not src[table].keys() <= target.get(table, set()):
+                raise ValueError(f"Missing target columns in {table}")
+        for table in target:
+            out.execute(f"SELECT 1 FROM `{identifier(table)}` LIMIT 1")
+            if out.fetchone():
+                raise ValueError(f"Target must be empty: {table}")
+
+        out.execute("""SELECT table_name,column_name,referenced_table_name FROM information_schema.key_column_usage
+                       WHERE table_schema=DATABASE() AND referenced_table_name IS NOT NULL""")
+        graph = TopologicalSorter()
+        for table in src:
+            graph.add(table)
+        for table, col, parent in out:
+            if table in src and parent in src:
+                if table != parent:
+                    graph.add(table, parent)
+                elif (table,col) != ('administrative_units','parent_unit_id'):
+                    raise ValueError(f"Unhandled self-reference in {table}")
+        out.execute("""SELECT table_name,column_name FROM information_schema.key_column_usage
+                       WHERE table_schema=DATABASE() AND constraint_name='PRIMARY' ORDER BY ordinal_position""")
+        keys = {}
+        for table, col in out:
+            keys.setdefault(table, []).append(col)
+        results = {}
+        for table in graph.static_order():
+            columns = src[table]
+            pk = keys[table]
+            select = ','.join(f'"{c}"::text' if kind in ('json','jsonb','uuid','inet') else f'"{c}"'
+                              for c,kind in columns.items())
+            names = ','.join(f'`{c}`' for c in columns)
+            insert = f"INSERT INTO `{table}` ({names}) VALUES ({','.join(['%s']*len(columns))})"
+            count = 0
+            with pg.cursor(name="source_rows") as rows:
+                rows.execute(f'SELECT {select} FROM public."{table}"')
+                for row in rows:
+                    values = list(row)
+                    for i,value in enumerate(values):
+                        if isinstance(value,dt.datetime) and value.tzinfo:
+                            values[i] = value.astimezone(dt.timezone.utc).replace(tzinfo=None)
+                        elif isinstance(value,memoryview):
+                            values[i] = bytes(value)
+                    if table == "administrative_units":
+                        values[list(columns).index("parent_unit_id")] = None
+                    out.execute(insert,values)
+                    count += 1
+            if table == "administrative_units":
+                for child,parent in pg.execute("SELECT id,parent_unit_id FROM public.administrative_units WHERE parent_unit_id IS NOT NULL"):
+                    out.execute("UPDATE administrative_units SET parent_unit_id=%s WHERE id=%s",(str(parent),str(child)))
+            out.execute(f"SELECT COUNT(*) FROM `{table}`")
+            if count != out.fetchone()[0]:
+                raise ValueError(f"Count mismatch in {table}")
+            match = ' AND '.join(f'`{c}`=%s' for c in pk)
+            with pg.cursor(name="verify_rows") as rows:
+                rows.execute(f'SELECT {select} FROM public."{table}"')
+                for row in rows:
+                    out.execute(f"SELECT {names} FROM `{table}` WHERE {match}", [row[list(columns).index(c)] for c in pk])
+                    actual = out.fetchone()
+                    if actual is None:
+                        raise ValueError(f"Missing row in {table}")
+                    for (col,kind), left, right in zip(columns.items(),row,actual,strict=True):
+                        if kind in ('json','jsonb') and left is not None and right is not None:
+                            left = json.loads(left,parse_float=Decimal)
+                            right = json.loads(right,parse_float=Decimal)
+                        if isinstance(left,dt.datetime) and left.tzinfo:
+                            left = left.astimezone(dt.timezone.utc).replace(tzinfo=None)
+                        if left != right:
+                            raise ValueError(f"Value mismatch in {table}.{col}")
+            results[table] = count
+        dest.commit()
+        print(f"Committed and verified {len(results)} tables, {sum(results.values())} rows")
+
+
+def main():
+    local = os.environ.get('TAIZ_TEST_LOCAL_TIDB') == 'true'
+    host = os.environ['TIDB_HOST']
+    if local and (host != '127.0.0.1' or os.environ.get('PGHOST') != '127.0.0.1'):
+        raise ValueError("Local test requires loopback")
+    context = None if local else ssl.create_default_context(cafile=os.environ.get('TIDB_CA_FILE'))
+    with psycopg.connect(sslmode='disable' if local else 'verify-full') as pg:
+        with pymysql.connect(host=host,port=int(os.environ.get('TIDB_PORT','4000')),
+                             database=os.environ['TIDB_DATABASE'],user=os.environ['TIDB_USERNAME'],
+                             password=os.environ['DB_PASSWORD'],ssl=context,charset='utf8mb4',
+                             autocommit=False) as dest:
+            copy_snapshot(pg,dest)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (psycopg.Error,pymysql.MySQLError) as error:
+        # Driver messages can contain bound data, including credential hashes.
+        code = error.sqlstate if isinstance(error,psycopg.Error) else error.args[0]
+        sys.exit(f"Database operation failed ({type(error).__name__}, code {code}).")
