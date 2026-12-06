@@ -63,7 +63,8 @@ class RoleMobileHome extends StatefulWidget {
 class _RoleMobileHomeState extends State<RoleMobileHome> {
   int _tab = 0;
   static const _blue = Color(0xFF244C70);
-  static const _navy = Color(0xFF102E4A);
+  static const _navy = Color(0xFF0C2542);
+  static const _gold = Color(0xFFF1D692);
   @override
   Widget build(BuildContext context) {
     final role = mobileRoles[widget.role];
@@ -72,17 +73,17 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
     void open(int index) => setState(() => _tab = index);
     final home = ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [_navy, _blue, Color(0xFF275F70)])),
+        borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFB88B39)),
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [_navy, Color(0xFF153957), _blue])),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(role.title, style: const TextStyle(color: Color(0xFFDCE8FA))),
+            Text(role.title, style: const TextStyle(color: _gold, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text('مرحباً، '+widget.fullName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 23)),
             const SizedBox(height: 6),
             const Text('مساحة عملك في منصة تعز التعليمية', style: TextStyle(color: Color(0xFFDCE8FA))),
           ])),
-          Icon(role.icon, color: Colors.white, size: 48),
+          Icon(role.icon, color: _gold, size: 48),
         ])),
       const SizedBox(height: 20),
       Text('خدماتي', style: Theme.of(context).textTheme.titleLarge),
@@ -95,7 +96,7 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
           for (var i=0; i<sections.length; i++)
             SizedBox(width: width, child: Card(clipBehavior: Clip.antiAlias, child: InkWell(
               onTap: () => open(i+1), child: Padding(padding: const EdgeInsets.all(12), child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEAF1FC), borderRadius: BorderRadius.circular(15)),
+                Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFBF8F0), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5D5B3))),
                   child: Icon(sections[i].icon, color: _blue, size: 30)),
                 const SizedBox(height: 8),
                 Text(sections[i].title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelLarge),
