@@ -27,7 +27,7 @@ jobs:
         working-directory: backend
         env:
           TAIZ_TEST_LOCAL_TIDB: 'true'
-        run: mvn -B test
+        run: mvn -B -Ptidb test
       - name: Destroy disposable TiDB
         if: always()
         run: docker rm -f taiz-tidb-fixture || true
