@@ -132,3 +132,31 @@ with connection:
         c.execute("INSERT INTO lesson_whiteboards(session_id,revision,drawing) VALUES(%s,1,'[]')",(session,))
         rejects("UPDATE lesson_whiteboards SET drawing='{}' WHERE session_id=%s",(session,))
         print("PASS: 17 learning tables, FKs, session pairing, pending hand uniqueness, JSON and video checks")
+
+        for filename in ("004_assessments.sql", "005_operations.sql"):
+            sql = (pathlib.Path("database/tidb-candidate") / filename).read_text(encoding="utf-8")
+            for statement in sql.split(";"):
+                if statement.strip():
+                    c.execute(statement)
+        c.execute("SHOW TABLES")
+        assert len(c.fetchall()) == 67
+        c.execute("INSERT INTO grades(tenant_id,code,name_ar,stage,sort_order) VALUES(%s,'G1','الأول','basic',1)", (tenant,))
+        c.execute("INSERT INTO subjects(tenant_id,grade_id,code,name_ar) SELECT %s,id,'MATH','رياضيات' FROM grades WHERE code='G1'", (tenant,))
+        c.execute("INSERT INTO academic_years(tenant_id,code,name_ar,start_date,end_date) VALUES(%s,'Y1','اختبار','2026-09-01','2027-06-01')", (tenant,))
+        c.execute("""INSERT INTO exams(tenant_id,subject_id,academic_year_id,exam_scope,title_ar,duration_minutes,total_marks,created_by)
+                     SELECT %s,s.id,y.id,'central','اختبار',30,20,%s FROM subjects s CROSS JOIN academic_years y
+                     WHERE s.code='MATH' AND y.code='Y1'""", (tenant,user))
+        c.execute("SELECT id FROM exams WHERE created_by=%s", (user,))
+        exam = c.fetchone()[0]
+        rejects("UPDATE exams SET approved_by=created_by WHERE id=%s", (exam,))
+        rejects("UPDATE exams SET opens_at='2026-12-02',closes_at='2026-12-01' WHERE id=%s", (exam,))
+        c.execute("INSERT INTO support_tickets(school_id,opened_by,category,priority,subject_ar) VALUES(%s,%s,'network','P2','انقطاع الاتصال')", (school,user))
+        c.execute("SELECT id FROM support_tickets WHERE opened_by=%s", (user,))
+        ticket = c.fetchone()[0]
+        rejects("UPDATE support_tickets SET priority='P9' WHERE id=%s", (ticket,))
+        c.execute("INSERT INTO support_ticket_history(ticket_id,actor_id,from_status,to_status,notes) VALUES(%s,%s,'open','assigned','متابعة')", (ticket,user))
+        rejects("DELETE FROM support_tickets WHERE id=%s", (ticket,))
+        c.execute("INSERT INTO audit_logs(actor_user_id,tenant_id,action_code,target_table,target_id,new_values,ip_address) VALUES(%s,%s,'assign','support_tickets',%s,%s,'::1')", (user,tenant,ticket,'{"status":"assigned"}'))
+        c.execute("SELECT JSON_UNQUOTE(JSON_EXTRACT(new_values,'$.status')),ip_address FROM audit_logs WHERE target_id=%s", (ticket,))
+        assert c.fetchone() == ("assigned","::1")
+        print("PASS: assessments and operations schema, exam approval and windows, support ticket history and audit JSON")

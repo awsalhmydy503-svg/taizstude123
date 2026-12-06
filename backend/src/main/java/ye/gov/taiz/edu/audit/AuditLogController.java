@@ -1,5 +1,6 @@
 package ye.gov.taiz.edu.audit;
 
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +16,9 @@ import java.util.Map;
 @RequestMapping("/audit-logs")
 public class AuditLogController {
 
+    @Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+
     @PersistenceContext
     private EntityManager em;
 
@@ -23,12 +27,12 @@ public class AuditLogController {
     public List<Map<String, Object>> recentAuditLogs() {
         String sql = """
                 SELECT al.id, COALESCE(u.username, 'system') AS actor, al.action_code,
-                       al.target_table, CAST(al.new_values AS text), al.created_at
+                       al.target_table, CAST(al.new_values AS %s), al.created_at
                 FROM audit_logs al
                 LEFT JOIN users u ON u.id = al.actor_user_id
                 ORDER BY al.created_at DESC
                 LIMIT 30
-                """;
+                """.formatted(tidb ? "CHAR CHARACTER SET utf8mb4" : "text");
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(sql).getResultList();
         List<Map<String, Object>> list = new ArrayList<>();
