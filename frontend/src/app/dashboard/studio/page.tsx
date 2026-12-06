@@ -254,8 +254,8 @@ export default function TeacherBroadcastStudioPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="استوديو المعلم" items={[["#official-exam-admin","إعداد الاختبارات"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/>
-        <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
+        <WorkspaceNav title="استوديو المعلم" items={[["#studio-live","البث المباشر"],["#official-exam-admin","إعداد الاختبارات"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/>
+        <div id="studio-live" className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-200 text-xs font-bold">
