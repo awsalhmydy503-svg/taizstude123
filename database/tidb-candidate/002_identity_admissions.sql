@@ -253,7 +253,8 @@ CREATE TABLE account_activation_invites (
     FOREIGN KEY (issued_by) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-ALTER TABLE account_roster_entries ADD COLUMN import_batch_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin, ADD FOREIGN KEY (import_batch_id) REFERENCES account_roster_import_batches(id);
+ALTER TABLE account_roster_entries ADD COLUMN import_batch_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin;
+ALTER TABLE account_roster_entries ADD FOREIGN KEY (import_batch_id) REFERENCES account_roster_import_batches(id);
 CREATE INDEX idx_enrollment_requests_school ON enrollment_requests(school_id, request_status);
 CREATE INDEX idx_guardian_link_reviews ON guardian_link_reviews(link_id,reviewed_at);
 CREATE INDEX idx_account_roster_scope ON account_roster_entries(tenant_id,scope_type,scope_id,role_code,imported_at);
