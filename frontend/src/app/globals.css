@@ -411,3 +411,64 @@ h1, h2, h3, h4 { font-weight: 800; }
     .portal-role-guide,.portal-help { border-radius: 14px; }
   }
 }
+
+
+/* Personal appearance, calendar, reports and notification refinements. */
+@media screen {
+  html[data-teds-text="large"] { font-size: 112.5%; }
+  .teds-display-button { display: inline-grid; place-items: center; flex-shrink: 0; min-width: 44px; min-height: 44px; border: 1px solid #d4b97977; border-radius: 11px; color: #f1d692; font-weight: 800; }
+  .teds-display-button:hover,.teds-display-button[aria-pressed="true"] { background: #f1d692; color: #0c2542; }
+  .teds-view-control { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .55rem .8rem; border-radius: 9px; border: 1px solid #d8c6a4; color: #153957; background: #fffdfa; font-size: .8rem; font-weight: 700; }
+  .teds-view-control:hover,.teds-view-control[aria-pressed="true"] { background: #f4ead4; border-color: #b88b39; }
+  .teds-service-controls { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .teds-service-body[hidden] { display: none !important; }
+  .teds-service-body .teds-service-search { margin-block-end: 1rem; }
+  .teds-service-hub .teds-service-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); }
+  .teds-service-hub .teds-service-list .teds-service-tile { grid-template-columns: 2.5rem minmax(0,1fr) auto; min-height: 56px; }
+  .teds-service-hub .teds-service-list .teds-service-arrow { display: inline; }
+  .teds-calendar-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,94px),1fr)); gap: .5rem; }
+  .teds-calendar-controls button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 64px; border: 1px solid #dce4ef; background: #fff; border-radius: 10px; padding: .5rem; font-size: .85rem; color: #153957; font-weight: 700; }
+  .teds-calendar-controls button span { font-size: .73rem; font-weight: 500; color: #52627a; }
+  .teds-calendar-controls button[aria-pressed="true"] { background: #0c2542; color: #f1d692; border-color: #b88b39; }
+  .teds-calendar-controls button[aria-pressed="true"] span { color: #f5e7cb; }
+  .teds-metric-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); gap: .65rem; }
+  .teds-metric-card { border: 1px solid #dce4ef; border-inline-start: 3px solid #b88b39; border-radius: 12px; background: #fffdfa; padding: .85rem; min-width: 0; }
+  .teds-metric-heading { display: flex; align-items: center; gap: .45rem; color: #52627a; font-size: .78rem; }
+  .teds-metric-icon { display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 8px; color: #805c24; background: #f3e9d4; }
+  .teds-metric-card strong { display: block; color: #0c2542; font-size: clamp(1.2rem,3vw,1.7rem); font-variant-numeric: tabular-nums; margin-block-start: .55rem; overflow-wrap: anywhere; }
+  .teds-report-chart { background: #fbfcfe; }
+  .teds-report-bar { background: linear-gradient(to left,#153957,#b88b39); }
+  .teds-alert-trigger { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; padding: .55rem .75rem; color: #f1d692; border: 1px solid #d4b97977; border-radius: 10px; font-weight: 700; font-size: .85rem; }
+  .teds-alert-trigger:hover,.teds-alert-trigger[aria-expanded="true"] { background: #ffffff16; }
+  .teds-alert-panel { border-color: #d8c6a4; }
+  .teds-alert-item { border-inline-start: 3px solid #b88b39; }
+  @media(max-width:639px) {
+    .teds-service-hub .teds-service-list { grid-template-columns: minmax(0,1fr); }
+    .teds-service-hub .teds-service-list .teds-service-tile { justify-items: stretch; }
+    .teds-header-actions { justify-content: flex-start; }
+    .teds-calendar-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .teds-metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .teds-metric-heading { flex-wrap: wrap; }
+  }
+  @media(max-width:340px) { .teds-metric-grid { grid-template-columns: 1fr; } }
+  /* Dark mode is explicit and does not alter print output or media/canvas backgrounds. */
+  html[data-teds-theme="dark"] { color-scheme: dark; }
+  html[data-teds-theme="dark"] body { background: #0b1625; color: #e5eaf1; }
+  html[data-teds-theme="dark"] :is(.teds-navigation,.teds-panel,.teds-strategy,.teds-workspace-nav,.portal-role-guide,.portal-help,.portal-about,.teds-auth-card,.teds-alert-panel,.teds-report-chart) { background: #142338; color: #e5eaf1; border-color: #3a4c62; box-shadow: none; }
+  html[data-teds-theme="dark"] :is(.portal-role-card,.teds-stat,.teds-metric-card,.teds-calendar-controls button,.teds-service-search-field,.teds-service-empty,.teds-view-control,.teds-service-hub .teds-service-tile) { background: #1d3048; color: #e5eaf1; border-color: #42566e; box-shadow: none; }
+  html[data-teds-theme="dark"] :is(.teds-service-icon,.teds-metric-icon,.portal-role-icon,.portal-gate-icon) { background: #2b4159; color: #f1d692; border-color: #53657b; }
+  html[data-teds-theme="dark"] :is(.teds-nav-link,.teds-service-label,.teds-service-search label,.teds-service-search-field input,.teds-service-search-field button,.teds-service-heading h2,.portal-section-title h2,.portal-about h2,.portal-role-card h3,.portal-help summary,.teds-metric-card strong,.teds-stat strong,.portal-help-link) { color: #eef2f8; }
+  html[data-teds-theme="dark"] :is(.teds-service-heading p,.teds-service-count,.portal-role-card p,.portal-role-action p,.portal-role-guide .portal-section-title p,.portal-help details p,.portal-about p,.teds-stat span,.teds-metric-heading,.teds-calendar-controls button span,.teds-role-label) { color: #c0cddd; }
+  html[data-teds-theme="dark"] :is(.portal-section-kicker,.teds-service-eyebrow,.portal-role-type,.teds-service-arrow,.portal-help summary::after,.teds-service-search-field) { color: #f1d692; }
+  html[data-teds-theme="dark"] :is(.teds-nav-link[aria-current],.teds-nav-link:hover,.teds-view-control[aria-pressed="true"],.teds-service-hub .teds-service-tile[aria-current],.teds-service-hub .teds-service-tile:hover,.teds-calendar-controls button[aria-pressed="true"]) { background: #30435a; border-color: #c4a05b; color: #f1d692; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-blue-50,.bg-gray-50,.bg-gray-100) { background-color: #1d3048; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) :is(.text-slate-500,.text-slate-600,.text-slate-700,.text-slate-800,.text-slate-900,.text-gray-500,.text-gray-600,.text-gray-700,.text-gray-800) { color: #c0cddd; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) [class~="text-[#0B2D5B]"] { color: #e2ebf7; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) [class~="text-[#087568]"] { color: #8de0cb; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) :is(.bg-red-50,.bg-amber-50,.bg-emerald-50) { color: #172b43; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea) { background-color: #142338; color: #eef2f8; border-color: #52657b; }
+  html[data-teds-theme="dark"] :is(#main-content,.teds-alert-panel) :is(.border-slate-200,.border-slate-300,.border-blue-100) { border-color: #43566e; }
+  html[data-teds-theme="dark"] .teds-directory-panel tbody tr:nth-child(even) { background: #1d3048; }
+  html[data-teds-theme="dark"] .teds-directory-panel tbody tr:hover { background: #30435a; }
+  html[data-teds-theme="dark"] :is(.portal-help details,.portal-role-action,.portal-section-title) { border-color: #43566e; }
+}
