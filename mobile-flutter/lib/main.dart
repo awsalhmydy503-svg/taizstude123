@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
 import 'mobile_homework.dart';
+import 'mobile_roles.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -107,6 +108,7 @@ class MobileLoginScreen extends StatefulWidget {
 class _MobileLoginScreenState extends State<MobileLoginScreen> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _mfaCtrl = TextEditingController();
   bool _loading = false;
   bool _showPassword=false;
   String? _error;
@@ -114,7 +116,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   // Configure an approved HTTPS API endpoint at build time.
   static const String apiBase = String.fromEnvironment('TAIZ_API_BASE');
   @override
-  void dispose(){_userCtrl.dispose();_passCtrl.dispose();super.dispose();}
+  void dispose(){_userCtrl.dispose();_passCtrl.dispose();_mfaCtrl.dispose();super.dispose();}
 
 
   Future<void> _login() async {
@@ -136,24 +138,34 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         body: jsonEncode({
           'username': _userCtrl.text.trim(),
           'password': _passCtrl.text,
+          'mfaCode': _mfaCtrl.text.trim().isEmpty ? null : _mfaCtrl.text.trim(),
         }),
       ).timeout(const Duration(seconds:20));
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (res.statusCode == 200) {
         if (!mounted) return;
-        if(data['user']['role_code']!='student'){setState(()=>_error='هذه النسخة من التطبيق مخصصة للطلاب فقط');return;}
+        final user = data['user'];
+        final token = data['access_token'];
+        if (user is! Map || token is! String || token.isEmpty ||
+            user['role_code'] is! String || user['full_name_ar'] is! String) {
+          setState(() => _error='استجابة الدخول غير صالحة'); return;
+        }
+        final role = user['role_code'] as String;
+        final name = user['full_name_ar'] as String;
+        if (role != 'student' && !mobileRoles.containsKey(role)) {
+          setState(() => _error='لا تتوفر واجهة لهذا الدور بعد'); return;
+        }
+        if (role == 'student' && (user['id'] == null || (user['school_id']?.toString().isEmpty ?? true))) {
+          setState(() => _error='تعذر التحقق من ارتباط الحساب بالمدرسة'); return;
+        }
         _passCtrl.clear();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => StudentMobileHome(
-              token: data['access_token'],
-              fullName: data['user']['full_name_ar'],
-              accountId: data['user']['id'].toString(),
-              schoolId: data['user']['school_id'].toString(),
-            ),
-          ),
-        );
+        _mfaCtrl.clear();
+        Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (routeContext) =>
+          role == 'student' ? StudentMobileHome(token: token, fullName: name,
+            accountId: user['id'].toString(), schoolId: user['school_id'].toString())
+          : RoleMobileHome(role: role, fullName: name, token: token, apiBase: apiBase,
+            onLogout: () => Navigator.of(routeContext).pushAndRemoveUntil(
+              MaterialPageRoute<void>(builder: (_) => const MobileLoginScreen()), (_) => false))));
       } else {
         if(mounted)setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
       }
@@ -214,6 +226,15 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   enableSuggestions: false,
                   autocorrect: false,
                   decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline_rounded), suffixIcon:IconButton(tooltip:_showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور',icon:Icon(_showPassword?Icons.visibility_off:Icons.visibility),onPressed:()=>setState(()=>_showPassword=!_showPassword))),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _mfaCtrl,
+                  keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  maxLength: 6,
+                  decoration: const InputDecoration(labelText: 'رمز المصادقة الثنائية عند تفعيله', prefixIcon: Icon(Icons.shield_outlined)),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
