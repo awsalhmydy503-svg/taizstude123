@@ -452,7 +452,7 @@ class SchoolPlatformMigrationTest {
 
 
         var reports=new ye.gov.taiz.edu.reports.LearningReportController(db);
-        var report=reports.schools(principal);
+        var report=reports.schools(principal,"all");
         var reportRows=(java.util.List<java.util.Map<String,Object>>)report.get("schools");
         assertEquals(1,reportRows.size());
         assertEquals(principal.schoolId(),reportRows.getFirst().get("id"));
@@ -460,9 +460,16 @@ class SchoolPlatformMigrationTest {
         assertTrue(((Number)reportRows.getFirst().get("homework_graded")).longValue()>=1);
         assertTrue(((Number)reportRows.getFirst().get("practice_attempts")).longValue()>=1);
         assertNull(reportRows.getFirst().get("marks_earned"));
-        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(other));
-        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(learner));
-        assertFalse(((java.util.List<?>)reports.schools(admin).get("schools")).isEmpty());
+        assertEquals("all",report.get("attendance_period"));
+        var schoolReport=reportRows.getFirst();
+        long statuses=java.util.stream.Stream.of("present_records","late_records","absent_records","excused_records")
+            .mapToLong(k->((Number)schoolReport.get(k)).longValue()).sum();
+        assertEquals(((Number)schoolReport.get("attendance_records")).longValue(),statuses);
+        assertEquals("day",reports.schools(principal,"day").get("attendance_period"));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->reports.schools(principal,"invalid"));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(other,"all"));
+        assertThrows(ye.gov.taiz.edu.common.TenantAccessException.class,()->reports.schools(learner,"all"));
+        assertFalse(((java.util.List<?>)reports.schools(admin,"all").get("schools")).isEmpty());
 
 
         var roles=new ye.gov.taiz.edu.security.ActiveRoleService(db,new ye.gov.taiz.edu.security.DemoAccountPolicy(true));
