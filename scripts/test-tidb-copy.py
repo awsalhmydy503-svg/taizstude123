@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import runpy
 import sys
 
 import psycopg
@@ -10,7 +11,7 @@ import pymysql
 assert os.environ.get("GITHUB_ACTIONS") == "true"
 migrations = {int(p.name[1:].split("__")[0]): p for p in
               Path("backend/src/main/resources/db/migration").glob("V*__*.sql")}
-candidates = sorted(Path("database/tidb-candidate").glob("*.sql"))
+prepare = runpy.run_path("scripts/prepare-tidb-target.py")["prepare"]
 cmd = [sys.executable, "scripts/copy-postgres-to-tidb.py"]
 applied = 0
 for version in (25, max(migrations)):
@@ -24,11 +25,16 @@ for version in (25, max(migrations)):
         with db.cursor() as cur:
             cur.execute(f"CREATE DATABASE {target} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
             cur.execute(f"USE {target}")
-            for p in candidates:
-                sql = "\n".join(line for line in p.read_text().splitlines() if not line.lstrip().startswith("--"))
-                for statement in sql.split(";"):
-                    if statement.strip():
-                        cur.execute(statement)
+            prepare(cur, target, apply=False)
+            cur.execute("SHOW TABLES")
+            assert not cur.fetchall(), "Preflight must not create tables"
+            prepare(cur, target, apply=True)
+            try:
+                prepare(cur, target, apply=True)
+            except ValueError as exc:
+                assert "no existing tables" in str(exc)
+            else:
+                raise AssertionError("Must refuse a nonempty schema")
     env = dict(os.environ,PGHOST="127.0.0.1",PGPORT="15432",PGUSER="postgres",PGDATABASE="postgres",
                TIDB_HOST="127.0.0.1",TIDB_PORT="14000",TIDB_USERNAME="root",DB_PASSWORD="",
                TIDB_DATABASE=target,TAIZ_TEST_LOCAL_TIDB="true")
