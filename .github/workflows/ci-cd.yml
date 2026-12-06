@@ -2,7 +2,7 @@ name: Taiz E-Learning Platform CI/CD
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, "develop/taiz-digital-schools-v2" ]
   pull_request:
     branches: [ main ]
 
