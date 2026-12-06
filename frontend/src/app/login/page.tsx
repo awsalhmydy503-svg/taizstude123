@@ -75,9 +75,9 @@ export default function LoginPage() {
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto grid lg:grid-cols-2 items-stretch gap-0 px-4 py-8 md:py-12">
-        <aside className="hidden lg:flex flex-col justify-center gap-6 bg-[#0B2D5B] text-white rounded-r-3xl border-y border-r border-[#D4AF37] p-12"><img src="/images/taiz-digital-mark.svg" alt="علامة المنصة" className="w-32 h-32"/><h2 className="text-4xl font-extrabold leading-tight">مدرستك الرقمية<br/><span className="text-[#F3D778]">أينما كنت</span></h2><p className="text-blue-100 leading-8">بوابة موحدة تربط الطالب والمعلم والأسرة وإدارة المدرسة في منظومة تعليمية واحدة.</p><p className="text-sm text-[#F3D778]">معاً .. نبني جيلاً متعلماً ومبدعاً</p></aside>
-        <div className="w-full bg-white rounded-3xl lg:rounded-r-none border border-slate-200 p-6 md:p-10 shadow-lg space-y-5">
+      <main id="main-content" className="teds-auth-layout flex-1 max-w-6xl w-full mx-auto grid lg:grid-cols-2 items-stretch gap-0 px-4 py-8 md:py-12">
+        <aside className="teds-auth-aside hidden lg:flex flex-col justify-center gap-6 bg-[#0B2D5B] text-white rounded-r-3xl border-y border-r border-[#D4AF37] p-12"><img src="/images/taiz-digital-mark.svg" alt="علامة المنصة" className="w-32 h-32"/><h2 className="text-4xl font-extrabold leading-tight">مدرستك الرقمية<br/><span className="text-[#F3D778]">أينما كنت</span></h2><p className="text-blue-100 leading-8">بوابة موحدة تربط الطالب والمعلم والأسرة وإدارة المدرسة في منظومة تعليمية واحدة.</p><p className="text-sm text-[#F3D778]">معاً .. نبني جيلاً متعلماً ومبدعاً</p></aside>
+        <div className="teds-auth-card w-full bg-white rounded-3xl lg:rounded-r-none border border-slate-200 p-6 md:p-10 shadow-lg space-y-5">
           <div className="text-center space-y-2">
             <img
               src="/images/official-emblem.jpg"
@@ -96,8 +96,9 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
+              <label htmlFor="login-username" className="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
               <input
+                id="login-username"
                 type="text"
                 required
                 autoComplete="username"
@@ -107,8 +108,9 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+              <label htmlFor="login-password" className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
               <input
+                id="login-password"
                 type={showPassword?"text":"password"}
                 autoComplete="current-password"
                 required
@@ -117,13 +119,15 @@ export default function LoginPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
-            <button type="button" className="text-xs font-bold text-[#0B2D5B] underline" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</button>
+            <button type="button" aria-controls="login-password" aria-pressed={showPassword} className="text-sm font-bold text-[#0B2D5B] underline underline-offset-4 text-start" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</button>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="login-mfa" className="block text-xs font-bold text-slate-700 mb-1">
                 رمز المصادقة الثنائية من تطبيق المصادقة (للحسابات المفعلة والإدارية)
               </label>
               <input
+                id="login-mfa"
                 type="text"
+                dir="ltr"
                 maxLength={6}
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
@@ -136,7 +140,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D]"
+              className="teds-primary-button w-full"
             >
               {busy ? "جارٍ تسجيل الدخول..." : "دخول إلى البوابة"}
             </button>
