@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
 import 'mobile_homework.dart';
 import 'mobile_roles.dart';
+import 'public_portal.dart';
 
 void main() {
   runApp(const TaizElearningApp());
@@ -26,15 +27,17 @@ class TaizElearningApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: TaizMobileDesign.theme(),
-      home: const MobileLoginScreen(),
+      home: Builder(builder: (context) => PublicPortal(onLogin: () {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MobileLoginScreen()));
+      })),
     );
   }
 }
 
 /// Shared visual language for native role dashboards.
 abstract final class TaizMobileDesign {
-  static const blue = Color(0xFF2457A7);
-  static const navy = Color(0xFF142B49);
+  static const blue = Color(0xFF244C70);
+  static const navy = Color(0xFF102E4A);
   static const green = Color(0xFF15966B);
   static const amber = Color(0xFFE99A35);
   static const red = Color(0xFFD94B4B);
@@ -42,11 +45,11 @@ abstract final class TaizMobileDesign {
   static const border = Color(0xFFE1E7F0);
   static const gradient = LinearGradient(
     begin: Alignment.topRight, end: Alignment.bottomLeft,
-    colors: [navy, blue, Color(0xFF0869CC)],
+    colors: [navy, blue, Color(0xFF275F70)],
   );
 
   static ThemeData theme() {
-    final base = ThemeData(useMaterial3: true,
+    final base = ThemeData(useMaterial3: true, fontFamily: 'Vazirmatn',
       scaffoldBackgroundColor: surface,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue,
         secondary: green, surface: Colors.white, error: const Color(0xFFB3261E)));
@@ -58,7 +61,7 @@ abstract final class TaizMobileDesign {
         bodyLarge: const TextStyle(fontSize: 16, height: 1.6),
         bodyMedium: const TextStyle(fontSize: 15, height: 1.5),
         labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-      ).apply(bodyColor: navy, displayColor: navy),
+      ).apply(fontFamily: 'Vazirmatn', bodyColor: navy, displayColor: navy),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: navy,
         centerTitle: true, elevation: 0, scrolledUnderElevation: 1),
       cardTheme: CardThemeData(color: Colors.white, elevation: 0,
@@ -164,8 +167,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
           role == 'student' ? StudentMobileHome(token: token, fullName: name,
             accountId: user['id'].toString(), schoolId: user['school_id'].toString())
           : RoleMobileHome(role: role, fullName: name, token: token, apiBase: apiBase,
-            onLogout: () => Navigator.of(routeContext).pushAndRemoveUntil(
-              MaterialPageRoute<void>(builder: (_) => const MobileLoginScreen()), (_) => false))));
+            onLogout: () => Navigator.of(routeContext).popUntil((route) => route.isFirst))));
       } else {
         if(mounted)setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
       }
@@ -203,7 +205,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0B2D5B)),
                 ),
                 const SizedBox(height: 8),
-                const Text('تعليم رقمي .. لمستقبل أفضل',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
+                const Text('رؤية تعز للتعليم عن بُعد',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
                 const SizedBox(height: 16),
                 if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
                 if (_error != null)
@@ -290,8 +292,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
     finally{if(mounted)setState(()=>_loadingSchedule=false);}
   }
 
-  void _logout() => Navigator.pushAndRemoveUntil(context,
-    MaterialPageRoute<void>(builder: (_) => const MobileLoginScreen()), (_) => false);
+  void _logout() => Navigator.of(context).popUntil((route) => route.isFirst);
 
   void _navigate(int index) => setState(() => _tab = index);
 

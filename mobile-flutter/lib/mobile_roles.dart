@@ -62,8 +62,8 @@ class RoleMobileHome extends StatefulWidget {
 
 class _RoleMobileHomeState extends State<RoleMobileHome> {
   int _tab = 0;
-  static const _blue = Color(0xFF2457A7);
-  static const _navy = Color(0xFF142B49);
+  static const _blue = Color(0xFF244C70);
+  static const _navy = Color(0xFF102E4A);
   @override
   Widget build(BuildContext context) {
     final role = mobileRoles[widget.role];
@@ -73,7 +73,7 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
     final home = ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [_navy, _blue, Color(0xFF0869CC)])),
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [_navy, _blue, Color(0xFF275F70)])),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(role.title, style: const TextStyle(color: Color(0xFFDCE8FA))),

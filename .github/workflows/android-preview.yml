@@ -5,7 +5,7 @@ on:
     paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py', 'scripts/retry-dependency-download.sh']
   push:
     branches: ['develop/taiz-digital-schools-v2']
-    paths: ['.github/workflows/android-preview.yml']
+    paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,8 @@ jobs:
           flutter create --platforms=android --org ye.gov.taiz --project-name taiz_elearning_mobile "$RUNNER_TEMP/taiz_android_scaffold"
           test ! -d mobile-flutter/android
           cp -a "$RUNNER_TEMP/taiz_android_scaffold/android" mobile-flutter/android
+          mkdir -p mobile-flutter/android/app/src/main/res/drawable-nodpi
+          cp mobile-flutter/assets/images/taiz-mark.png mobile-flutter/android/app/src/main/res/drawable-nodpi/taiz_mark.png
           python3 scripts/prepare-android-preview.py mobile-flutter/android/app/src/main/AndroidManifest.xml
       - name: Resolve dependencies and test
         working-directory: mobile-flutter

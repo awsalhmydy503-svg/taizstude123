@@ -56,6 +56,7 @@ export default function MinisterialHeader(){
  <button ref={menuButton} type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
  <nav id="portal-navigation" aria-label="التنقل الرئيسي" className={(menu?'flex':'hidden')+' sm:flex flex-wrap items-center gap-1 w-full sm:w-auto'}>
  <Link href="/" aria-current={pathname==='/'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">الرئيسية</Link>
+ <Link href="/#about" onClick={()=>setMenu(false)} className="teds-nav-link">عن المنصة</Link>
  {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">{label}</Link>)}
  {ready&&!user&&<Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس والتسجيل</Link>}
  </nav><span className="teds-role-label text-xs text-slate-600">{user?role?.name:ready?'المنظومة التعليمية الرقمية':''}</span>

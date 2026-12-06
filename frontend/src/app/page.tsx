@@ -94,19 +94,24 @@ export default function HomePage() {
       <MinisterialHeader />
 
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-8">
-        <section className="teds-hero">
+        <section className="teds-hero portal-cover">
           <div className="space-y-5 relative z-10">
             <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
-            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">تعليم رقمي<br /><span className="text-[#F3D778]">لمستقبل أفضل</span></h2>
-            <p className="text-blue-50 max-w-xl leading-8">الإدارة العامة للمنصة الإلكترونية — منظومة موحدة لإدارة المدارس الرقمية، ودعم استمرارية التعليم والتعلم في جميع المراحل.</p>
+            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">رؤية تعز<br /><span className="text-[#F3D778]">للتعليم عن بُعد</span></h2>
+            <p className="text-blue-50 max-w-xl leading-8">ادخل إلى حسابك لمتابعة يومك الدراسي، أو ابحث عن مدرستك وقدّم طلب التحاق.</p>
             <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
           <div className="teds-hero-art" aria-hidden="true">
-            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xl font-extrabold text-white">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
+            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
-        <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
+        <section id="about" aria-labelledby="about-title" className="portal-about">
+          <h2 id="about-title">عن المنصة</h2>
+          <p>تربط رؤية تعز الطالب بمدرسته عندما يتعذّر الحضور إلى الفصل. يجد الطالب جدول حصصه وواجباته، ويشارك المعلم دروسه ويتابع أعمال طلابه، ويطّلع ولي الأمر على نتائج أبنائه بعد ربط حسابه بهم.</p>
+          <p>تراجع المدرسة طلبات الالتحاق، ويتابع الموجّه ومكتب التربية سير التعليم في المدارس التابعة لهما.</p>
+        </section>
+        <section aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">نطاق المشروع المستهدف</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">التعليم الأساسي والثانوي في تعز</h3></div>{[['1,142,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
         <section aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
           <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
@@ -270,7 +275,7 @@ export default function HomePage() {
         </section>
       </main>
       <footer className="bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]">
-        <p className="font-bold">معاً .. نبني جيلاً متعلماً ومبدعاً</p>
+        <a href="#main-content" className="font-bold underline underline-offset-4">العودة إلى أعلى الصفحة</a>
         <p className="text-sm text-blue-100 mt-2">مكتب التربية والتعليم بمحافظة تعز — الإدارة العامة للمنصة الإلكترونية</p>
       </footer>
     </div>

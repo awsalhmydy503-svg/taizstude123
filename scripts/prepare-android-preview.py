@@ -12,6 +12,7 @@ def prepare(path):
     app = root.find("application")
     if app is None:
         raise ValueError("Missing application element")
+    app.set(attr("icon"), "@drawable/taiz_mark")
     app.set(attr("label"), "رؤية تعز - نسخة معاينة")
     app.set(attr("allowBackup"), "false")
     app.set(attr("usesCleartextTraffic"), "false")

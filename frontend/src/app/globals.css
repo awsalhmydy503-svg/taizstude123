@@ -2,9 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
-  --font-heading: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
-  --font-body: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --font-heading: 'Vazirmatn', Tahoma, sans-serif;
+  --font-body: 'Vazirmatn', Tahoma, sans-serif;
   --teds-navy: #0B2D5B;
   --teds-gold: #D4AF37;
   --teds-surface: #F8FAFC;
@@ -98,8 +105,8 @@ h1, h2, h3, h4 { font-weight: 800; }
 /* TEDS visual system — shared RTL interface, no functional overrides. */
 @media screen {
   :root {
-    --font-heading: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
-    --font-body: 'IBM Plex Sans Arabic', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+    --font-heading: 'Vazirmatn', Tahoma, sans-serif;
+    --font-body: 'Vazirmatn', Tahoma, sans-serif;
     --teds-ink: #142843;
     --teds-muted: #52627a;
     --teds-border: #dbe3ee;
@@ -228,3 +235,19 @@ h1, h2, h3, h4 { font-weight: 800; }
     }
   }
 }
+
+.portal-cover.teds-hero {
+  background: linear-gradient(115deg, #204969, #102e4a 55%, #091f36);
+  border: 0;
+  border-block-end: 4px solid #c7a25b;
+}
+.portal-cover .teds-brand-hero {
+  border: 0;
+  border-inline-start: 1px solid #ead2a34d;
+  border-radius: 0;
+  background: transparent;
+}
+.portal-cover h2 { max-width: 16ch; }
+.portal-about { padding: clamp(1.25rem, 3vw, 2.75rem); background: #fbf8f1; border-inline-start: 4px solid #ac8444; }
+.portal-about h2 { color: #102e4a; font-size: clamp(1.35rem, 3vw, 2rem); }
+.portal-about p { max-width: 75ch; line-height: 2; color: #34465a; margin-block-start: .5rem; }
