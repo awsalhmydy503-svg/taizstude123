@@ -1,0 +1,30 @@
+name: TiDB compatibility inventory
+on:
+  push:
+    branches: ['integration/taiz-tidb-config']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit-tidb-compatibility.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tidb-compatibility-inventory
+          path: preview-evidence/tidb-compatibility-inventory.json
+  optional-driver:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -Ptidb -Dtaiz.tidb.profile.test=true -Dtest=TidbProfileTest test
+      - run: mvn -B -Ptidb -DskipTests package

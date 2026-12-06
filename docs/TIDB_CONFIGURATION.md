@@ -9,3 +9,9 @@ The existing application contains PostgreSQL-specific SQL and Flyway migrations.
 Build the optional driver with `mvn -Ptidb -DskipTests package` from `backend`. This alone does not establish database compatibility or authorize running the application against TiDB.
 
 Required before activation: port schema and PostgreSQL SQL, prepare versioned TiDB migrations, validate with a disposable database and synthetic data, verify all roles and transactions, and approve the actual cutover separately.
+
+## Security-critical conversion
+
+The current PostgreSQL database has row-level security policies for student/enrollment/attendance/exam data. `TenantRlsAspect` sets per-request PostgreSQL session variables. These are **not** portable to the MySQL protocol. Do not remove the aspect or RLS controls simply to make the server start. Replace the authorization boundary with reviewed scope-aware queries and independent cross-school, cross-tenant, and role-denial tests before migration. Preserve UUID representation, foreign keys, uniqueness, transactional approval, MFA replay protection, and historical education records.
+
+Run `python3 scripts/audit-tidb-compatibility.py` from the repository to inventory dialect-dependent syntax without connecting to a database. The CI workflow builds the optional driver and checks the TLS/profile configuration without using cloud credentials. Neither the static inventory nor a successful driver build authorizes a production cutover. No PostgreSQL migration files are overwritten.
