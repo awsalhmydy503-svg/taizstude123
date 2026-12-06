@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
+import WorkspaceNav from '@/components/WorkspaceNav';
 import { apiFetch } from '@/lib/api';
 
 interface District {
@@ -41,6 +42,7 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadLock=useRef(false),submitLock=useRef(false),version=useRef(0);
+  const registrationName=useRef<HTMLInputElement>(null);
   const [feedbackError,setFeedbackError]=useState(false);
   async function loadDirectory(){
     const current=++version.current;
@@ -105,6 +107,8 @@ export default function HomePage() {
             <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
+
+        <WorkspaceNav title="خدمات البوابة العامة" items={[["/login","الدخول إلى الحساب"],["#schools-directory","دليل المدارس"],["#student-registration","طلب الالتحاق"],["#about","عن المنصة"]]}/>
 
         <section id="about" aria-labelledby="about-title" className="portal-about">
           <h2 id="about-title">عن المنصة</h2>
@@ -184,7 +188,7 @@ export default function HomePage() {
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#168578]/15 text-[#168578]">
                           {s.status === "active" ? "نشطة" : s.status}
                         </span>
-                      </td><td className="p-2.5"><button type="button" disabled={submitting||directoryState!=='ready'} className="teds-shortcut" aria-label={'اختيار '+s.nameAr+' للتسجيل'} onClick={()=>{if(!submitLock.current&&!loadLock.current){setSchoolId(s.id);setGradeCode('');setFeedback(null);}}}>اختيار</button></td>
+                      </td><td className="p-2.5"><button type="button" disabled={submitting||directoryState!=='ready'} className="teds-shortcut" aria-label={'اختيار '+s.nameAr+' للتسجيل'} onClick={()=>{if(!submitLock.current&&!loadLock.current){setSchoolId(s.id);setGradeCode('');setFeedback(null);registrationName.current?.focus();}}}>اختيار</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -192,7 +196,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+          <div id="student-registration" className="teds-directory-panel teds-panel p-6 space-y-4">
             <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">التسجيل الذاتي للطلاب</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
@@ -210,6 +214,7 @@ export default function HomePage() {
               <fieldset disabled={submitting||directoryState!=='ready'} className="space-y-3 min-w-0">
               <input
                 type="text"
+                ref={registrationName}
                 required
                 value={fullNameAr}
                 onChange={(e) => setFullNameAr(e.target.value)}
