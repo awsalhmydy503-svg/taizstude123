@@ -1,0 +1,46 @@
+name: Roster verification (isolated)
+on:
+  push:
+    branches: ['develop/taiz-digital-schools-v2']
+    paths:
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/*Roster*.java'
+      - 'backend/src/test/java/ye/gov/taiz/edu/auth/AccountRosterTest.java'
+      - 'backend/src/main/resources/db/migration/V24__account_rosters.sql'
+      - 'backend/pom.xml'
+      - 'frontend/src/components/AccountRoster.tsx'
+      - '.github/workflows/roster-verification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: roster-verification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - name: Test Excel validation and authorization boundaries
+        working-directory: backend
+        run: mvn -B -Dtest=AccountRosterTest test
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Compile isolated web bundle
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://example.invalid/api/v1
+        run: npm run build
