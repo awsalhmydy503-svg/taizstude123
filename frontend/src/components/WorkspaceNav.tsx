@@ -53,6 +53,11 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
   const [hash,setHash]=useState('');
   const [query,setQuery]=useState('');
   const [expanded,setExpanded]=useState(true);
+  const [favorites,setFavorites]=useState<string[]>([]);
+  const [favoritesOnly,setFavoritesOnly]=useState(false);
+  const storageKey='taiz_ui_favorites:'+pathname;
+  useEffect(()=>{setFavoritesOnly(false);try{const saved:unknown=JSON.parse(localStorage.getItem(storageKey)||'[]');setFavorites(Array.isArray(saved)?saved.filter((v):v is string=>typeof v==='string'):[]);}catch{setFavorites([]);}},[storageKey]);
+  function toggleFavorite(href:string){const next=favorites.includes(href)?favorites.filter(v=>v!==href):[...favorites,href];setFavorites(next);try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{/* Preferences remain available for this view. */}}
   const [layout,setLayout]=useState<'grid'|'list'>('grid');
   const panelId=useId();
   const drawerTitle=useId();
@@ -60,7 +65,8 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
   const drawerTrigger=useRef<HTMLButtonElement>(null);
   const searchId=useId();
   const normalize=(value:string)=>value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase('ar').trim();
-  const visible=items.filter(([,label])=>normalize(label).includes(normalize(query)));
+  const validFavorites=items.filter(([href])=>favorites.includes(href));
+  const visible=items.filter(([href,label])=>(!favoritesOnly||favorites.includes(href))&&normalize(label).includes(normalize(query))).sort(([a],[b])=>Number(favorites.includes(b))-Number(favorites.includes(a)));
   useEffect(()=>{
     const sync=()=>setHash(window.location.hash);
     sync(); window.addEventListener('hashchange',sync);
@@ -71,17 +77,17 @@ export default function WorkspaceNav({title,items}:{title:string;items:[string,s
       <span className="teds-service-eyebrow">مساحة العمل · الخدمات الرقمية</span>
       <h2>{title}</h2>
       <p>اختر الخدمة للانتقال مباشرة إلى قسمها.</p>
-    </div><div className="teds-service-controls"><button ref={drawerTrigger} type="button" className="teds-view-control" aria-haspopup="dialog" onClick={()=>drawerRef.current?.showModal()}>القائمة الجانبية</button><button type="button" className="teds-view-control" aria-pressed={layout==='list'} onClick={()=>setLayout(v=>v==='grid'?'list':'grid')}>{layout==='list'?'عرض البطاقات':'عرض القائمة'}</button><button type="button" className="teds-view-control" aria-controls={panelId} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'طي الخدمات':'إظهار الخدمات'}</button></div></div>
+    </div><div className="teds-service-controls"><button type="button" className="teds-view-control" aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}>المفضلة ({validFavorites.length})</button><button ref={drawerTrigger} type="button" className="teds-view-control" aria-haspopup="dialog" onClick={()=>drawerRef.current?.showModal()}>القائمة الجانبية</button><button type="button" className="teds-view-control" aria-pressed={layout==='list'} onClick={()=>setLayout(v=>v==='grid'?'list':'grid')}>{layout==='list'?'عرض البطاقات':'عرض القائمة'}</button><button type="button" className="teds-view-control" aria-controls={panelId} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'طي الخدمات':'إظهار الخدمات'}</button></div></div>
     <div id={panelId} hidden={!expanded} className="teds-service-body">
     {items.length>=5&&<div className="teds-service-search"><label htmlFor={searchId}>البحث في الخدمات</label><div className="teds-service-search-field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id={searchId} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث باسم الخدمة"/>{query&&<button type="button" onClick={()=>setQuery('')} aria-label="مسح البحث">×</button>}</div><p aria-live="polite" className="teds-service-count">{visible.length} من {items.length} خدمات</p></div>}
     <nav className={'teds-service-grid'+(layout==='list'?' teds-service-list':'')} aria-label="اختصارات مساحة العمل">
       {visible.map(([href,label])=>{
         const active=href.startsWith('#')?hash===href:pathname===href;
         const children=<><span className="teds-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={glyphs[iconFor(href)]}/></svg></span><span className="teds-service-label">{label}</span><span className="teds-service-arrow" aria-hidden="true">←</span></>;
-        return href.startsWith('#')?<a className="teds-shortcut teds-service-tile" key={href} href={href} aria-current={active?'location':undefined}>{children}</a>:<Link className="teds-shortcut teds-service-tile" key={href} href={href} aria-current={active?'page':undefined}>{children}</Link>;
+        return <div className="teds-service-entry" key={href}>{href.startsWith('#')?<a className="teds-shortcut teds-service-tile" href={href} aria-current={active?'location':undefined}>{children}</a>:<Link className="teds-shortcut teds-service-tile" href={href} prefetch={false} aria-current={active?'page':undefined}>{children}</Link>}<button className="teds-favorite-button" type="button" aria-pressed={favorites.includes(href)} aria-label={(favorites.includes(href)?'إزالة من المفضلة: ':'إضافة إلى المفضلة: ')+label} onClick={()=>toggleFavorite(href)}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill={favorites.includes(href)?'currentColor':'none'} stroke="currentColor" strokeWidth="1.5"><path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1.1 6.3-5.7-3-5.7 3 1.1-6.3L2.9 9.6l6.3-.9z"/></svg></button></div>;
       })}
     </nav>
-    {visible.length===0&&<p className="teds-service-empty" role="status">لا توجد خدمة مطابقة. جرّب كلمة أخرى أو امسح البحث.</p>}
+    {visible.length===0&&<p className="teds-service-empty" role="status">{favoritesOnly?'لا توجد خدمات مفضلة مطابقة. أوقف تصفية المفضلة لتثبيت خدمات أخرى.':'لا توجد خدمة مطابقة. جرّب كلمة أخرى أو امسح البحث.'}</p>}
     </div>
     <dialog ref={drawerRef} className="teds-service-drawer" aria-labelledby={drawerTitle} onClose={()=>drawerTrigger.current?.focus()}>
       <div className="teds-drawer-header"><img src="/images/taiz-digital-mark.svg" alt="" width="52" height="52"/><div><p>رؤية تعز · الخدمات</p><h2 id={drawerTitle}>{title}</h2></div><button type="button" className="teds-display-button" aria-label="إغلاق القائمة الجانبية" onClick={()=>drawerRef.current?.close()}>×</button></div>
