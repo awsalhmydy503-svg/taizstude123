@@ -45,7 +45,7 @@ public class AccountRosterController {
         if(OFFICE_ROLES.contains(role))return "governorate";
         throw new IllegalArgumentException("صفة غير معروفة");
     }
-    private String requireScope(TaizUserPrincipal p,String role,UUID id){
+    String requireScope(TaizUserPrincipal p,String role,UUID id){
         check(p);if(id==null||role==null||!roles(p).contains(role))throw new TenantAccessException("الصفة غير مخولة");
         String type=scopeType(role);
         if("governorate".equals(type)){
