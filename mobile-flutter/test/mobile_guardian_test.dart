@@ -43,14 +43,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Exam A'),findsNothing);
     expect(find.text('Exam B'),findsOneWidget);
-    await tester.ensureVisible(find.byType(TextField));
+    await tester.scrollUntilVisible(find.byType(TextField), 250, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'S-42');
     await tester.pumpAndSettle();
     final submit=find.text('إرسال طلب التحقق للمدرسة');
-    await tester.ensureVisible(submit);
+    await tester.scrollUntilVisible(submit, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(calls.where((r)=>r.method=='POST').length,1);
+    await tester.scrollUntilVisible(find.text('Link submitted'), -250, scrollable: find.byType(Scrollable).first);
     expect(find.text('Link submitted'),findsOneWidget);
   });
 }
