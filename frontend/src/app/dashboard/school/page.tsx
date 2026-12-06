@@ -138,7 +138,7 @@ export default function SchoolPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#enrollment-queue","طلبات الالتحاق"],["#official-exam-admin","إدارة الاختبارات"],["#lesson-videos","أرشيف الدروس"],["#guardian-review","أولياء الأمور"],["#school-timetable","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#school-management","الإدارة الأكاديمية"],["#enrollment-queue","طلبات الالتحاق"],["#official-exam-admin","إدارة الاختبارات"],["#lesson-videos","أرشيف الدروس"],["#guardian-review","أولياء الأمور"],["#school-timetable-area","الجدول الدراسي"],["#learning-reports","التقارير"],["#school-library","المكتبة"]]}/>
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -179,7 +179,7 @@ export default function SchoolPortalPage() {
         <InspectionFollowups mode="school"/>
         <LearningReports />
         <AccountReadiness />
-        <div id="school-management"><SchoolManagement /></div>
+        <SchoolManagement />
         <div id="guardian-review"><GuardianLinkReview /></div>
 
         {/* School Sections & Daily Bell Schedule */}
@@ -229,7 +229,7 @@ export default function SchoolPortalPage() {
 
         </section>
 
-        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
+        <div id="school-timetable-area">{!overview&&<p className="teds-panel p-4" role="status">الجدول الدراسي غير متاح حتى تحميل بيانات المدرسة.</p>}{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
 
         {/* Live School Attendance Register */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
