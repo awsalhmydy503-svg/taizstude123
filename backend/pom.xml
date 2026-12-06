@@ -113,6 +113,20 @@
         </dependency>
     </dependencies>
 
+    <!-- Optional MySQL-compatible driver; not included in the default PostgreSQL build. -->
+    <profiles>
+        <profile>
+            <id>tidb</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.mysql</groupId>
+                    <artifactId>mysql-connector-j</artifactId>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+
     <build>
         <plugins>
             <plugin>
