@@ -90,15 +90,30 @@ public class AccountRosterController {
         List<RosterWorkbook.Entry> entries;
         try{entries=RosterWorkbook.read(file.getBytes());}catch(IOException e){throw new IllegalArgumentException("تعذر قراءة الملف");}
         if(preview)return Map.of("preview",true,"count",entries.size(),"sample",entries.stream().limit(10).map(e->Map.of("username",e.username(),"full_name_ar",e.fullNameAr())).toList());
+        UUID batch=UUID.randomUUID();
+        db.update("INSERT INTO account_roster_import_batches(id,tenant_id,scope_type,scope_id,role_code,imported_by,row_count,inserted_count,duplicate_count) VALUES(?,?,?,?,?,?,?,0,?)",batch,p.tenantId(),type,scopeId,role,p.userId(),entries.size(),entries.size());
         int inserted=0;
         for(var e:entries)inserted+=db.update("""
-            INSERT INTO account_roster_entries(tenant_id,scope_type,scope_id,role_code,username,full_name_ar,normalized_name,imported_by)
-            VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id,scope_type,scope_id,role_code,username) DO NOTHING
-            """,p.tenantId(),type,scopeId,role,e.username(),e.fullNameAr(),e.normalizedName(),p.userId());
+            INSERT INTO account_roster_entries(tenant_id,scope_type,scope_id,role_code,username,full_name_ar,normalized_name,imported_by,import_batch_id)
+            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id,scope_type,scope_id,role_code,username) DO NOTHING
+            """,p.tenantId(),type,scopeId,role,e.username(),e.fullNameAr(),e.normalizedName(),p.userId(),batch);
+        db.update("UPDATE account_roster_import_batches SET inserted_count=?,duplicate_count=? WHERE id=?",inserted,entries.size()-inserted,batch);
         if(inserted>0)audit.log(p.userId(),p.tenantId(),"school".equals(type)?scopeId:null,"ACCOUNT_ROSTER_IMPORTED",
             "school".equals(type)?"schools":"district".equals(type)?"districts":"tenants",scopeId,
             "{\"inserted\":"+inserted+"}",null);
-        return Map.of("preview",false,"count",entries.size(),"inserted",inserted,"duplicates",entries.size()-inserted);
+        return Map.of("preview",false,"count",entries.size(),"inserted",inserted,"duplicates",entries.size()-inserted,"batch_id",batch);
+    }
+    @GetMapping("/import-history")
+    @Transactional(readOnly=true)
+    public Map<String,Object> importHistory(@AuthenticationPrincipal TaizUserPrincipal p,@RequestParam String role,@RequestParam UUID scopeId,@RequestParam(defaultValue="0") int page){
+        String type=requireScope(p,role,scopeId);
+        if(page<0||page>10000)throw new IllegalArgumentException("صفحة غير صالحة");
+        var rows=db.queryForList("""
+            SELECT id,imported_at,row_count,inserted_count,duplicate_count FROM account_roster_import_batches
+            WHERE tenant_id=? AND scope_type=? AND scope_id=? AND role_code=?
+            ORDER BY imported_at DESC,id LIMIT 101 OFFSET ?
+            """,p.tenantId(),type,scopeId,role,page*100);
+        return Map.of("rows",rows.stream().limit(100).toList(),"has_more",rows.size()>100);
     }
     private static final String MATCH_SQL="""
         LEFT JOIN users u ON u.tenant_id=e.tenant_id AND u.username=e.username
