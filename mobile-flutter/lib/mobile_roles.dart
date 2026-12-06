@@ -25,22 +25,27 @@ const _exams = RoleSection('الاختبارات الرسمية', Icons.assignme
 const _schools = RoleSection('المدارس', Icons.school_rounded, '/control-center/overview', ['name_ar'], {'district_name':'المديرية','ministry_code':'الرمز','status':'الحالة'}, collection:'schools');
 const _districts = RoleSection('المديريات', Icons.map_rounded, '/control-center/overview', ['name_ar'], {'code':'الرمز'}, collection:'districts');
 
+const _teacherHomework = RoleSection('الواجبات', Icons.assignment_rounded, '/homework', ['title'], {'course_title':'المقرر','section_name':'الشعبة','due_at':'موعد التسليم','max_score':'الدرجة القصوى'});
+const _archive = RoleSection('أرشيف الدروس', Icons.video_library_rounded, '/lesson-videos', ['title_ar'], {'subject_ar':'المادة','teacher_name':'المعلم','review_status':'حالة المراجعة'});
+const _alerts = RoleSection('التنبيهات', Icons.notifications_rounded, '/learning-alerts', ['title'], {'kind':'النوع','event_at':'الموعد'});
+const _reports = RoleSection('مؤشرات التعليم', Icons.insights_rounded, '/learning-reports/schools', ['name_ar'], {'district_name':'المديرية','enrolled_students':'الطلاب بقيد نشط','ended_lessons':'الحصص المنتهية','present_records':'سجلات حاضر','homework_graded':'الواجبات المصححة','published_results':'النتائج المنشورة'}, collection:'schools');
+
 /// Only roles and GET endpoints already used by the corresponding web portals.
 const mobileRoles = <String, MobileRole>{
-  'lecturer': MobileRole('المعلم', Icons.co_present_rounded, [_schedule, _attendance, _exams]),
+  'lecturer': MobileRole('المعلم', Icons.co_present_rounded, [_schedule, _attendance, _exams, _teacherHomework, _archive, _alerts]),
   'school_principal': MobileRole('مدير المدرسة', Icons.school_rounded, [
     RoleSection('الشعب الدراسية', Icons.groups_rounded, '/schools/me/overview', ['section_name'], {'grade_name_ar':'الصف'}, collection:'sections'),
     RoleSection('المواد الدراسية', Icons.menu_book_rounded, '/schools/me/overview', ['title_ar'], {'section_name':'الشعبة','teacher_name_ar':'المعلم'}, collection:'courses'),
     RoleSection('طلبات التسجيل', Icons.how_to_reg_rounded, '/enrollment-requests', ['fullNameAr'], {'requestedGradeCode':'الصف','requestStatus':'الحالة'}),
-    _attendance, _exams]),
+    _attendance, _exams, _archive, _reports, _alerts]),
   'guardian': MobileRole('ولي الأمر', Icons.family_restroom_rounded, [
-    RoleSection('متابعة الأبناء', Icons.people_rounded, '/guardians/my-children', ['full_name_ar'], {'school_name_ar':'المدرسة','grade_name_ar':'الصف','attended_lessons_count':'الحصص المسجلة'})]),
+    RoleSection('متابعة الأبناء', Icons.people_rounded, '/guardians/my-children', ['full_name_ar'], {'school_name_ar':'المدرسة','grade_name_ar':'الصف','attended_lessons_count':'الحصص المسجلة'}), _alerts]),
   'supervisor': MobileRole('الموجه التربوي', Icons.fact_check_rounded, [
     RoleSection('مدارسي', Icons.school_rounded, '/supervision/my-schools', ['name_ar'], {'district_name_ar':'المديرية','ministry_code':'الرمز'}),
-    RoleSection('الزيارات التوجيهية', Icons.assignment_turned_in_rounded, '/inspection-visits', ['school_name_ar'], {'scheduled_date':'التاريخ','status':'الحالة','recommendations':'التوصيات'})]),
-  'governorate_admin': MobileRole('الإدارة المركزية', Icons.account_balance_rounded, [_schools, _districts, _exams]),
-  'central_ops': MobileRole('إدارة المنصة', Icons.dashboard_rounded, [_schools, _districts]),
-  'district_director': MobileRole('إدارة المديرية', Icons.location_city_rounded, [_schools, _districts]),
+    RoleSection('الزيارات التوجيهية', Icons.assignment_turned_in_rounded, '/inspection-visits', ['school_name_ar'], {'scheduled_date':'التاريخ','status':'الحالة','recommendations':'التوصيات'}), _reports]),
+  'governorate_admin': MobileRole('الإدارة المركزية', Icons.account_balance_rounded, [_schools, _districts, _exams, _reports]),
+  'central_ops': MobileRole('إدارة المنصة', Icons.dashboard_rounded, [_schools, _districts, _reports]),
+  'district_director': MobileRole('إدارة المديرية', Icons.location_city_rounded, [_schools, _districts, _reports]),
   'exam_committee': MobileRole('لجنة الاختبارات', Icons.assignment_rounded, [_exams]),
   'noc_soc_engineer': MobileRole('الدعم الفني', Icons.support_agent_rounded, [
     RoleSection('بلاغات الدعم', Icons.confirmation_number_rounded, '/support-tickets', ['subject_ar'], {'school_name_ar':'المدرسة','priority':'الأولوية','status':'الحالة'}),
@@ -123,7 +128,7 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'الخدمات'),
         ]),
-      body: _tab == 0 ? home : widget.role == 'guardian'
+      body: _tab == 0 ? home : widget.role == 'guardian' && sections[_tab-1].endpoint == '/guardians/my-children'
         ? MobileGuardian(apiBase: widget.apiBase, token: widget.token)
         : _RoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
     );
@@ -183,6 +188,8 @@ class _RoleRecordsState extends State<_RoleRecords> {
       if(_busy) const LinearProgressIndicator(),
       if(_error!=null) ...[Text(_error!), TextButton(onPressed: _busy ? null : _load, child: const Text('إعادة المحاولة'))],
       if(!_busy && _error==null && _rows.isEmpty) const Text('لا توجد سجلات متاحة حالياً.'),
+      if(widget.section.endpoint == '/learning-alerts') const Text('تنبيهات عند فتح الشاشة، وليست إشعارات دفع.'),
+      if(widget.section.endpoint == '/learning-reports/schools') const Text('سجلات العام الحالي ضمن الصلاحية؛ لا تمثل عدد المتصلين أو مدة مشاهدة البث.'),
       for(final row in _rows) Padding(padding: const EdgeInsets.only(bottom:10), child: Card(child: Padding(
         padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_title(row), style: Theme.of(context).textTheme.titleMedium),
