@@ -116,7 +116,10 @@ public class EnrollmentController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN', 'CENTRAL_OPS', 'DISTRICT_DIRECTOR', 'SCHOOL_PRINCIPAL')")
+    @Transactional(readOnly = true)
     public List<EnrollmentRequestEntity> listRequests(@AuthenticationPrincipal TaizUserPrincipal principal) {
+        if (principal == null || principal.tenantId() == null || !activeRoles.isActive(principal))
+            throw new TenantAccessException("حساب غير مخول");
         if ("school_principal".equals(principal.roleCode())) {
             if(principal.schoolId()==null)throw new TenantAccessException("الحساب غير مرتبط بمدرسة");
             return requestRepository.findByTenantIdAndSchoolIdOrderByCreatedAtDesc(principal.tenantId(),principal.schoolId()).stream().filter(x->SCHOOL_REVIEW.contains(x.getRequestedRole())).toList();
@@ -125,6 +128,8 @@ public class EnrollmentController {
             if(principal.districtId()==null)throw new TenantAccessException("الحساب غير مرتبط بمديرية");
             return requestRepository.findByTenantIdAndDistrictIdOrderByCreatedAtDesc(principal.tenantId(),principal.districtId());
         }
+        if (!List.of("governorate_admin", "central_ops").contains(principal.roleCode()))
+            throw new TenantAccessException("الدور غير مخول بعرض الطلبات");
         return requestRepository.findByTenantIdOrderByCreatedAtDesc(principal.tenantId());
     }
 
