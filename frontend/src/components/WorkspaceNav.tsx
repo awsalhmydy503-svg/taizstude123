@@ -16,9 +16,24 @@ const glyphs: Record<string, string> = {
   calendar:'M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16 M8 15h2 M14 15h2',
   account:'M12 3l8 4v6c0 4-4 7-8 9-4-2-8-5-8-9V7z M8 12l3 3 5-6',
   exam:'M6 4h12v17H6z M9 8h6 M9 12h6 M9 16l2 2 4-4',
+  login:'M13 4h7v16h-7 M3 12h12 M11 8l4 4-4 4',
+  info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 11v6 M12 7v.2',
+  enrollment:'M5 3h11l3 3v15H5z M15 3v5h4 M9 14h6 M12 11v6',
+  support:'M4 12v-2a8 8 0 0 1 16 0v2 M4 12h3v6H4z M17 12h3v6h-3z M20 18c0 3-4 3-8 3',
+  audit:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',
+  inspection:'M8 4h8v3h-8z M6 5H4v16h16V5h-2 M8 12l2 2 4-4 M8 17h8',
+  monitoring:'M3 5h18v13H3z M8 21h8 M12 18v3 M6 12h3l2-4 3 7 2-3h2',
   default:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 };
 function iconFor(href:string){
+  if(href==='/login')return 'login';
+  if(/about/.test(href))return 'info';
+  if(/registration|enrollment|create-school/.test(href))return 'enrollment';
+  if(/security-audit/.test(href))return 'audit';
+  if(/inspection/.test(href))return 'inspection';
+  if(/noc-overview/.test(href))return 'monitoring';
+  if(/noc-/.test(href))return 'support';
+  if(/published-results/.test(href))return 'report';
   if(/video|studio|live/.test(href))return 'video';
   if(/homework/.test(href))return 'homework';
   if(/practice/.test(href))return 'practice';
