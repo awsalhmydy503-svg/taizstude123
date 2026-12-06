@@ -2,9 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
-  --font-heading: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
-  --font-body: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --font-heading: 'Vazirmatn', Tahoma, sans-serif;
+  --font-body: 'Vazirmatn', Tahoma, sans-serif;
   --teds-navy: #0B2D5B;
   --teds-gold: #D4AF37;
   --teds-surface: #F8FAFC;
@@ -142,3 +149,153 @@ h1, h2, h3, h4 { font-weight: 800; }
 .teds-registration form {margin-block-start:.75rem}
 @media(min-width:1024px){.teds-auth-shell{grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr)}}
 @media(max-width:639px){.teds-public-content{padding:.85rem}.teds-public-jump a{flex-basis:40%;font-size:.8rem}.teds-auth-shell{padding:.75rem}.teds-auth-shell > div{padding:1rem}}
+
+/* TEDS visual system — shared RTL interface, no functional overrides. */
+@media screen {
+  :root {
+    --font-heading: 'Vazirmatn', Tahoma, sans-serif;
+    --font-body: 'Vazirmatn', Tahoma, sans-serif;
+    --teds-ink: #142843;
+    --teds-muted: #52627a;
+    --teds-border: #dbe3ee;
+    --teds-shadow: 0 2px 6px #102b4b08, 0 12px 30px #102b4b0b;
+  }
+
+  body {
+    background: #f3f6fa;
+    color: var(--teds-ink);
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, h4 { line-height: 1.4; overflow-wrap: anywhere; }
+  #main-content { min-width: 0; }
+  #main-content > *, #main-content :where(.grid, .flex) > * { min-width: 0; }
+  #main-content h2 { font-weight: 800; }
+  #main-content h3 { font-weight: 800; }
+  #main-content :where(p, label, button, a) { overflow-wrap: break-word; }
+
+  .teds-header { box-shadow: 0 5px 20px #0b2d5b12; }
+  .teds-identity-bar { font-size: .76rem; }
+  .teds-brand-row { padding-block: 1.15rem; }
+  .teds-brand-link h1 { font-size: clamp(1.05rem, 2vw, 1.45rem); }
+  .teds-brand-link p { font-size: .83rem; line-height: 1.55; }
+  .teds-official-emblem { border-radius: 14px; }
+  .teds-navigation { border-bottom: 1px solid var(--teds-border); }
+  .teds-nav-link { font-size: .9rem; padding-inline: 1rem; border-radius: 10px; }
+  .teds-header-login { font-size: .9rem; }
+  .teds-nav-button { font-size: .85rem; }
+
+  .teds-hero {
+    border-color: #d4af3770;
+    background: linear-gradient(125deg, #16447a 0%, #0b2d5b 54%, #071e3d 100%);
+    box-shadow: 0 14px 32px #0b2d5b24;
+  }
+  .teds-hero h2 { line-height: 1.24; }
+  .teds-brand-hero { background: linear-gradient(145deg, #ffffff15, #ffffff04); }
+  .teds-panel, .teds-strategy, .teds-workspace-nav,
+  #main-content :where(section, article, div).bg-white.border.shadow-sm {
+    border-radius: 20px;
+    box-shadow: var(--teds-shadow);
+  }
+  .teds-stat {
+    background: linear-gradient(155deg, #f7f9fc, #eef3f9);
+    border-right: 0;
+    border-inline-start: 3px solid var(--teds-gold);
+    padding: 1.1rem;
+  }
+  .teds-stat span { font-size: .88rem; }
+  .teds-workspace-nav { padding: clamp(1rem, 2vw, 1.5rem); }
+  .teds-shortcut { background: #f5f8fc; font-size: .86rem; border-radius: 12px; }
+  .teds-shortcut:hover { background: #e9f4f1; }
+
+  /* Do not resize icon-only controls, media controls, or canvas interactions. */
+  :where(.teds-primary-button, .teds-gold-button, .teds-header-login, .teds-hero-secondary, .teds-shortcut),
+  #main-content :where(button[type=submit], button.bg-\[\#0B2D5B\], button.bg-\[\#D4AF37\], button.bg-\[\#168578\]) {
+    min-height: 44px;
+    border-radius: 12px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    line-height: 1.45;
+    transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+  .teds-primary-button, #main-content button.bg-\[\#0B2D5B\] {
+    background-color: var(--teds-navy);
+    box-shadow: 0 3px 8px #0b2d5b20;
+  }
+  .teds-primary-button:hover:not(:disabled), #main-content button.bg-\[\#0B2D5B\]:hover:not(:disabled) {
+    background-color: #16447a;
+  }
+  .teds-gold-button, .teds-header-login { box-shadow: 0 3px 10px #071e3d20; }
+  .teds-gold-button:hover:not(:disabled), .teds-header-login:hover { background-color: #e6c761; }
+
+  #main-content :where(input:not([type]), input[type=text], input[type=search], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=time], select, textarea) {
+    min-height: 44px;
+    max-width: 100%;
+    border-radius: 10px;
+    font-family: var(--font-body);
+    line-height: 1.5;
+  }
+  #main-content :where(input, select, textarea):focus-visible {
+    outline: 2px solid #168578;
+    outline-offset: 2px;
+  }
+  #main-content :where(input, textarea)::placeholder { color: #64748b; opacity: 1; }
+  #main-content :where(input, select, textarea):disabled { cursor: not-allowed; }
+  #main-content table { border-collapse: separate; border-spacing: 0; }
+  #main-content :where(th, td) { vertical-align: middle; }
+  #main-content th { font-weight: 600; }
+  #main-content :where(.overflow-x-auto) { max-width: 100%; scrollbar-width: thin; }
+  #main-content [role=alert] { line-height: 1.65; }
+
+  .teds-auth-layout { align-content: start; }
+  .teds-auth-aside { background: linear-gradient(145deg, #071e3d 0%, #0b2d5b 68%, #16447a 100%); }
+  .teds-auth-card { box-shadow: var(--teds-shadow); }
+  .teds-auth-card h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
+  .teds-auth-card form label { font-size: .9rem; }
+  .teds-auth-card form input { min-height: 48px; }
+  .teds-auth-card form button[type=submit] { min-height: 50px; font-size: 1rem; }
+  .teds-auth-card form button[type=button] { min-height: 44px; }
+  .teds-auth-card form { display: grid; gap: .85rem; }
+  .teds-auth-card form > * { margin-top: 0; margin-bottom: 0; }
+  .teds-directory-panel { min-width: 0; }
+  .teds-directory-heading { flex-wrap: wrap; gap: .6rem; }
+  .teds-directory-panel form button[type=submit] { min-height: 48px; }
+
+  @media (max-width: 639px) {
+    #main-content { padding-inline: .875rem; padding-block: 1.25rem; }
+    #main-content h2 { font-size: clamp(1.35rem, 5vw, 1.8rem); }
+    #main-content .teds-hero h2 { font-size: clamp(2rem, 8vw, 2.6rem); }
+    .teds-hero { padding: 1.5rem; }
+    .teds-stat { padding: .85rem; }
+    .teds-panel, .teds-strategy, .teds-workspace-nav { border-radius: 16px; }
+    .teds-directory-panel { padding: 1rem; }
+    .teds-auth-card { padding: 1.25rem; }
+    .teds-header-actions { gap: .5rem; }
+    .teds-header-login { padding-inline: 1rem; }
+    #main-content :where(input:not([type]), input[type=text], input[type=search], input[type=password], input[type=email], input[type=tel], input[type=number], select, textarea) { font-size: 16px; }
+    .teds-registration-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.teds-primary-button, .teds-gold-button, .teds-header-login, .teds-hero-secondary, .teds-shortcut) {
+      transition: none;
+    }
+  }
+}
+
+.portal-cover.teds-hero {
+  background: linear-gradient(115deg, #204969, #102e4a 55%, #091f36);
+  border: 0;
+  border-block-end: 4px solid #c7a25b;
+}
+.portal-cover .teds-brand-hero {
+  border: 0;
+  border-inline-start: 1px solid #ead2a34d;
+  border-radius: 0;
+  background: transparent;
+}
+.portal-cover h2 { max-width: 16ch; }
+.portal-about { padding: clamp(1.25rem, 3vw, 2.75rem); background: #fbf8f1; border-inline-start: 4px solid #ac8444; }
+.portal-about h2 { color: #102e4a; font-size: clamp(1.35rem, 3vw, 2rem); }
+.portal-about p { max-width: 75ch; line-height: 2; color: #34465a; margin-block-start: .5rem; }
