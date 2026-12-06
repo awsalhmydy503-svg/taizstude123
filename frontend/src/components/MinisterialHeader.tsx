@@ -28,6 +28,11 @@ export default function MinisterialHeader(){
  const [user,setUser]=useState<StoredUser|null>(null),[menu,setMenu]=useState(false);
  const menuButton=useRef<HTMLButtonElement>(null);
  const [ready,setReady]=useState(false);
+ const [night,setNight]=useState(false),[largeText,setLargeText]=useState(false);
+ useEffect(()=>{try{setNight(localStorage.getItem('taiz_ui_theme')==='dark');setLargeText(localStorage.getItem('taiz_ui_text')==='large');}catch{/* Browser storage may be blocked. */}},[]);
+ useEffect(()=>{document.documentElement.dataset.tedsTheme=night?'dark':'light';document.documentElement.dataset.tedsText=largeText?'large':'normal';},[night,largeText]);
+ function changeTheme(){const next=!night;setNight(next);try{localStorage.setItem('taiz_ui_theme',next?'dark':'light');}catch{/* Preference remains active for this view. */}}
+ function changeText(){const next=!largeText;setLargeText(next);try{localStorage.setItem('taiz_ui_text',next?'large':'normal');}catch{/* Preference remains active for this view. */}}
  useEffect(()=>{
    const read=()=>{try{setUser(readStoredUser(localStorage.getItem('taiz_edu_user'),localStorage.getItem('taiz_edu_token')));}catch{setUser(null);}finally{setReady(true);}};
    read();setMenu(false);window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);
@@ -49,6 +54,8 @@ export default function MinisterialHeader(){
  <div className="min-w-0"><h1 className="text-sm sm:text-lg font-extrabold leading-tight">مكتب التربية والتعليم بمحافظة تعز</h1><p className="text-[11px] sm:text-xs text-blue-100 mt-1">الإدارة العامة للمنصة الإلكترونية</p></div>
  </Link>
  <div className="teds-header-actions flex items-center gap-2">
+ <button type="button" className="teds-display-button" aria-pressed={night} onClick={changeTheme} aria-label={night?"تفعيل الوضع النهاري":"تفعيل الوضع الليلي"} title={night?"الوضع النهاري":"الوضع الليلي"}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d={night?"M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2":"M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"}/>{night&&<circle cx="12" cy="12" r="4"/>}</svg></button>
+ <button type="button" className="teds-display-button" aria-pressed={largeText} onClick={changeText} aria-label={largeText?"حجم الخط العادي":"تكبير الخط"} title={largeText?"حجم الخط العادي":"تكبير الخط"}><span aria-hidden="true">ع{largeText?"−":"+"}</span></button>
  <img src="/images/taiz-digital-mark.svg" className="w-10 h-10 sm:w-12 sm:h-12" alt="علامة منصة رؤية تعز"/>
  {!ready?<span role="status" className="text-xs text-blue-100">جارٍ تحميل بيانات الحساب...</span>:user?<><LearningAlerts key={user.username} role={user.role_code}/><div className="hidden lg:block text-right max-w-40"><p className="text-xs truncate font-bold">{user.full_name_ar||user.username}</p><p className="text-[11px] text-[#F3D778]">{role?.name||'حساب مسجل'}</p></div><button type="button" onClick={logout} className="teds-nav-button">خروج</button></>:<Link href="/login" className="teds-header-login">الدخول الموحد</Link>}
  </div></div>
