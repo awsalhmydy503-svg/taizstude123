@@ -117,7 +117,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <WorkspaceNav title="خدمات البوابة العامة" items={[["/login","الدخول إلى الحساب"],["#schools-directory","دليل المدارس"],["#student-registration","طلب الالتحاق"],["#role-guide","دليل المستخدمين"],["#about","عن المنصة"]]}/>
+        <WorkspaceNav title="خدمات البوابة العامة" items={[["/login","الدخول إلى الحساب"],["/register","طلب حساب ومتابعته"],["#schools-directory","دليل المدارس"],["#student-registration","طلب الالتحاق"],["#role-guide","دليل المستخدمين"],["#about","عن المنصة"]]}/>
 
         <section id="about" aria-labelledby="about-title" className="portal-about">
           <span className="portal-section-kicker">رؤيتنا ورسالتنا</span><h2 id="about-title">عن المنصة</h2>
