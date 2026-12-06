@@ -45,7 +45,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/login", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health", "/actuator/prometheus").permitAll()
                 .requestMatchers(HttpMethod.GET, "/districts", "/schools", "/stats/public").permitAll()
-                .requestMatchers(HttpMethod.POST, "/enrollment-requests", "/account-registration/submit", "/account-registration/track").permitAll()
+                .requestMatchers(HttpMethod.POST, "/enrollment-requests", "/account-registration/submit", "/account-registration/track", "/account-activation/redeem").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
