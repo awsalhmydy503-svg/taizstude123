@@ -14,12 +14,9 @@ CREATE TABLE exams (
     created_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     reviewed_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
     approved_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin,
-    opens_at DATETIME(6),
-    closes_at DATETIME(6),
     published_at DATETIME(6),
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     
-    CONSTRAINT ck_official_exam_window CHECK ((opens_at IS NULL AND closes_at IS NULL) OR (opens_at IS NOT NULL AND closes_at IS NOT NULL AND closes_at > opens_at)),
     CONSTRAINT chk_exam_separation_of_duties CHECK (approved_by IS NULL OR approved_by <> created_by),
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
     FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
