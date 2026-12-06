@@ -38,7 +38,7 @@ async function run(){
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:3000/',{waitUntil:'domcontentloaded'});
-   await page.getByRole('heading',{name:/تعليم رقمي\s*لمستقبل أفضل/}).waitFor();
+   await page.getByRole('heading',{name:/رؤية تعز\s*للتعليم عن بُعد/}).waitFor();
    await page.locator('img[src="/images/official-emblem.jpg"]').first().waitFor();
    await page.waitForFunction(()=>Array.from(document.images).filter(i=>i.src.includes('official-emblem.jpg')||i.src.includes('taiz-digital-mark.svg')).every(i=>i.complete&&i.naturalWidth>0));
    await page.getByText(/\d+ مدرسة نشطة مطابقة/).waitFor();
@@ -58,7 +58,7 @@ async function run(){
    await page.screenshot({path:'preview-evidence/home-'+name+'.png',fullPage:true});
    await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).click();
    await page.waitForURL('**/login');
-   await page.getByRole('button',{name:/لدي حساب/}).click();
+   await page.getByRole('heading',{name:/تسجيل الدخول الموحد/}).waitFor();
    await page.locator('input[type="password"]').waitFor();
    const password=page.locator('input[autocomplete="current-password"]');
    await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).click();
