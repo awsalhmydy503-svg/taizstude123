@@ -135,6 +135,27 @@ public class AccountRosterController {
         }
         return Map.of("rows",result,"has_more",rows.size()>100);
     }
+    @GetMapping("/enrollment-matches")
+    @Transactional(readOnly=true)
+    public Map<String,Object> enrollmentMatches(@AuthenticationPrincipal TaizUserPrincipal p,@RequestParam UUID scopeId,
+        @RequestParam(defaultValue="0") int page){
+        requireScope(p,"student",scopeId);
+        if(page<0||page>10000)throw new IllegalArgumentException("صفحة غير صالحة");
+        var requests=db.queryForList("""
+            SELECT id,full_name_ar,requested_grade_code FROM enrollment_requests
+            WHERE tenant_id=? AND school_id=? AND request_status='pending'
+            ORDER BY created_at DESC,id LIMIT 101 OFFSET ?
+            """,p.tenantId(),scopeId,page*100);
+        var results=new ArrayList<Map<String,Object>>();
+        for(var request:requests.stream().limit(100).toList()){
+            var count=db.queryForObject("""
+                SELECT COUNT(*) FROM account_roster_entries
+                WHERE tenant_id=? AND scope_type='school' AND scope_id=? AND role_code='student' AND normalized_name=?
+                """,Long.class,p.tenantId(),scopeId,RosterWorkbook.normalize((String)request.get("full_name_ar")));
+            var row=new LinkedHashMap<>(request);row.put("name_matches",count);results.add(row);
+        }
+        return Map.of("rows",results,"has_more",requests.size()>100);
+    }
     public record Review(@NotNull UUID entryId,@NotBlank @Size(max=1000) String note,boolean identityVerified){}
     @PostMapping("/review")
     @Transactional
