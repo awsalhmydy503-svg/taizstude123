@@ -34,6 +34,7 @@ class AccountRegistrationFlowTest {
               JOIN tenants t ON t.id=s.tenant_id
             WHERE s.status='active' AND d.is_active AND t.is_active
               AND EXISTS(SELECT 1 FROM users u WHERE u.tenant_id=s.tenant_id)
+              AND EXISTS(SELECT 1 FROM class_sections cs JOIN academic_years ay ON ay.id=cs.academic_year_id AND ay.is_current AND ay.tenant_id=s.tenant_id JOIN grades g ON g.id=cs.grade_id AND g.tenant_id=s.tenant_id WHERE cs.school_id=s.id AND (s.education_stage='combined' OR s.education_stage=g.stage))
             LIMIT 1
             """).getFirst();
         UUID tenant=(UUID)school.get("tenant_id"),schoolId=(UUID)school.get("id"),district=(UUID)school.get("district_id");
@@ -83,6 +84,29 @@ class AccountRegistrationFlowTest {
         assertEquals(Set.of("request_status","reviewed_at"),tracked.keySet());
         assertThrows(IllegalArgumentException.class,()->tx.execute(s->controller.review(admin,"student",schoolId,new AccountRegistrationController.ReviewBatch(List.of(approved)))));
         assertEquals(usersBefore,db.queryForObject("SELECT COUNT(*) FROM users",Integer.class));
+        var encoder=new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4);
+        var activation=new AccountActivationController(db,roster,audit,limiter,encoder);
+        var section=(Map<?,?>)((List<?>)activation.sections(admin,schoolId).get("sections")).getFirst();
+        UUID sectionId=(UUID)section.get("id");String studentNumber="S-"+UUID.randomUUID();
+        var issue=new AccountActivationController.Issue(requestId,sectionId,studentNumber,true);
+        assertThrows(TenantAccessException.class,()->tx.execute(s->activation.issue(admin,"lecturer",schoolId,issue)));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(s->activation.issue(admin,"student",schoolId,new AccountActivationController.Issue(requestId,sectionId,studentNumber,false))));
+        var invitation=tx.execute(s->activation.issue(admin,"student",schoolId,issue));
+        String secret=(String)invitation.getBody().get("activation_code");
+        assertEquals("pending_verification",db.queryForObject("SELECT account_status FROM users WHERE username=?",String.class,username));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM students WHERE student_number=?",Integer.class,studentNumber));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM enrollments e JOIN students st ON st.id=e.student_id WHERE st.student_number=? AND e.status='approved' AND e.class_section_id=?",Integer.class,studentNumber,sectionId));
+        assertThrows(IllegalArgumentException.class,()->tx.execute(s->activation.issue(admin,"student",schoolId,issue)));
+        String password="Synthetic!Passphrase-123";
+        var invalid=tx.execute(s->activation.redeem(new AccountActivationController.Redeem("0".repeat(64),secret,password),http));
+        assertEquals(400,invalid.getStatusCode().value());
+        assertEquals("pending_verification",db.queryForObject("SELECT account_status FROM users WHERE username=?",String.class,username));
+        var redeem=new AccountActivationController.Redeem(code,secret,password);
+        assertEquals(200,tx.execute(s->activation.redeem(redeem,http)).getStatusCode().value());
+        assertEquals("active",db.queryForObject("SELECT account_status FROM users WHERE username=?",String.class,username));
+        assertTrue(encoder.matches(password,db.queryForObject("SELECT password_hash FROM users WHERE username=?",String.class,username)));
+        assertEquals(400,tx.execute(s->activation.redeem(redeem,http)).getStatusCode().value());
+        assertEquals(usersBefore+1,db.queryForObject("SELECT COUNT(*) FROM users",Integer.class));
         var cards=new EducationCardController(db,active);
         assertThrows(TenantAccessException.class,()->cards.card(admin));
         var learner=db.queryForList("""
