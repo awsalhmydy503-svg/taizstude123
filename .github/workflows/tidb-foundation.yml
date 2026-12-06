@@ -1,0 +1,23 @@
+name: TiDB foundation candidate verification
+on:
+  push:
+    branches: ['integration/taiz-tidb-config']
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pymysql==1.1.2
+      - name: Start disposable local TiDB
+        run: docker run -d --name taiz-tidb-fixture -p 127.0.0.1:14000:4000 pingcap/tidb:v8.5.3 --store=unistore --path=/tmp/tidb-test
+      - name: Verify foundational schema
+        run: python scripts/test-tidb-foundation.py
+      - name: Destroy disposable TiDB
+        if: always()
+        run: docker rm -f taiz-tidb-fixture || true
