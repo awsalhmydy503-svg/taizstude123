@@ -83,6 +83,23 @@ class AccountRegistrationFlowTest {
         assertEquals(Set.of("request_status","reviewed_at"),tracked.keySet());
         assertThrows(IllegalArgumentException.class,()->tx.execute(s->controller.review(admin,"student",schoolId,new AccountRegistrationController.ReviewBatch(List.of(approved)))));
         assertEquals(usersBefore,db.queryForObject("SELECT COUNT(*) FROM users",Integer.class));
+        var cards=new EducationCardController(db,active);
+        assertThrows(TenantAccessException.class,()->cards.card(admin));
+        var learner=db.queryForList("""
+            SELECT u.id,u.username,u.full_name_ar,u.tenant_id,u.district_id,u.school_id,st.student_number
+            FROM students st JOIN users u ON u.id=st.user_id AND u.school_id=st.school_id AND u.account_status='active'
+            JOIN schools sc ON sc.id=st.school_id AND sc.tenant_id=u.tenant_id AND sc.status='active'
+            JOIN enrollments e ON e.student_id=st.id AND e.school_id=sc.id AND e.status='approved'
+            JOIN academic_years ay ON ay.id=e.academic_year_id AND ay.tenant_id=sc.tenant_id AND ay.is_current
+            WHERE st.enrollment_status='active' LIMIT 1
+            """).getFirst();
+        var learnerPrincipal=new TaizUserPrincipal((UUID)learner.get("id"),(String)learner.get("username"),(String)learner.get("full_name_ar"),"student",
+            (UUID)learner.get("tenant_id"),(UUID)learner.get("district_id"),(UUID)learner.get("school_id"));
+        when(active.isActive(learnerPrincipal)).thenReturn(true);
+        var card=cards.card(learnerPrincipal).getBody();
+        assertEquals(true,card.get("available"));
+        assertEquals(learner.get("student_number"),card.get("education_number"));
+        assertEquals(learner.get("full_name_ar"),card.get("full_name_ar"));
         when(limiter.admitRegistration(anyString(),eq("submit"))).thenReturn(LoginRateLimiter.Decision.LIMITED);
         assertEquals(429,controller.submit(application,http).getStatusCode().value());
     }
