@@ -160,3 +160,34 @@ with connection:
         c.execute("SELECT JSON_UNQUOTE(JSON_EXTRACT(new_values,'$.status')),ip_address FROM audit_logs WHERE target_id=%s", (ticket,))
         assert c.fetchone() == ("assigned","::1")
         print("PASS: assessments and operations schema, exam approval and windows, support ticket history and audit JSON")
+
+        c.execute("SELECT id FROM students WHERE user_id=%s", (user,))
+        student = c.fetchone()[0]
+        c.execute("SELECT subject_id FROM exams WHERE id=%s", (exam,))
+        subject = c.fetchone()[0]
+        c.execute("INSERT INTO questions(subject_id,question_type,difficulty_level,created_by) VALUES(%s,'mcq',2,%s)", (subject,user))
+        c.execute("SELECT id FROM questions WHERE subject_id=%s", (subject,))
+        question = c.fetchone()[0]
+        c.execute("INSERT INTO question_versions(question_id,version_number,question_body_encrypted,correct_answer_hash,marks) VALUES(%s,1,'fixture','fixture',20)", (question,))
+        c.execute("SELECT id FROM question_versions WHERE question_id=%s", (question,))
+        version_id = c.fetchone()[0]
+        c.execute("INSERT INTO official_exam_items(exam_id,question_version_id,position) VALUES(%s,%s,1)", (exam,version_id))
+        rejects("INSERT INTO official_exam_items(exam_id,question_version_id,position) VALUES(%s,%s,1)", (exam,version_id))
+        c.execute("INSERT INTO exam_sessions(exam_id,student_id,school_id,deadline_at) VALUES(%s,%s,%s,'2026-12-10 09:30:00')", (exam,student,school))
+        c.execute("SELECT id FROM exam_sessions WHERE exam_id=%s AND student_id=%s", (exam,student))
+        attempt = c.fetchone()[0]
+        c.execute("INSERT INTO exam_answers(exam_session_id,question_version_id,answer_payload) VALUES(%s,%s,%s)", (attempt,version_id,'{"choice":1}'))
+        c.execute("INSERT INTO exam_grades(exam_session_id,student_id,school_id,final_score) VALUES(%s,%s,%s,20)", (attempt,student,school))
+        c.execute("SELECT final_score,is_published FROM exam_grades WHERE exam_session_id=%s", (attempt,))
+        assert c.fetchone() == (20, False)
+        c.execute("INSERT INTO supervisors(user_id,employee_code,specialty) VALUES(%s,'SUP1','توجيه')", (user,))
+        c.execute("SELECT id FROM supervisors WHERE employee_code='SUP1'")
+        supervisor = c.fetchone()[0]
+        c.execute("INSERT INTO supervisor_assignments(supervisor_id,school_id) VALUES(%s,%s)", (supervisor,school))
+        c.execute("INSERT INTO inspection_visits(supervisor_id,school_id,visit_type,scheduled_date,axes_scores) VALUES(%s,%s,'field','2026-12-10','{}')", (supervisor,school))
+        c.execute("SELECT id FROM inspection_visits WHERE supervisor_id=%s", (supervisor,))
+        visit = c.fetchone()[0]
+        c.execute("INSERT INTO inspection_followups(visit_id,state,action_taken,evidence_notes,submitted_by) VALUES(%s,'submitted','زيارة','محضر',%s)", (visit,user))
+        rejects("UPDATE inspection_followups SET state='verified' WHERE visit_id=%s", (visit,))
+        c.execute("UPDATE inspection_followups SET state='verified',reviewed_by=%s,reviewed_at=CURRENT_TIMESTAMP WHERE visit_id=%s", (user,visit))
+        print("PASS: versioned question, official item, answer, unpublished grade and supervised visit review")
