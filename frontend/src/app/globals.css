@@ -506,3 +506,40 @@ h1, h2, h3, h4 { font-weight: 800; }
     .teds-account-card { position: fixed; inset-inline: 1rem; top: 7rem; width: auto; max-width: 340px; margin-inline: auto; }
   }
 }
+
+
+@media screen {
+  .teds-service-entry { position: relative; min-width: 0; display: flex; }
+  .teds-service-entry .teds-service-tile { flex: 1; width: 100%; min-width: 0; padding-inline-end: 2.85rem; }
+  .teds-favorite-button { position: absolute; inset-inline-end: .25rem; inset-block-start: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 44px; color: #805c24; background: transparent; border-radius: 8px; }
+  .teds-favorite-button:hover,.teds-favorite-button[aria-pressed="true"] { color: #805c24; background: #f5ebd4; }
+  .teds-service-entry .teds-service-arrow { display: none; }
+  .teds-student-bag,.teds-achievement { padding: clamp(1.1rem,3vw,2rem); border-color: #dfd0b5; }
+  .teds-bag-heading { display: flex; gap: 1rem; justify-content: space-between; align-items: center; margin-block-end: 1.1rem; color: #805c24; }
+  .teds-bag-heading>svg { flex-shrink: 0; }
+  .teds-bag-heading h2,.teds-achievement-heading h2 { color: #0c2542; font-size: 1.5rem; }
+  .teds-bag-heading p,.teds-achievement-heading p { color: #52627a; font-size: .88rem; margin-block-start: .3rem; }
+  .teds-achievement-heading { margin-block-end: 1rem; }
+  .teds-bag-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: .7rem; }
+  .teds-bag-item { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-height: 110px; padding: .9rem; background: #fffdfa; border: 1px solid #e0d7c6; border-radius: 12px; color: #153957; }
+  .teds-bag-item:hover { background: #f8efdd; border-color: #b88b39; }
+  .teds-bag-item strong { font-size: .95rem; }
+  .teds-bag-item span { font-size: .8rem; color: #52627a; }
+  .teds-bag-item .teds-bag-index { color: #805c24; font-size: .75rem; font-weight: 800; border: 1px solid #dfd0b5; background: #f6eddc; padding: .2rem .45rem; border-radius: 6px; }
+  .teds-bag-item .teds-bag-arrow { color: #805c24; align-self: flex-end; margin-block-start: auto; font-size: 1.1rem; }
+  .teds-lite-button { display: inline-flex; gap: .25rem; align-items: center; padding-inline: .5rem; font-size: .75rem; }
+  html[data-teds-theme="dark"] :is(.teds-bag-heading h2,.teds-achievement-heading h2,.teds-bag-item strong) { color: #e2ebf7; }
+  html[data-teds-theme="dark"] :is(.teds-bag-heading p,.teds-achievement-heading p,.teds-bag-item span) { color: #c0cddd; }
+  html[data-teds-theme="dark"] :is(.teds-bag-item,.teds-bag-item .teds-bag-index) { background: #1d3048; color: #f1d692; border-color: #43566e; }
+  html[data-teds-theme="dark"] :is(.teds-bag-item:hover,.teds-favorite-button[aria-pressed="true"],.teds-favorite-button:hover) { background: #30435a; color: #f1d692; border-color: #c4a05b; }
+  html[data-teds-theme="dark"] .teds-favorite-button { color: #f1d692; }
+  html[data-teds-lite="on"] :is(.teds-header,.teds-panel,.teds-hero,.teds-service-hub,.teds-service-entry,.portal-gate,.portal-seal,.portal-about,.teds-account-card) { box-shadow: none !important; }
+  html[data-teds-lite="on"] :is(.teds-hero,.teds-auth-aside)::before,html[data-teds-lite="on"] .portal-cover::after { display: none; }
+  html[data-teds-lite="on"] :is(.teds-hero,.teds-auth-aside,.teds-header) { background-image: none; background-color: #0c2542; }
+  html[data-teds-lite="on"] :is(.teds-service-tile,.teds-bag-item,.portal-gate,.teds-primary-button,.teds-gold-button) { transition: none !important; animation: none !important; }
+  @media(max-width:639px) {
+    .teds-service-entry .teds-service-tile { padding-inline-end: 2.6rem; }
+    .teds-service-entry .teds-favorite-button { inset-block-start: .3rem; transform: none; }
+    .teds-bag-grid { grid-template-columns: minmax(0,1fr); }
+  }
+}
