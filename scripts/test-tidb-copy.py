@@ -1,0 +1,44 @@
+"""Exercise the transfer from both the deployed v25 schema and the latest schema."""
+import os
+from pathlib import Path
+import subprocess
+import runpy
+import sys
+
+import psycopg
+import pymysql
+
+assert os.environ.get("GITHUB_ACTIONS") == "true"
+migrations = {int(p.name[1:].split("__")[0]): p for p in
+              Path("backend/src/main/resources/db/migration").glob("V*__*.sql")}
+prepare = runpy.run_path("scripts/prepare-tidb-target.py")["prepare"]
+cmd = [sys.executable, "scripts/copy-postgres-to-tidb.py"]
+applied = 0
+for version in sorted({25, max(migrations)}):
+    with psycopg.connect(host="127.0.0.1",port=15432,dbname="postgres",user="postgres",sslmode="disable") as pg:
+        for n in sorted(n for n in migrations if applied < n <= version):
+            pg.execute(migrations[n].read_text())
+        assert pg.execute("SELECT count(*) FROM exam_grades").fetchone()[0] > 0
+    applied = version
+    target = f"taiz_copy_test_v{version}"
+    with pymysql.connect(host="127.0.0.1",port=14000,user="root",autocommit=True) as db:
+        with db.cursor() as cur:
+            cur.execute(f"CREATE DATABASE {target} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            cur.execute(f"USE {target}")
+            prepare(cur, target, apply=False)
+            cur.execute("SHOW TABLES")
+            assert not cur.fetchall(), "Preflight must not create tables"
+            prepare(cur, target, apply=True)
+            try:
+                prepare(cur, target, apply=True)
+            except ValueError as exc:
+                assert "no existing tables" in str(exc)
+            else:
+                raise AssertionError("Must refuse a nonempty schema")
+    env = dict(os.environ,PGHOST="127.0.0.1",PGPORT="15432",PGUSER="postgres",PGDATABASE="postgres",
+               TIDB_HOST="127.0.0.1",TIDB_PORT="14000",TIDB_USERNAME="root",DB_PASSWORD="",
+               TIDB_DATABASE=target,TAIZ_TEST_LOCAL_TIDB="true")
+    print(f"Verifying migration from PostgreSQL schema v{version}", flush=True)
+    subprocess.run(cmd,env=env,check=True)
+    retry = subprocess.run(cmd,env=env,capture_output=True,text=True)
+    assert retry.returncode and "Target must be empty" in retry.stderr
