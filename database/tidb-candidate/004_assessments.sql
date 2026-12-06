@@ -122,7 +122,7 @@ CREATE TABLE practice_questions (
  options JSON NOT NULL CHECK(JSON_TYPE(options)='ARRAY' AND JSON_LENGTH(options) BETWEEN 2 AND 4),
  correct_index INTEGER NOT NULL,
  CHECK(correct_index>=0 AND correct_index<JSON_LENGTH(options)),
- explanation TEXT NOT NULL DEFAULT ('') CHECK(char_length(explanation)<=1000),
+ explanation VARCHAR(1000) NOT NULL DEFAULT '',
  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE RESTRICT,
     FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT
