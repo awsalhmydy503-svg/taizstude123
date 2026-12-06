@@ -19,7 +19,7 @@ void main() {
       }
     }
     expect(mobileRoles['guardian']!.sections.map((s)=>s.endpoint),
-      ['/guardians/my-children']);
+      ['/guardians/my-children','/learning-alerts']);
     expect(mobileRoles['exam_committee']!.sections.map((s)=>s.endpoint),
       ['/official-exams']);
     expect(mobileRoles.containsKey('unknown'), isFalse);
@@ -45,7 +45,9 @@ void main() {
       expect(find.text('مرحباً، حساب اختبار'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       for (final section in entry.value.sections) {
-        expect(find.text(section.title), findsOneWidget);
+        final item = find.text(section.title);
+        await tester.scrollUntilVisible(item, 180, scrollable: find.byType(Scrollable).first);
+        expect(item, findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
