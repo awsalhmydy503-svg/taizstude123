@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 const glyphs: Record<string, string> = {
@@ -51,23 +51,28 @@ function iconFor(href:string){
 export default function WorkspaceNav({title,items}:{title:string;items:[string,string][]}){
   const pathname=usePathname();
   const [hash,setHash]=useState('');
+  const [query,setQuery]=useState('');
+  const searchId=useId();
+  const normalize=(value:string)=>value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase('ar').trim();
+  const visible=items.filter(([,label])=>normalize(label).includes(normalize(query)));
   useEffect(()=>{
     const sync=()=>setHash(window.location.hash);
     sync(); window.addEventListener('hashchange',sync);
     return()=>window.removeEventListener('hashchange',sync);
   },[pathname]);
   return <section className="teds-workspace-nav teds-service-hub" aria-label={title}>
-    <div className="teds-service-heading">
+    <div className="teds-service-heading teds-service-toolbar"><div>
       <span className="teds-service-eyebrow">مساحة العمل · الخدمات الرقمية</span>
       <h2>{title}</h2>
       <p>اختر الخدمة للانتقال مباشرة إلى قسمها.</p>
-    </div>
+    </div>{items.length>=5&&<div className="teds-service-search"><label htmlFor={searchId}>البحث في الخدمات</label><div className="teds-service-search-field"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id={searchId} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث باسم الخدمة"/>{query&&<button type="button" onClick={()=>setQuery('')} aria-label="مسح البحث">×</button>}</div><p aria-live="polite" className="teds-service-count">{visible.length} من {items.length} خدمات</p></div>}</div>
     <nav className="teds-service-grid" aria-label="اختصارات مساحة العمل">
-      {items.map(([href,label])=>{
+      {visible.map(([href,label])=>{
         const active=href.startsWith('#')?hash===href:pathname===href;
         const children=<><span className="teds-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={glyphs[iconFor(href)]}/></svg></span><span className="teds-service-label">{label}</span><span className="teds-service-arrow" aria-hidden="true">←</span></>;
         return href.startsWith('#')?<a className="teds-shortcut teds-service-tile" key={href} href={href} aria-current={active?'location':undefined}>{children}</a>:<Link className="teds-shortcut teds-service-tile" key={href} href={href} aria-current={active?'page':undefined}>{children}</Link>;
       })}
     </nav>
+    {visible.length===0&&<p className="teds-service-empty" role="status">لا توجد خدمة مطابقة. جرّب كلمة أخرى أو امسح البحث.</p>}
   </section>;
 }
