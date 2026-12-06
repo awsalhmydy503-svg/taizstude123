@@ -131,8 +131,8 @@ export default function HomePage() {
         </section>
 
         <section id="schools-directory" className="grid md:grid-cols-2 gap-6 scroll-mt-40">
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+            <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">دليل المديريات والمدارس المفعّلة</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
                 {directoryState === 'ready' ? 'متصل بالدليل' : 'البيانات غير متاحة بعد'}
@@ -187,8 +187,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+            <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">التسجيل الذاتي للطلاب</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
                 يُحال لاعتماد المدرسة
@@ -227,7 +227,7 @@ export default function HomePage() {
                   </option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="teds-registration-fields grid grid-cols-2 gap-3">
                 <select
                   aria-label="الصف الدراسي" required disabled={!chosenSchool}
                   value={gradeCode}
@@ -261,7 +261,7 @@ export default function HomePage() {
               <button
                 type="submit"
                 disabled={directoryState!=='ready'||submitting||!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)}
-                className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D] transition"
+                className="teds-primary-button w-full"
               >
                 {submitting ? 'جارٍ الإرسال...' : 'إرسال طلب التسجيل للمدرسة'}
               </button>
