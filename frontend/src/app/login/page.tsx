@@ -147,7 +147,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <Link href="/register" className="teds-view-control w-full">طلب حساب جديد / متابعة الاعتماد</Link>
+          <Link href="/register" className="teds-view-control w-full">طلب حساب جديد / متابعة الاعتماد</Link><Link href="/activate" className="teds-view-control w-full">تفعيل الحساب برمز المدرسة</Link>
           {demoEnabled && <div className="bg-slate-50 p-3.5 rounded-xl border space-y-2">
             <div className="text-xs font-extrabold text-[#0B2D5B]">تعبئة سريعة لحسابات جميع البوابات (كلمة المرور: TaizEdu@2026):</div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
