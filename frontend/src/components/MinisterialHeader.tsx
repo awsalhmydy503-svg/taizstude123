@@ -6,7 +6,7 @@ import LearningAlerts from '@/components/LearningAlerts';
 interface StoredUser{username:string;full_name_ar:string;role_code:string}
 const roles:Record<string,{name:string;links:[string,string][]}>={
  governorate_admin:{name:'الإدارة المركزية',links:[['/dashboard/central','مركز القيادة'],['/dashboard/exams','الاختبارات']]},
- central_ops:{name:'إدارة المنصة',links:[['/dashboard/central','مركز القيادة'],['/dashboard/exams','الاختبارات']]},
+ central_ops:{name:'إدارة المنصة',links:[['/dashboard/central','مركز القيادة']]},
  district_director:{name:'إدارة المديرية',links:[['/dashboard/central','مدارس المديرية']]},
  school_principal:{name:'إدارة المدرسة',links:[['/dashboard/school','مدرستي'],['/dashboard/exams','الاختبارات']]},
  lecturer:{name:'المعلم',links:[['/dashboard/studio','استوديو التعليم']]},
@@ -36,7 +36,7 @@ export default function MinisterialHeader(){
  function changeText(){const next=!largeText;setLargeText(next);try{localStorage.setItem('taiz_ui_text',next?'large':'normal');}catch{/* Preference remains active for this view. */}}
  useEffect(()=>{
    const read=()=>{try{setUser(readStoredUser(localStorage.getItem('taiz_edu_user'),localStorage.getItem('taiz_edu_token')));}catch{setUser(null);}finally{setReady(true);}};
-   read();setMenu(false);window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);
+   read();setMenu(false);window.addEventListener('storage',read);window.addEventListener('taiz-session-expired',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('taiz-session-expired',read);};
  },[pathname]);
  useEffect(()=>{
   if(!menu)return;

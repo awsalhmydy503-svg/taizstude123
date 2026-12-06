@@ -52,6 +52,16 @@ export async function apiResponse(path: string, options: RequestInit = {}): Prom
     throw new Error('تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت وحاول مجدداً.');
   }
   if(!res.ok){
+    // Only expire the session that actually made this request, not a newer login.
+    if(res.status===401 && token && path!=='/auth/login' && typeof window!=='undefined'){
+      try{
+        if(localStorage.getItem('taiz_edu_token')===token){
+          localStorage.removeItem('taiz_edu_token');localStorage.removeItem('taiz_edu_user');
+          window.dispatchEvent(new Event('taiz-session-expired'));
+        }
+      }catch{/* The API error is still shown if browser storage is unavailable. */}
+      throw new ApiError('انتهت جلسة الدخول. سجّل الدخول مجدداً قبل إعادة العملية.','SESSION_EXPIRED');
+    }
     if ([502, 503, 504].includes(res.status)) {
       throw new Error('خادم المنصة غير متاح مؤقتاً ('+res.status+'). حاول مجدداً لاحقاً.');
     }

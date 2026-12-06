@@ -6,9 +6,9 @@ const ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/lib/api.ts'), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
 
-function load(fetch, env = { NODE_ENV: 'production', NEXT_PUBLIC_API_BASE_URL: 'https://example.invalid/api/v1/' }, token = null) {
+function load(fetch, env = { NODE_ENV: 'production', NEXT_PUBLIC_API_BASE_URL: 'https://example.invalid/api/v1/' }, token = null, storage = null, browser = {}) {
   const exports = {};
-  new Function('exports', 'process', 'fetch', 'window', 'localStorage', outputText)(exports, { env }, fetch, {}, { getItem: () => token });
+  new Function('exports', 'process', 'fetch', 'window', 'localStorage', outputText)(exports, { env }, fetch, browser, storage || { getItem: () => token });
   return exports;
 }
 
@@ -57,4 +57,20 @@ test('cancellation and application errors are preserved', async () => {
   await assert.rejects(load(async () => { throw abort; }).apiFetch('/schools'), error => error === abort);
   await assert.rejects(load(async () => Response.json({ message_ar: 'غير مصرح' }, { status: 403 })).apiFetch('/schools'), /غير مصرح/);
   await assert.rejects(load(async () => new Response('', { status: 413 })).apiFetch('/upload'), /حجم الملف/);
+});
+
+test('expired authenticated request clears only the matching session; no retry', async () => {
+  const store=new Map([['taiz_edu_token','old'],['taiz_edu_user','{}']]);let events=0,calls=0;
+  const api=load(async()=>{calls++;return new Response('',{status:401});},undefined,null,{getItem:k=>store.get(k),removeItem:k=>store.delete(k)},{dispatchEvent:()=>events++});
+  await assert.rejects(api.apiFetch('/homework',{method:'POST'}),e=>e.code==='SESSION_EXPIRED');
+  assert.equal(store.has('taiz_edu_token'),false);assert.equal(events,1);assert.equal(calls,1);
+});
+test('late 401 never clears a newer login; 403 is not session expiry', async () => {
+  const store=new Map([['taiz_edu_token','old'],['taiz_edu_user','{}']]);
+  const storage={getItem:k=>store.get(k),removeItem:k=>store.delete(k)};
+  const api=load(async()=>{store.set('taiz_edu_token','new');return new Response('',{status:401});},undefined,null,storage,{dispatchEvent:()=>assert.fail('unexpected expiry')});
+  await assert.rejects(api.apiFetch('/homework'),e=>e.code==='SESSION_EXPIRED');
+  assert.equal(store.get('taiz_edu_token'),'new');
+  const denied=load(async()=>new Response('',{status:403}),undefined,null,storage);
+  await assert.rejects(denied.apiFetch('/homework'));assert.equal(store.get('taiz_edu_token'),'new');
 });
