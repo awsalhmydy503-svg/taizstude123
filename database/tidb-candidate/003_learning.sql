@@ -57,7 +57,7 @@ CREATE TABLE live_sessions (
  CONSTRAINT ck_session_timetable_date CHECK ((timetable_slot_id IS NULL) = (lesson_date IS NULL)),
  UNIQUE(timetable_slot_id,lesson_date),
     FOREIGN KEY (classroom_id) REFERENCES virtual_classrooms(id) ON DELETE CASCADE,
-    FOREIGN KEY (timetable_slot_id) REFERENCES timetable_slots(id) ON DELETE RESTRICT
+    FOREIGN KEY (timetable_slot_id) REFERENCES timetable_slots(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE session_participants (
