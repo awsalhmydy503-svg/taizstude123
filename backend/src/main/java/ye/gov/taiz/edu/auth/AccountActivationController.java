@@ -119,6 +119,32 @@ public class AccountActivationController {
         audit.log(p.userId(),p.tenantId(),scopeId,"ACCOUNT_INVITATION_ISSUED","users",userId,"{}",null);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("activation_code",secret,"message_ar","تم إصدار رمز خاص لمدة 24 ساعة؛ سلّمه حضورياً لصاحب الطلب بعد التحقق"));
     }
+    public record Reissue(@NotNull UUID requestId,boolean verified){}
+    @PostMapping("/reissue")
+    @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    @Transactional
+    public ResponseEntity<Map<String,Object>> reissue(@AuthenticationPrincipal TaizUserPrincipal p,@RequestParam String role,@RequestParam UUID scopeId,@Valid @RequestBody Reissue request){
+        schoolScope(p,role,scopeId);
+        if(!request.verified())throw new IllegalArgumentException("تحقق حضورياً من هوية صاحب الطلب مجدداً");
+        var rows=db.queryForList("""
+            SELECT i.id,i.user_id FROM account_activation_invites i
+            JOIN account_registration_requests a ON a.id=i.request_id AND a.request_status='approved'
+            JOIN users u ON u.id=i.user_id AND u.tenant_id=a.tenant_id AND u.school_id=a.scope_id AND u.username=a.username
+            WHERE a.id=? AND a.tenant_id=? AND a.scope_type='school' AND a.scope_id=? AND a.role_code=?
+              AND i.consumed_at IS NULL AND i.expires_at<=NOW() AND u.account_status='pending_verification'
+              AND NOT u.mfa_enabled AND u.mfa_secret_encrypted IS NULL
+              AND EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id
+                 AND r.code=a.role_code AND ur.scope_type='self' AND ur.scope_id=u.id AND ur.valid_from<=NOW() AND (ur.valid_until IS NULL OR ur.valid_until>NOW()))
+              AND NOT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.code<>a.role_code)
+            FOR UPDATE OF i,u
+            """,request.requestId(),p.tenantId(),scopeId,role);
+        if(rows.size()!=1)throw new IllegalArgumentException("لا يوجد رمز منتهٍ قابل للتجديد في هذا النطاق");
+        var row=rows.getFirst();String secret=token();
+        db.update("UPDATE account_activation_invites SET token_hash=?,issued_by=?,issued_at=NOW(),expires_at=NOW()+INTERVAL '24 hours' WHERE id=?",
+            AccountRegistrationController.digest(secret),p.userId(),row.get("id"));
+        audit.log(p.userId(),p.tenantId(),scopeId,"ACCOUNT_INVITATION_REISSUED","users",(UUID)row.get("user_id"),"{}",null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("activation_code",secret,"message_ar","تم تجديد الرمز لمدة 24 ساعة وإلغاء الرمز السابق"));
+    }
     @PostMapping("/redeem")
     @Transactional
     public ResponseEntity<Map<String,Object>> redeem(@Valid @RequestBody Redeem request,HttpServletRequest http){
