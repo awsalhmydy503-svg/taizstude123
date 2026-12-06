@@ -67,7 +67,7 @@ export default function MinisterialHeader(){
  <Link href="/" aria-current={pathname==='/'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">الرئيسية</Link>
  <Link href="/#about" onClick={()=>setMenu(false)} className="teds-nav-link">عن المنصة</Link>
  {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">{label}</Link>)}
- {ready&&!user&&<><Link href="/#role-guide" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المستخدمين</Link><Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس</Link><Link href="/#student-registration" onClick={()=>setMenu(false)} className="teds-nav-link">الالتحاق</Link><Link href="/#portal-help" onClick={()=>setMenu(false)} className="teds-nav-link">المساعدة</Link></>}
+ {ready&&!user&&<><Link href="/register" prefetch={false} onClick={()=>setMenu(false)} className="teds-nav-link">طلب حساب</Link><Link href="/#role-guide" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المستخدمين</Link><Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس</Link><Link href="/#student-registration" onClick={()=>setMenu(false)} className="teds-nav-link">الالتحاق</Link><Link href="/#portal-help" onClick={()=>setMenu(false)} className="teds-nav-link">المساعدة</Link></>}
  </nav><span className="teds-role-label text-xs text-slate-600">{user?role?.name:ready?'المنظومة التعليمية الرقمية':''}</span>
  </div></div></header>;
 }
