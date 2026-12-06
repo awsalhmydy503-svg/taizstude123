@@ -13,7 +13,7 @@
       "envVars": [
         {
           "key": "NEXT_PUBLIC_API_BASE_URL",
-          "sync": false
+          "value": "https://taiz-education-v2-api-preview.onrender.com/api/v1"
         }
       ]
     },
