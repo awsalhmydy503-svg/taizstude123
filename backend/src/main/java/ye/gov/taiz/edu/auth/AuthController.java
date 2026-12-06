@@ -46,6 +46,22 @@ public class AuthController {
     private boolean isolatedDemo;
     @Value("${TAIZ_DEMO_PUBLIC_PHONE_LOGIN:false}")
     private boolean publicDemoPhoneLogin;
+    @Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+
+    private static UUID uuidValue(Object value) {
+        if (value == null) return null;
+        return value instanceof UUID id ? id : UUID.fromString(value.toString());
+    }
+
+    private static boolean mfaValue(Object value) {
+        if (value instanceof Boolean flag) return flag;
+        if (value instanceof Number n) {
+            if (n.intValue() == 0) return false;
+            if (n.intValue() == 1) return true;
+        }
+        throw new IllegalStateException("Invalid MFA flag");
+    }
 
     public AuthController(PasswordEncoder passwordEncoder,
                           JwtTokenProvider jwtTokenProvider,
@@ -84,6 +100,13 @@ public class AuthController {
         }
         boolean phoneAlias = isolatedDemo && !demoPhone.isBlank() && !demoPhonePasswordHash.isBlank()
                 && demoPhone.equals(req.username().trim());
+        // The PostgreSQL-only public demo exception is not enabled on TiDB.
+        if (tidb && phoneAlias) {
+            passwordEncoder.matches(req.password(), dummyPasswordHash);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
+        }
+        String requestedRole = req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim();
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +
@@ -92,14 +115,15 @@ public class AuthController {
                      "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
                      "WHERE u.username = :username AND " +
                      (phoneAlias ? "current_database()='taiz_education_isolated_demo_db' AND ten.code='TAIZ-DEMO' AND " : "") + ActiveRoleService.VALID_SCOPE +
-                     " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)" +
+                     (tidb ? (requestedRole == null ? "" : " AND r.code = :requestedRole")
+                           : " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)") +
                      " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
+        var query = entityManager.createNativeQuery(sql)
+                .setParameter("username", phoneAlias ? "demo.taiz" : req.username().trim());
+        if (!tidb || requestedRole != null) query.setParameter("requestedRole", requestedRole);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = entityManager.createNativeQuery(sql)
-                .setParameter("username", phoneAlias ? "demo.taiz" : req.username().trim())
-                .setParameter("requestedRole", req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim())
-                .getResultList();
+        List<Object[]> rows = query.getResultList();
 
         if (rows.isEmpty()) {
             passwordEncoder.matches(req.password(), dummyPasswordHash);
@@ -110,15 +134,15 @@ public class AuthController {
         }
 
         Object[] row = rows.get(0);
-        UUID userId = (UUID) row[0];
+        UUID userId = uuidValue(row[0]);
         String username = (String) row[1];
         String fullNameAr = (String) row[2];
         String passwordHash = phoneAlias ? demoPhonePasswordHash : (String) row[3];
-        boolean mfaEnabled = (Boolean) row[4];
+        boolean mfaEnabled = mfaValue(row[4]);
         String accountStatus = (String) row[5];
-        UUID tenantId = (UUID) row[6];
-        UUID districtId = (UUID) row[7];
-        UUID schoolId = (UUID) row[8];
+        UUID tenantId = uuidValue(row[6]);
+        UUID districtId = uuidValue(row[7]);
+        UUID schoolId = uuidValue(row[8]);
         String roleCode = (String) row[9];
 
         if (!passwordEncoder.matches(req.password(), passwordHash)) {
