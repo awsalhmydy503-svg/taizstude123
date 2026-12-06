@@ -104,7 +104,7 @@ public class AccountRegistrationController {
         String type=rosters.requireScope(p,role,scopeId);
         if(page<0||page>10000||!Set.of("pending","approved","returned_for_correction","rejected").contains(status))throw new IllegalArgumentException("تصفية غير صالحة");
         var rows=db.queryForList("""
-            SELECT a.id,a.username,a.full_name_ar,a.created_at,a.request_status,a.reviewed_at, EXISTS(SELECT 1 FROM account_activation_invites i WHERE i.request_id=a.id) AS invitation_issued,
+            SELECT a.id,a.username,a.full_name_ar,a.created_at,a.request_status,a.reviewed_at, EXISTS(SELECT 1 FROM account_activation_invites i WHERE i.request_id=a.id) AS invitation_issued, EXISTS(SELECT 1 FROM account_activation_invites i JOIN users u ON u.id=i.user_id WHERE i.request_id=a.id AND i.consumed_at IS NULL AND i.expires_at<=NOW() AND u.account_status='pending_verification') AS invitation_expired,
               CASE WHEN e.id IS NULL THEN 'unlinked'
                 WHEN e.normalized_name<>a.normalized_name THEN 'name_conflict'
                 WHEN EXISTS(SELECT 1 FROM account_registration_requests x WHERE x.reviewed_roster_id=e.id AND x.id<>a.id)
