@@ -251,3 +251,49 @@ h1, h2, h3, h4 { font-weight: 800; }
 .portal-about { padding: clamp(1.25rem, 3vw, 2.75rem); background: #fbf8f1; border-inline-start: 4px solid #ac8444; }
 .portal-about h2 { color: #102e4a; font-size: clamp(1.35rem, 3vw, 2rem); }
 .portal-about p { max-width: 75ch; line-height: 2; color: #34465a; margin-block-start: .5rem; }
+
+
+/* Royal institutional identity: understated geometric ornament, clear action hierarchy. */
+@media screen {
+  :root { --teds-royal: #0c2542; --teds-brass: #b88b39; --teds-ivory: #fbf8f0; }
+  .teds-header { background: linear-gradient(120deg,#173c5d,#0c2542 70%); border-bottom: 3px solid #c4a05b; }
+  .teds-identity-bar { background: #091b30; }
+  .teds-navigation { background: #fffdfa; }
+  .teds-nav-link:hover,.teds-nav-link[aria-current=page] { background: #f4eddf; border-color: #dfcaa3; }
+  .teds-header-login,.teds-gold-button { background: linear-gradient(135deg,#f1d692,#c9a253); border: 1px solid #e8d09f; color: #102743; }
+  .teds-header-login:hover,.teds-gold-button:hover:not(:disabled) { background: #f1d692; }
+  .teds-primary-button { border: 1px solid #254b6e; background: linear-gradient(135deg,#204d72,#0c2542); }
+  .teds-hero,.teds-auth-aside { isolation: isolate; position: relative; overflow: hidden; }
+  .teds-hero::before,.teds-auth-aside::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 2 51 29 78 40 51 51 40 78 29 51 2 40 29 29Z M0 0 40 40 80 0 M0 80 40 40 80 80' fill='none' stroke='%23e5ca89' stroke-width='0.65'/%3E%3C/svg%3E");
+    opacity: .09;
+  }
+  .portal-cover.teds-hero { border: 1px solid #c7a25b; border-block-end-width: 4px; }
+  .portal-about { border-radius: 16px; border-block: 1px solid #e8dcc4; }
+  .teds-panel { border-color: #d9e1eb; }
+  .teds-service-hub { display: block; padding: clamp(1rem,2.4vw,1.75rem); border: 1px solid #d9c6a1; border-inline-start: 4px solid #b88b39; background: linear-gradient(135deg,#fffdfa,#fff 65%); }
+  .teds-service-heading { margin-block-end: 1rem; }
+  .teds-service-heading h2 { font-size: clamp(1.25rem,2.4vw,1.65rem); color: #0c2542; margin-block: .2rem; }
+  .teds-service-heading p { color: #52627a; font-size: .86rem; }
+  .teds-service-eyebrow { font-size: .72rem; font-weight: 800; color: #805c24; }
+  .teds-service-hub .teds-service-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: .65rem; }
+  .teds-service-hub .teds-service-tile {
+    display: grid; grid-template-columns: 2.5rem minmax(0,1fr) auto; align-items: center; gap: .6rem;
+    padding: .65rem; min-height: 68px; background: #fff; color: #0c2542; border: 1px solid #dce4ef;
+    border-radius: 13px; box-shadow: 0 2px 6px #0c254209;
+  }
+  .teds-service-hub .teds-service-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 10px; background: #edf2f8; color: #204d72; }
+  .teds-service-hub .teds-service-label { min-width: 0; overflow-wrap: anywhere; font-size: .85rem; }
+  .teds-service-hub .teds-service-arrow { color: #805c24; font-size: 1.05rem; }
+  .teds-service-hub .teds-service-tile:hover,.teds-service-hub .teds-service-tile[aria-current] { background: #fbf4e4; border-color: #b88b39; }
+  .teds-service-hub .teds-service-tile[aria-current] .teds-service-icon { background: #0c2542; color: #f1d692; }
+  #main-content :target { scroll-margin-block-start: 1.25rem; }
+  #main-content :is(section,div):target:not(#main-content) { outline: 2px solid #b88b39; outline-offset: 4px; }
+  @media(max-width: 639px) {
+    .teds-service-hub .teds-service-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .teds-service-hub .teds-service-tile { grid-template-columns: 1fr; gap: .4rem; justify-items: start; }
+    .teds-service-hub .teds-service-arrow { display: none; }
+  }
+  @media(max-width: 340px) { .teds-service-hub .teds-service-grid { grid-template-columns: 1fr; } }
+}
