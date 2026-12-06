@@ -124,6 +124,7 @@ export default function LoginPage() {
       <main id="main-content" className="flex-1 teds-auth-shell">
         <aside className="hidden lg:flex flex-col justify-center gap-6 bg-[#0B2D5B] text-white rounded-r-3xl border-y border-r border-[#D4AF37] p-12"><img src="/images/taiz-digital-mark.svg" alt="علامة المنصة" className="w-32 h-32"/><h2 className="text-4xl font-extrabold leading-tight">مدرستك الرقمية<br/><span className="text-[#F3D778]">أينما كنت</span></h2><p className="text-blue-100 leading-8">بوابة موحدة تربط الطالب والمعلم والأسرة وإدارة المدرسة في منظومة تعليمية واحدة.</p><p className="text-sm text-[#F3D778]">معاً .. نبني جيلاً متعلماً ومبدعاً</p></aside>
         <div className="w-full bg-white rounded-3xl lg:rounded-r-none border border-slate-200 p-6 md:p-10 shadow-lg space-y-5">
+          <div className="flex flex-wrap gap-2"><a href="/register" className="teds-view-control">طلب حساب من الكشف المرجعي / متابعة</a><a href="/activate" className="teds-view-control">تفعيل الحساب برمز المدرسة</a></div>
           {register ? <FirstRegistration onLogin={phone=>{if(phone)setUsername(phone);setRegister(false);}}/> : <>
           <button className="underline" onClick={()=>setRegister(true)}>التسجيل لأول مرة</button>
           <div className="text-center space-y-2">

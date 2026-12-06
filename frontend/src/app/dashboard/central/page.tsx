@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import AccountRoster from '@/components/AccountRoster';
 import LearningReports from '@/components/LearningReports';
 import OfficeAdmissions from '@/components/OfficeAdmissions';
 import AccountReadiness from '@/components/AccountReadiness';
@@ -86,7 +87,7 @@ export default function CentralDashboardPage(){
   const metrics:[string,number][]=[['المديريات في نطاقك',data?.districts.length||0],['المدارس المسجلة',schools.length],['المنصات المهيأة',schools.filter(s=>s.platform_provisioned).length],['مدارس بانتظار الاعتماد',schools.filter(s=>s.status==='pending').length],['حسابات الطلاب النشطة',sum('student_accounts')],['حسابات المعلمين النشطة',sum('teacher_accounts')],['مساحات الاستوديو',sum('studios')],['الكتب الرقمية',sum('books')]];
   return <div className="flex-1 flex flex-col"><MinisterialHeader/>
     <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#workspace-overview","نظرة عامة"],["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#account-rosters","الكشوفات ومطابقة الحسابات"],["#workspace-overview","نظرة عامة"],["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
       <div className="teds-hero !grid-cols-1">
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
@@ -129,6 +130,7 @@ export default function CentralDashboardPage(){
 
         <div id="office-admissions"><OfficeAdmissions/></div>
         <div id="account-readiness"><AccountReadiness /></div>
+        <AccountRoster />
         <LearningReports />
         <InspectionFollowups mode="read"/>
         <OfficialExamAdmin />

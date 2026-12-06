@@ -1,0 +1,61 @@
+name: Roster verification (isolated)
+on:
+  push:
+    branches: ['integration/taiz-preview-roster-v3']
+    paths:
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/*Roster*.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/AccountRegistrationController.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/AccountActivationController.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/EducationCardController.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/auth/LoginRateLimiter.java'
+      - 'backend/src/main/java/ye/gov/taiz/edu/security/SecurityConfig.java'
+      - 'backend/src/test/java/ye/gov/taiz/edu/auth/AccountRosterTest.java'
+      - 'backend/src/test/java/ye/gov/taiz/edu/auth/AccountRegistrationFlowTest.java'
+      - 'backend/src/main/resources/db/migration/**'
+      - 'backend/pom.xml'
+      - 'frontend/src/components/AccountRoster.tsx'
+      - 'frontend/src/components/AccountApplications.tsx'
+      - 'frontend/src/components/EducationCard.tsx'
+      - 'frontend/src/app/dashboard/student/**'
+      - 'frontend/src/app/dashboard/studio/**'
+      - 'frontend/src/app/register/**'
+      - 'frontend/src/app/activate/**'
+      - 'frontend/src/app/login/**'
+      - 'frontend/src/app/page.tsx'
+      - 'frontend/src/components/MinisterialHeader.tsx'
+      - '.github/workflows/roster-verification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: roster-verification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - name: Test Excel validation, authorization and PostgreSQL registration flow
+        working-directory: backend
+        run: mvn -B -Dtest=AccountRosterTest,AccountRegistrationFlowTest test
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Compile isolated web bundle
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://example.invalid/api/v1
+        run: npm run build
