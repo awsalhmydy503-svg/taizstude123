@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'mobile_roles.dart';
+import 'public_directory.dart';
 
 class PublicPortal extends StatelessWidget {
   final VoidCallback onLogin;
@@ -7,6 +8,10 @@ class PublicPortal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const api = String.fromEnvironment('TAIZ_API_BASE');
+    final server = Uri.tryParse(api);
+    final connected = server != null && server.scheme == 'https' && server.host.isNotEmpty &&
+      server.userInfo.isEmpty && !server.hasQuery && !server.hasFragment;
     final theme = Theme.of(context);
     final roles = [
       const MobileRole('الطالب', Icons.school_outlined, []),
@@ -34,6 +39,10 @@ class PublicPortal extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton.icon(onPressed: onLogin, icon: const Icon(Icons.login_rounded),
             label: const Text('الدخول إلى حسابي')),
+          if (connected)
+            OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => const PublicDirectory(apiBase: api))),
+              icon: const Icon(Icons.search_rounded), label: const Text('ابحث عن مدرستك')),
           const SizedBox(height: 24),
           Text('دليل البوابات', style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
