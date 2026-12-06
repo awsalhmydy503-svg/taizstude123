@@ -18,6 +18,16 @@ jobs:
         run: docker run -d --name taiz-tidb-fixture -p 127.0.0.1:14000:4000 pingcap/tidb:v8.5.3 --store=unistore --path=/tmp/tidb-test
       - name: Verify foundational schema
         run: python scripts/test-tidb-foundation.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test backend against the local TiDB fixture
+        working-directory: backend
+        env:
+          TAIZ_TEST_LOCAL_TIDB: 'true'
+        run: mvn -B test
       - name: Destroy disposable TiDB
         if: always()
         run: docker rm -f taiz-tidb-fixture || true
