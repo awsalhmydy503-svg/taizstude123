@@ -74,7 +74,7 @@ public class AccountRegistrationController {
     public ResponseEntity<Map<String,Object>> submit(@Valid @RequestBody Application a,HttpServletRequest req){
         var blocked=limited(req,"submit");if(blocked!=null)return blocked;
         String username=a.username().strip(),name=a.fullNameAr().strip(),normalized=RosterWorkbook.normalize(name);
-        if(username.isBlank()||username.chars().anyMatch(c->Character.isWhitespace(c)||Character.isISOControl(c))
+        if(username.isBlank()||username.length()>100||username.chars().anyMatch(c->Character.isWhitespace(c)||Character.isISOControl(c))
             ||name.chars().anyMatch(Character::isISOControl)||normalized.isBlank()||normalized.length()>250)
             throw new IllegalArgumentException("تحقق من الاسم واسم المستخدم");
         Scope target=scope(a);
@@ -104,7 +104,7 @@ public class AccountRegistrationController {
         String type=rosters.requireScope(p,role,scopeId);
         if(page<0||page>10000||!Set.of("pending","approved","returned_for_correction","rejected").contains(status))throw new IllegalArgumentException("تصفية غير صالحة");
         var rows=db.queryForList("""
-            SELECT a.id,a.username,a.full_name_ar,a.created_at,a.request_status,a.reviewed_at,
+            SELECT a.id,a.username,a.full_name_ar,a.created_at,a.request_status,a.reviewed_at, EXISTS(SELECT 1 FROM account_activation_invites i WHERE i.request_id=a.id) AS invitation_issued,
               CASE WHEN e.id IS NULL THEN 'unlinked'
                 WHEN e.normalized_name<>a.normalized_name THEN 'name_conflict'
                 WHEN EXISTS(SELECT 1 FROM account_registration_requests x WHERE x.reviewed_roster_id=e.id AND x.id<>a.id)
@@ -114,7 +114,7 @@ public class AccountRegistrationController {
             WHERE a.tenant_id=? AND a.scope_type=? AND a.scope_id=? AND a.role_code=? AND a.request_status=?
             ORDER BY a.created_at DESC,a.id LIMIT 101 OFFSET ?
             """,p.tenantId(),type,scopeId,role,status,page*100);
-        return Map.of("rows",rows.stream().limit(100).toList(),"has_more",rows.size()>100);
+        return Map.of("rows",rows.stream().limit(100).toList(),"has_more",rows.size()>100,"can_issue","school_principal".equals(p.roleCode())&&Set.of("student","guardian").contains(role));
     }
     @PostMapping("/review")
     @PreAuthorize(ADMIN)
