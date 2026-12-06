@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'mobile_guardian.dart';
 
 class RoleSection {
   final String title, endpoint;
@@ -122,7 +123,9 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'الخدمات'),
         ]),
-      body: _tab == 0 ? home : _RoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
+      body: _tab == 0 ? home : widget.role == 'guardian'
+        ? MobileGuardian(apiBase: widget.apiBase, token: widget.token)
+        : _RoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
     );
   }
 }
