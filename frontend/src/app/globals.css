@@ -297,3 +297,78 @@ h1, h2, h3, h4 { font-weight: 800; }
   }
   @media(max-width: 340px) { .teds-service-hub .teds-service-grid { grid-template-columns: 1fr; } }
 }
+
+
+/* Refined institutional presentation — local artwork, no external requests. */
+@media screen {
+  body { background: radial-gradient(ellipse at 85% 0%,#f5efe3 0,transparent 28rem),#f4f6f9; }
+  .teds-brand-row { min-height: 6rem; }
+  .teds-header { box-shadow: 0 7px 24px #091b3021; }
+  .teds-official-emblem { box-shadow: 0 0 0 3px #d3b57930; border-color: #d5bb82; }
+  .teds-navigation { border-bottom: 1px solid #e7dcc9; }
+  .teds-nav-link { border-radius: 8px; }
+  .teds-role-label { font-weight: 700; }
+  .portal-home { padding-block-start: clamp(1rem,3vw,2.5rem); }
+  .portal-cover.teds-hero {
+    min-height: 330px; padding: clamp(1.65rem,4.8vw,4.25rem);
+    border-radius: 22px; border-color: #bca068;
+    background: radial-gradient(ellipse at 10% 20%,#35567580,transparent 60%),linear-gradient(115deg,#153957,#0c2542 58%,#081a30);
+    box-shadow: 0 18px 45px #0b244226;
+  }
+  .portal-cover.teds-hero::after {
+    content: ""; position: absolute; inset: 9px; border: 1px solid #e5c88a40; border-radius: 15px; pointer-events: none;
+  }
+  .portal-cover .teds-brand-hero { position: relative; padding: 1.5rem .75rem; gap: .8rem; }
+  .portal-hero-kicker { display: flex; align-items: center; gap: .7rem; font-size: .85rem; font-weight: 700; color: #f1d692; }
+  .portal-diamond { display: inline-block; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #f1d692; flex: 0 0 auto; }
+  .portal-cover h2 { font-size: clamp(2.3rem,4.8vw,4rem); letter-spacing: -.025em; line-height: 1.27; }
+  .portal-cover .teds-gold-button,.portal-cover .teds-hero-secondary { min-height: 52px; padding-inline: 1.35rem; }
+  .portal-seal { position: relative; display: grid; place-items: center; width: min(100%,255px); aspect-ratio: 1; margin-inline: auto; border: 1px solid #d5b47280; border-radius: 50%; box-shadow: inset 0 0 0 9px #d5b4720d; }
+  .portal-seal::before,.portal-seal::after { content: ""; position: absolute; inset: 12%; border: 1px solid #d5b47266; border-radius: 16%; transform: rotate(45deg); pointer-events: none; }
+  .portal-seal::after { transform: rotate(0deg); }
+  .portal-seal-inner { display: grid; place-items: center; position: absolute; inset: 18%; border: 1px solid #d5b4728c; border-radius: 50%; background: radial-gradient(circle,#244d6c,#0c2542); box-shadow: 0 8px 30px #081a3066; }
+  .portal-seal-inner img { position: relative; z-index: 1; max-width: 78%; }
+  .portal-seal-caption { color: #fff; font-size: .9rem; font-weight: 700; text-align: center; }
+  .portal-section-kicker { display: inline-block; font-size: .76rem; font-weight: 800; color: #805c24; margin-block-end: .25rem; }
+  .portal-section-title h2 { font-size: clamp(1.45rem,3vw,2rem); color: #0c2542; }
+  .portal-section-title { border-block-end: 1px solid #e2d5bc; padding-block-end: .75rem; }
+  .portal-about { background: linear-gradient(115deg,#fffdfa,#f8f2e7); padding: clamp(1.5rem,3.5vw,3rem); }
+  .portal-gate { position: relative; display: flex; flex-direction: column; align-items: flex-start; border-block-start: 3px solid #b88b39; box-shadow: 0 6px 25px #0c25420b; }
+  .portal-gate-primary { border-block-start-color: #168578; }
+  .portal-gate-top { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 0; }
+  .portal-gate-icon { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border: 1px solid #dfd1b3; border-radius: 13px; color: #805c24; background: #faf4e7; }
+  .portal-gate-primary .portal-gate-icon { color: #116d60; background: #edf7f3; border-color: #c9e4db; }
+  .portal-gate-number { color: #a69b87; font-weight: 600; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
+  .portal-gate h3 { line-height: 1.5; }
+  .portal-gate .teds-primary-button { margin-block-start: auto; align-self: flex-start; }
+  .portal-gate-future { background: #fdfcf8; }
+  .teds-strategy { background: #fff; border-color: #ded4c2; }
+  .teds-stat { border: 1px solid #e4e9ef; border-inline-start: 3px solid #c4a05b; background: #fbfcfd; }
+  .teds-service-hub { border-radius: 18px; }
+  .teds-service-hub .teds-service-grid { gap: .8rem; }
+  .teds-service-hub .teds-service-tile { min-height: 80px; padding: .8rem; transition: border-color .16s,background-color .16s,box-shadow .16s; }
+  .teds-service-hub .teds-service-icon { width: 2.5rem; height: 2.5rem; background: linear-gradient(145deg,#e9f0f6,#f8fafc); border: 1px solid #dce4ef; }
+  .teds-service-hub .teds-service-tile:hover { box-shadow: 0 5px 14px #0c254211; }
+  .teds-service-hub .teds-service-tile[aria-current] .teds-service-icon { background: #0c2542; border-color: #0c2542; }
+  .teds-directory-heading { border-color: #e6dcc9; }
+  .teds-directory-panel thead { background: #102e4a; }
+  .teds-directory-panel tbody tr:hover { background: #fbf6eb; }
+  .teds-auth-card { border-color: #e4d9c5; }
+  .portal-footer { background: #0c2542; padding: 2rem 1rem; border-block-start: 3px solid #c4a05b; }
+  .portal-footer-brand { display: flex; align-items: center; justify-content: center; gap: .7rem; color: #f1d692; font-weight: 700; margin-block-end: 1rem; }
+  @media (max-width: 767px) {
+    .portal-cover.teds-hero { min-height: 0; }
+    .portal-cover h2 { font-size: clamp(2rem,8vw,3rem); }
+    .portal-cover.teds-hero::after { inset: 6px; }
+    .portal-gate .teds-primary-button { width: 100%; }
+  }
+  @media (max-width: 639px) {
+    .teds-brand-row { min-height: 0; }
+    .portal-cover .teds-gold-button,.portal-cover .teds-hero-secondary { width: 100%; }
+    .teds-service-hub .teds-service-tile { min-height: 94px; padding: .65rem; }
+    .portal-gate { padding: 1.25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .teds-service-hub .teds-service-tile { transition: none; }
+  }
+}
