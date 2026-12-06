@@ -95,19 +95,24 @@ export default function HomePage() {
 
       <main id="main-content" className="teds-public-content space-y-8">
         <nav className="teds-public-jump" aria-label="أقسام الصفحة الرئيسية"><a className="teds-shortcut" href="#project-vision">رؤية المشروع</a><a className="teds-shortcut" href="#main-portals">البوابات التعليمية</a><a className="teds-shortcut" href="#operational-data">بيانات التشغيل</a><a className="teds-shortcut" href="#schools-directory">دليل المدارس والتسجيل</a></nav>
-        <section className="teds-hero">
+        <section className="teds-hero portal-cover">
           <div className="space-y-5 relative z-10">
             <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
-            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">تعليم رقمي<br /><span className="text-[#F3D778]">لمستقبل أفضل</span></h2>
-            <p className="text-blue-50 max-w-xl leading-8">الإدارة العامة للمنصة الإلكترونية — منظومة موحدة لإدارة المدارس الرقمية، ودعم استمرارية التعليم والتعلم في جميع المراحل.</p>
+            <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">رؤية تعز<br /><span className="text-[#F3D778]">للتعليم عن بُعد</span></h2>
+            <p className="text-blue-50 max-w-xl leading-8">ادخل إلى حسابك لمتابعة يومك الدراسي، أو ابحث عن مدرستك وقدّم طلب التحاق.</p>
             <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
           <div className="teds-hero-art" aria-hidden="true">
-            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xl font-extrabold text-white">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
+            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
-        <section id="project-vision" aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">رؤية استراتيجية • الأعداد المستهدفة وليست أرقام تشغيل</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">تعليم يصل إلى كل طالب</h3></div>{[['1,000,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
+        <section id="about" aria-labelledby="about-title" className="portal-about">
+          <h2 id="about-title">عن المنصة</h2>
+          <p>تربط رؤية تعز الطالب بمدرسته عندما يتعذّر الحضور إلى الفصل. يجد الطالب جدول حصصه وواجباته، ويشارك المعلم دروسه ويتابع أعمال طلابه، ويطّلع ولي الأمر على نتائج أبنائه بعد ربط حسابه بهم.</p>
+          <p>تراجع المدرسة طلبات الالتحاق، ويتابع الموجّه ومكتب التربية سير التعليم في المدارس التابعة لهما.</p>
+        </section>
+        <section id="project-vision" aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">نطاق المشروع المستهدف</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">التعليم الأساسي والثانوي في تعز</h3></div>{[['1,142,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
         <section id="main-portals" aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
           <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
@@ -132,8 +137,8 @@ export default function HomePage() {
         </section>
 
         <section id="schools-directory" className="grid md:grid-cols-2 gap-6 scroll-mt-40">
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+            <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">دليل المديريات والمدارس المفعّلة</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
                 {directoryState === 'ready' ? 'متصل بالدليل' : 'البيانات غير متاحة بعد'}
@@ -188,8 +193,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+            <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">التسجيل الذاتي للطلاب</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
                 يُحال لاعتماد المدرسة
@@ -228,7 +233,7 @@ export default function HomePage() {
                   </option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="teds-registration-fields grid grid-cols-2 gap-3">
                 <select
                   aria-label="الصف الدراسي" required disabled={!chosenSchool}
                   value={gradeCode}
@@ -262,7 +267,7 @@ export default function HomePage() {
               <button
                 type="submit"
                 disabled={directoryState!=='ready'||submitting||!validRegistration(chosenSchool,gradeCode,fullNameAr,phone,guardianName)}
-                className="w-full py-2.5 rounded-lg bg-[#0B2D5B] text-white font-extrabold text-sm hover:bg-[#071E3D] transition"
+                className="teds-primary-button w-full"
               >
                 {submitting ? 'جارٍ الإرسال...' : 'إرسال طلب التسجيل للمدرسة'}
               </button>
@@ -271,7 +276,7 @@ export default function HomePage() {
         </section>
       </main>
       <footer className="bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]">
-        <p className="font-bold">معاً .. نبني جيلاً متعلماً ومبدعاً</p>
+        <a href="#main-content" className="font-bold underline underline-offset-4">العودة إلى أعلى الصفحة</a>
         <p className="text-sm text-blue-100 mt-2">مكتب التربية والتعليم بمحافظة تعز — الإدارة العامة للمنصة الإلكترونية</p>
       </footer>
     </div>

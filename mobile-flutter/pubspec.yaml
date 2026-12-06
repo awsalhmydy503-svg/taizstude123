@@ -26,3 +26,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/official-emblem.jpg
+    - assets/images/taiz-mark.png
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf

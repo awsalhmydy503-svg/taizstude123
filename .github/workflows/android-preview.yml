@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py', 'scripts/retry-dependency-download.sh']
+  push:
+    branches: ['develop/taiz-digital-schools-v2']
+    paths: ['mobile-flutter/**', '.github/workflows/android-preview.yml', 'scripts/prepare-android-preview.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +31,8 @@ jobs:
           flutter create --platforms=android --org ye.gov.taiz --project-name taiz_elearning_mobile "$RUNNER_TEMP/taiz_android_scaffold"
           test ! -d mobile-flutter/android
           cp -a "$RUNNER_TEMP/taiz_android_scaffold/android" mobile-flutter/android
+          mkdir -p mobile-flutter/android/app/src/main/res/drawable-nodpi
+          cp mobile-flutter/assets/images/taiz-mark.png mobile-flutter/android/app/src/main/res/drawable-nodpi/taiz_mark.png
           python3 scripts/prepare-android-preview.py mobile-flutter/android/app/src/main/AndroidManifest.xml
       - name: Resolve dependencies and test
         working-directory: mobile-flutter
@@ -48,16 +53,19 @@ jobs:
             mobile-flutter/android/**/*.gradle*
             mobile-flutter/android/gradle.properties
             mobile-flutter/android/**/gradle-wrapper.properties
-      - name: Build debug preview (no API configured)
+      - name: Build preview with public directory access
         working-directory: mobile-flutter
-        run: bash ../scripts/retry-dependency-download.sh flutter build apk --debug
+        run: >-
+          bash ../scripts/retry-dependency-download.sh flutter build apk --debug
+          --dart-define=TAIZ_PUBLIC_DIRECTORY_BASE=https://taiz-education-v2-api-preview.onrender.com/api/v1
       - name: Save checksum and label
         shell: bash
         run: |
           mkdir -p apk-evidence
           cp mobile-flutter/build/app/outputs/flutter-apk/app-debug.apk apk-evidence/taiz-ui-preview-debug.apk
           (cd apk-evidence && sha256sum taiz-ui-preview-debug.apk > SHA256SUMS)
-          printf '%s\n' 'DEBUG UI PREVIEW ONLY. No API configured. Not a production-signed release. No student data.' > apk-evidence/README.txt
+          git rev-parse HEAD > apk-evidence/COMMIT.txt
+          printf '%s\n' 'Android debug preview. Public directory enabled. Account sign-in unavailable.' > apk-evidence/README.txt
       - uses: actions/upload-artifact@v4
         with:
           name: taiz-android-ui-preview
