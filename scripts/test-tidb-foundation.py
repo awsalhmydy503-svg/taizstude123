@@ -104,3 +104,31 @@ with connection:
         rejects("INSERT INTO account_activation_invites(request_id,token_hash,user_id,issued_by,issued_at,expires_at) VALUES(%s,%s,%s,%s,'2026-01-01','2026-01-02')",(r1,"d"*64,user,user))
         rejects("INSERT INTO account_roster_import_batches(tenant_id,scope_type,scope_id,role_code,imported_by,row_count,inserted_count,duplicate_count) VALUES(%s,'school',%s,'student',%s,10,5,4)",(tenant,school,user))
         print("PASS: 14 identity/admissions candidate tables, pending users, unique roster claim, FK, invite expiry and import consistency")
+
+        sql = pathlib.Path("database/tidb-candidate/003_learning.sql").read_text(encoding="utf-8")
+        sql = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+        for statement in sql.split(";"):
+            if statement.strip():
+                c.execute(statement)
+        c.execute("SHOW TABLES")
+        assert len(c.fetchall()) == 43
+        c.execute("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND referenced_table_name IS NOT NULL")
+        assert c.fetchone()[0] == 96, "Learning FK metadata mismatch"
+        c.execute("INSERT INTO teachers(user_id,school_id,employee_number,specialization) VALUES(%s,%s,'T1','اختبار')",(user,school))
+        c.execute("SELECT id FROM teachers WHERE employee_number='T1'")
+        teacher=c.fetchone()[0]
+        c.execute("INSERT INTO virtual_classrooms(school_id,lecturer_id,room_scope,room_code,title_ar,stream_key_hash) VALUES(%s,%s,'school','ROOM1','حصة اختبار','!unusable')",(school,teacher))
+        c.execute("SELECT id FROM virtual_classrooms WHERE room_code='ROOM1'")
+        room=c.fetchone()[0]
+        c.execute("INSERT INTO live_sessions(classroom_id,scheduled_start,scheduled_end) VALUES(%s,'2026-12-01 08:00:00','2026-12-01 09:00:00')",(room,))
+        c.execute("SELECT id FROM live_sessions WHERE classroom_id=%s",(room,))
+        session=c.fetchone()[0]
+        rejects("UPDATE live_sessions SET lesson_date='2026-12-01' WHERE id=%s",(session,))
+        c.execute("INSERT INTO lesson_interactions(session_id,student_user_id,kind,question) VALUES(%s,%s,'hand','')",(session,user))
+        rejects("INSERT INTO lesson_interactions(session_id,student_user_id,kind,question) VALUES(%s,%s,'hand','')",(session,user))
+        c.execute("UPDATE lesson_interactions SET status='dismissed' WHERE session_id=%s",(session,))
+        c.execute("INSERT INTO lesson_interactions(session_id,student_user_id,kind,question) VALUES(%s,%s,'hand','')",(session,user))
+        rejects("INSERT INTO lesson_video_archive(session_id,youtube_video_id,submitted_by) VALUES(%s,'bad',%s)",(session,user))
+        c.execute("INSERT INTO lesson_whiteboards(session_id,revision,drawing) VALUES(%s,1,'[]')",(session,))
+        rejects("UPDATE lesson_whiteboards SET drawing='{}' WHERE session_id=%s",(session,))
+        print("PASS: 17 learning tables, FKs, session pairing, pending hand uniqueness, JSON and video checks")

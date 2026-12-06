@@ -23,3 +23,7 @@ Run `python3 scripts/audit-tidb-compatibility.py` from the repository to invento
 ## Identity and admissions candidate
 
 `database/tidb-candidate/002_identity_admissions.sql` ports 14 additional tables and the V11/V21/V25–V29 identity-related changes. A nullable unique index replaces the PostgreSQL partial unique index for reviewed roster IDs. The test verifies account-state checks, foreign keys, duplicate student and account rejection, approved-roster uniqueness, invitation validity and import count consistency on local TiDB only. These are schema-level tests, not Java authentication or tenant isolation tests. No production migration is enabled.
+
+## Learning candidate
+
+`database/tidb-candidate/003_learning.sql` adds 17 structural tables for timetable, live sessions, attendance, school platform, library, archived videos, whiteboard, interactions and homework. Pending-hand uniqueness uses a generated nullable key. JSON and binary fields use candidate MySQL-compatible representations; the old procedural school provisioning trigger must be replaced transactionally in Java. RLS, JDBC binding, UTC and query behavior require application tests. These candidates are not active Flyway migrations.
