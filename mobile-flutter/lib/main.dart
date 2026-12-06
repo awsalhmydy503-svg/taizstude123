@@ -37,22 +37,25 @@ class TaizElearningApp extends StatelessWidget {
 /// Shared visual language for native role dashboards.
 abstract final class TaizMobileDesign {
   static const blue = Color(0xFF244C70);
-  static const navy = Color(0xFF102E4A);
+  static const navy = Color(0xFF0C2542);
+  static const brass = Color(0xFFB88B39);
+  static const gold = Color(0xFFF1D692);
+  static const ivory = Color(0xFFFBF8F0);
   static const green = Color(0xFF15966B);
   static const amber = Color(0xFFE99A35);
   static const red = Color(0xFFD94B4B);
-  static const surface = Color(0xFFF3F5F8);
+  static const surface = Color(0xFFF5F3EE);
   static const border = Color(0xFFE1E7F0);
   static const gradient = LinearGradient(
     begin: Alignment.topRight, end: Alignment.bottomLeft,
-    colors: [navy, blue, Color(0xFF275F70)],
+    colors: [navy, Color(0xFF153957), Color(0xFF244C70)],
   );
 
   static ThemeData theme() {
     final base = ThemeData(useMaterial3: true, fontFamily: 'Vazirmatn',
       scaffoldBackgroundColor: surface,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue,
-        secondary: green, surface: Colors.white, error: const Color(0xFFB3261E)));
+        secondary: brass, surface: Colors.white, error: const Color(0xFFB3261E)));
     return base.copyWith(
       textTheme: base.textTheme.copyWith(
         headlineSmall: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.35),
@@ -62,20 +65,24 @@ abstract final class TaizMobileDesign {
         bodyMedium: const TextStyle(fontSize: 15, height: 1.5),
         labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ).apply(fontFamily: 'Vazirmatn', bodyColor: navy, displayColor: navy),
-      appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: navy,
+      appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white,
         centerTitle: true, elevation: 0, scrolledUnderElevation: 1),
       cardTheme: CardThemeData(color: Colors.white, elevation: 0,
         margin: EdgeInsets.zero, shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20), side: const BorderSide(color: border))),
+          borderRadius: BorderRadius.circular(16), side: const BorderSide(color: border))),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
         minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
+        foregroundColor: navy, minimumSize: const Size(0, 48),
+        side: const BorderSide(color: brass), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+      listTileTheme: const ListTileThemeData(selectedColor: navy, selectedTileColor: Color(0xFFF6ECD5)),
       inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: border)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: border))),
       navigationBarTheme: const NavigationBarThemeData(backgroundColor: Colors.white,
-        indicatorColor: Color(0xFFE4EDFC), height: 76),
+        indicatorColor: Color(0xFFF1E1BB), height: 76),
     );
   }
 }
@@ -92,7 +99,7 @@ class _PortalTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFEAF1FC), borderRadius: BorderRadius.circular(15)),
+          decoration: BoxDecoration(color: TaizMobileDesign.ivory, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5D5B3))),
           child: Icon(icon, size: 30, color: TaizMobileDesign.blue)),
         const SizedBox(height: 8),
         Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelLarge),
@@ -336,7 +343,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(gradient: TaizMobileDesign.gradient,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20), border: Border.all(color: TaizMobileDesign.brass),
           boxShadow: const [BoxShadow(color: Color(0x242457A7), blurRadius: 18, offset: Offset(0, 8))]),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -345,7 +352,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
             const SizedBox(height: 6),
             const Text('في رحلتك نحو مستقبل أفضل', style: TextStyle(color: Color(0xFFDCE8FA), height: 1.5)),
           ])),
-          const Icon(Icons.school_rounded, color: Colors.white, size: 52),
+          const Icon(Icons.school_rounded, color: TaizMobileDesign.gold, size: 52),
         ]),
       ),
       const SizedBox(height: 16),
