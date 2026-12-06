@@ -20,7 +20,7 @@ export default function AccountRoster(){
  const lock=useRef(false),version=useRef(0),fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{let active=true;apiFetch<Options>('/account-rosters/options',{cache:'no-store'}).then(o=>{if(active)setOptions(o);}).catch(e=>{if(active)setError(errorMessage(e));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;version.current++;};},[]);
  const selected=options?.roles.find(r=>r.code===role);
- const scopes=selected?.scope_type==='school'?options?.schools||[]:selected?.scope_type==='district'?options?.districts||[]:options?[{id:options.tenant_id,name_ar:'مكتب التربية والتعليم بالمحافظة'}]:[];
+ const scopes:Scope[]=selected?.scope_type==='school'?options?.schools||[]:selected?.scope_type==='district'?options?.districts||[]:options?[{id:options.tenant_id,name_ar:'مكتب التربية والتعليم بالمحافظة'}]:[];
  const query=()=>new URLSearchParams({role,scopeId:scope}).toString();
  function reset(){version.current++;setRows(null);setPreview(null);setFile(null);setReview(null);setNote('');setVerified(false);setPage(0);setMore(false);setError('');setNotice('');if(fileRef.current)fileRef.current.value='';}
  async function load(nextPage=0){
