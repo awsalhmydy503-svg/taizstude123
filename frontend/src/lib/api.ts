@@ -64,3 +64,31 @@ export async function apiFetch<T>(path:string,options:RequestInit={}):Promise<T>
   const res=await apiResponse(path,options);
   return await res.json() as T;
 }
+
+/** Public directory only: never forward a session or write request to the edge. */
+export async function publicDirectoryFetch<T>(path: '/districts' | '/schools'): Promise<T> {
+  if (path !== '/districts' && path !== '/schools') throw new Error('Invalid public directory route');
+  if (!API_BASE) throw new Error('لم يتم إعداد عنوان خادم المنصة.');
+  const edge = 'https://taiz-edu-api.awsalhmydy503.workers.dev/api/v1';
+  const enabled = isProductionPortal && process.env.NEXT_PUBLIC_DIRECTORY_EDGE_ENABLED === 'true';
+  async function read(base: string, timeout: number, cache: RequestCache): Promise<T> {
+    const response = await fetch(base + path, {
+      method: 'GET', credentials: 'omit', redirect: 'error',
+      headers: { Accept: 'application/json' }, cache,
+      signal: AbortSignal.timeout(timeout)
+    });
+    if (!response.ok) throw new Error('Directory unavailable');
+    const rows: unknown = await response.json();
+    const fields = path === '/districts' ? ['id','code','nameAr'] :
+      ['id','districtId','ministryCode','nameAr','educationStage','status'];
+    if (!Array.isArray(rows) || rows.some(row => !row || fields.some(key => typeof row[key] !== 'string'))) {
+      throw new Error('Invalid directory response');
+    }
+    return rows as T;
+  }
+  if (enabled) {
+    try { return await read(edge, 5000, 'default'); }
+    catch { /* Only an anonymous GET may fall back. */ }
+  }
+  return read(API_BASE, 20000, 'no-store');
+}
