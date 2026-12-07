@@ -33,7 +33,8 @@ class _MobileLiveState extends State<MobileLive>{
  @override void dispose(){client.close();super.dispose();}
  Future<dynamic> request(String path,{bool post=false})async{
   final uri=Uri.parse(widget.apiBase+path);
-  final r=await (post?client.post(uri,headers:headers):client.get(uri,headers:headers)).timeout(const Duration(seconds:20));
+  final req=http.Request(post?'POST':'GET',uri)..followRedirects=false..headers.addAll(headers);
+  final r=await client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:20));
   if(r.statusCode==401||r.statusCode==403){
    if(mounted)setState((){sessions=[];loaded=false;stale=false;});
    throw const FormatException('انتهت صلاحية الوصول؛ أعد تسجيل الدخول');
