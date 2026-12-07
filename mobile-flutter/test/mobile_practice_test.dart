@@ -16,7 +16,7 @@ void main() {
     final quiz = {'id':'q1','title':'تدريب الرياضيات','course_title':'رياضيات','total':1,'score':null};
     final question = {'id':'item1','prompt':'كم حاصل الجمع؟','options':['اثنان','ثلاثة']};
     final client = MockClient((request) async {
-      expect(request.headers['authorization'], 'Bearer synthetic-only');
+      expect(request.headers.entries.singleWhere((entry)=>entry.key.toLowerCase()=='authorization').value, 'Bearer synthetic-only');
       final path = request.url.path;
       if(path.endsWith('/submit')) {
         posts++;
@@ -35,6 +35,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:MobilePractice(
       apiBase:'https://example.invalid/api/v1',token:'synthetic-only',client:client))));
     await tester.pumpAndSettle();
+    expect(find.text('تدريب الرياضيات'), findsOneWidget);
     await tester.tap(find.text('تدريب الرياضيات'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('اثنان'));
