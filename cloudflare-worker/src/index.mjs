@@ -15,7 +15,9 @@ function json(value, status=200, cache='no-store') {
 export async function handle(request, ctx, store, upstream=fetch) {
   const url=new URL(request.url);
   if(request.method!=='GET') return json({error:'METHOD_NOT_ALLOWED'},405);
-  if(request.headers.has('authorization') || request.headers.has('cookie') || url.search) {
+  // Allow only the known link-attribution parameter; never forward it or cache by it.
+  const hasUnsupportedQuery=[...url.searchParams].some(([name,value])=>name!=='utm_source'||value!=='chatgpt.com') || url.searchParams.getAll('utm_source').length>1;
+  if(request.headers.has('authorization') || request.headers.has('cookie') || hasUnsupportedQuery) {
     return json({error:'PUBLIC_REQUEST_ONLY'},400);
   }
   if(url.pathname==='/health') return json({status:'UP',service:'public-directory-edge',database:'not_checked'});
