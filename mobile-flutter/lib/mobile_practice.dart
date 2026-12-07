@@ -4,24 +4,28 @@ import 'package:http/http.dart' as http;
 
 class MobilePractice extends StatefulWidget {
  final String apiBase,token;
- const MobilePractice({super.key,required this.apiBase,required this.token});
+ final http.Client? client;
+ const MobilePractice({super.key,required this.apiBase,required this.token,this.client});
  @override State<MobilePractice> createState()=>_MobilePracticeState();
 }
 class _MobilePracticeState extends State<MobilePractice>{
- final client=http.Client();
+ late final client=widget.client??http.Client();
  List<Map<String,dynamic>> quizzes=[],questions=[];
  Map<String,int> answers={};
  Map<String,dynamic>? result;
  String? active,error;
  String filter='all';
- bool busy=false,loaded=false;
+ bool busy=false,loaded=false,submitted=false,submissionUncertain=false;
+ @override void initState(){super.initState();refresh();}
  Map<String,String> get headers=>{'Authorization':'Bearer ${widget.token}','Content-Type':'application/json'};
  @override void dispose(){client.close();answers.clear();super.dispose();}
  Future<dynamic> request(String path,{Map<String,dynamic>? body}) async{
   final uri=Uri.parse('${widget.apiBase}/practice/$path');
-  final r=await (body==null?client.get(uri,headers:headers):client.post(uri,headers:headers,body:jsonEncode(body))).timeout(const Duration(seconds:25));
+  final req=http.Request(body==null?'GET':'POST',uri)..followRedirects=false..headers.addAll(headers);
+  if(body!=null)req.body=jsonEncode(body);
+  final r=await client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:25));
   if(r.statusCode==401||r.statusCode==403){
-   if(mounted)setState((){quizzes=[];questions=[];answers={};result=null;active=null;loaded=false;});
+   if(mounted)setState((){quizzes=[];questions=[];answers={};result=null;active=null;loaded=false;submitted=false;submissionUncertain=false;});
    throw const FormatException('انتهت صلاحية الدخول أو الوصول؛ أعد تسجيل الدخول');
   }
   if(r.statusCode<200||r.statusCode>=300)throw const FormatException('تعذر تنفيذ الطلب؛ حدّث القائمة للتحقق من الحالة');
@@ -37,13 +41,14 @@ class _MobilePracticeState extends State<MobilePractice>{
  Future<void> refresh()=>run(() async{final data=rows(await request('quizzes'));if(mounted)setState((){quizzes=data;loaded=true;});});
  Future<void> open(Map<String,dynamic> q) async{
   if(busy)return;
+  if(submissionUncertain){setState(()=>error='تحقق من نتيجة التسليم السابق أولاً قبل فتح تدريب آخر.');return;}
   if(questions.isNotEmpty&&answers.isNotEmpty){
    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('فتح تدريب آخر'),content:const Text('ستفقد الإجابات غير المسلّمة في التدريب الحالي.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('متابعة'))]));
    if(ok!=true||!mounted||busy)return;
   }
   final id=q['id'].toString();
   await run(() async{
-   setState((){active=id;answers={};questions=[];result=null;});
+   setState((){active=id;answers={};questions=[];result=null;submitted=false;submissionUncertain=false;});
    if(q['score']!=null){
     final data=Map<String,dynamic>.from(await request('quizzes/${Uri.encodeComponent(id)}/result') as Map);
     if(mounted)setState(()=>result=data);
@@ -55,16 +60,28 @@ class _MobilePracticeState extends State<MobilePractice>{
  }
  Future<void> submit() async{
   final id=active;
-  if(busy||id==null||questions.isEmpty||questions.any((q)=>!answers.containsKey(q['id'].toString())))return;
+  if(busy||submitted||submissionUncertain||id==null||questions.isEmpty||questions.any((q)=>!answers.containsKey(q['id'].toString())))return;
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('تسليم التدريب'),content:const Text('محاولة واحدة؛ ستظهر النتيجة بعد تأكيد الخادم.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تسليم'))]));
   if(ok!=true||!mounted||busy||active!=id)return;
   await run(() async{
    final path='quizzes/${Uri.encodeComponent(id)}';
+   setState(()=>submissionUncertain=true);
    await request('$path/submit',body:{'answers':Map<String,int>.of(answers)});
    if(!mounted)return;
-   setState((){questions=[];answers={};});
+   setState((){questions=[];answers={};submitted=true;submissionUncertain=false;});
    final data=Map<String,dynamic>.from(await request('$path/result') as Map);
    if(mounted)setState(()=>result=data);
+   final list=rows(await request('quizzes'));
+   if(mounted)setState(()=>quizzes=list);
+  });
+ }
+ Future<void> recoverResult() async {
+  final id=active;
+  if(busy||id==null)return;
+  await run(() async {
+   final saved=Map<String,dynamic>.from(await request('quizzes/${Uri.encodeComponent(id)}/result') as Map);
+   if(!mounted)return;
+   setState((){result=saved;questions=[];answers={};submitted=true;submissionUncertain=false;});
    final list=rows(await request('quizzes'));
    if(mounted)setState(()=>quizzes=list);
   });
@@ -81,13 +98,17 @@ class _MobilePracticeState extends State<MobilePractice>{
    Wrap(spacing:8,children:[for(final item in const [('all','الكل'),('todo','متاحة'),('done','مكتملة')]) ChoiceChip(label:Text(item.$2),selected:filter==item.$1,onSelected:(_)=>setState(()=>filter=item.$1))]),
    if(loaded&&shown.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('لا توجد تدريبات مطابقة.')),
    for(final q in shown)Card(child:ListTile(title:Text(q['title'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text("${q['course_title']} • ${q['total']} سؤال"),trailing:Text(q['score']==null?'ابدأ':'النتيجة'),onTap:busy?null:()=>open(q))),
+   if(active!=null&&result==null&&(submitted||submissionUncertain))...[
+    Text(submitted?'أكد الخادم التسليم. استرجع النتيجة دون إعادة التسليم.':'لم يتأكد التسليم بعد. تحقق من النتيجة قبل أي محاولة أخرى.'),
+    OutlinedButton.icon(onPressed:busy?null:recoverResult,icon:const Icon(Icons.sync),label:const Text('استرجاع النتيجة المحفوظة')),
+   ],
    if(questions.isNotEmpty)...[
     const SizedBox(height:12),Text('الإجابات: $answered / ${questions.length}'),LinearProgressIndicator(value:answered/questions.length),
     for(final q in questions)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(q['prompt'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
-      for(int i=0;i<(q['options'] as List).length;i++) ListTile(contentPadding:EdgeInsets.zero,leading:Icon(answers[q['id'].toString()]==i?Icons.radio_button_checked:Icons.radio_button_unchecked),title:Text(q['options'][i].toString()),onTap:busy?null:()=>setState(()=>answers[q['id'].toString()]=i),selected:answers[q['id'].toString()]==i),
+      for(int i=0;i<(q['options'] as List).length;i++) ListTile(contentPadding:EdgeInsets.zero,leading:Icon(answers[q['id'].toString()]==i?Icons.radio_button_checked:Icons.radio_button_unchecked),title:Text(q['options'][i].toString()),onTap:busy||submissionUncertain?null:()=>setState(()=>answers[q['id'].toString()]=i),selected:answers[q['id'].toString()]==i),
     ]))),
-    FilledButton(onPressed:busy||answered!=questions.length?null:submit,child:const Text('تسليم وتصحيح التدريب')),
+    FilledButton(onPressed:busy||submitted||submissionUncertain||answered!=questions.length?null:submit,child:const Text('تسليم وتصحيح التدريب')),
    ],
    if(result!=null)...[
     const SizedBox(height:12),Text("نتيجتك: ${result!['score']} / ${result!['total']}",style:Theme.of(context).textTheme.titleLarge),
