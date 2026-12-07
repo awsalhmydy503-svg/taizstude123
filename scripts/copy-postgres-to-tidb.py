@@ -51,7 +51,10 @@ def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
     with dest.cursor() as out:
         out.execute("SET time_zone = '+00:00'")
         if verify_only:
-            out.execute('START TRANSACTION READ ONLY WITH CONSISTENT SNAPSHOT')
+            # TiDB READ ONLY is not a write-permission boundary. Use a SELECT-only
+            # account for independent verification and keep this path free of DML.
+            out.execute('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+            out.execute('START TRANSACTION WITH CONSISTENT SNAPSHOT')
         out.execute("SELECT VERSION(),@@foreign_key_checks,@@tidb_enable_check_constraint,@@sql_mode")
         version, fk, checks, mode = out.fetchone()
         if 'TiDB' not in version or not fk or not int(checks) or 'STRICT' not in mode:
@@ -155,7 +158,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify-only", action="store_true",
-                      help="Compare existing records using read-only transactions; never insert or update rows.")
+                      help="Compare existing records without writes; use a SELECT-only target account.")
     mode.add_argument("--add-missing", action="store_true",
                         help="Insert missing rows into an existing snapshot. Any differing or extra row aborts the transaction.")
     args = parser.parse_args()
