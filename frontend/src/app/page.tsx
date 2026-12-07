@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, publicDirectoryFetch } from '@/lib/api';
 
 interface District {
   id: string;
@@ -46,7 +46,7 @@ export default function HomePage() {
     const current=++version.current;
     loadLock.current=true;setDirectoryState('loading');setDistricts([]);setSchools([]);
     try{
-      const [d,s]=await Promise.all([apiFetch<District[]>('/districts',{cache:'no-store'}),apiFetch<School[]>('/schools',{cache:'no-store'})]);
+      const [d,s]=await Promise.all([publicDirectoryFetch<District[]>('/districts'),publicDirectoryFetch<School[]>('/schools')]);
       if(current!==version.current)return;
       setDistricts(d);setSchools(s);setSchoolId('');setGradeCode('');
       setSelectedDistrict(prev=>d.some(x=>x.id===prev)?prev:'');
