@@ -43,7 +43,8 @@ class _MobileTimetableState extends State<MobileTimetable>{
     if(busy)return;
     setState(()=>{busy=true,error=null});
     try{
-      final res=await client.get(Uri.parse('${widget.apiBase}/schools/me/my-timetable'),headers:{'Authorization':'Bearer ${widget.token}'}).timeout(const Duration(seconds:20));
+      final req=http.Request('GET',Uri.parse('${widget.apiBase}/schools/me/my-timetable'))..followRedirects=false..headers['Authorization']='Bearer ${widget.token}';
+      final res=await client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:20));
       if(!mounted)return;
       if(res.statusCode==401||res.statusCode==403){setState(()=>{slots=[],loaded=false,stale=false,error='انتهت صلاحية الدخول؛ أعد تسجيل الدخول'});return;}
       if(res.statusCode!=200)throw const FormatException('تعذر تحميل الجدول');
