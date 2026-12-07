@@ -15,6 +15,7 @@ void main() {
     var resultReads = 0;
     final quiz = {'id':'q1','title':'تدريب الرياضيات','course_title':'رياضيات','total':1,'score':null};
     final question = {'id':'item1','prompt':'كم حاصل الجمع؟','options':['اثنان','ثلاثة']};
+    http.Response jsonResponse(Object value) => http.Response.bytes(utf8.encode(jsonEncode(value)), 200, headers: {'content-type':'application/json; charset=utf-8'});
     final client = MockClient((request) async {
       expect(request.headers.entries.singleWhere((entry)=>entry.key.toLowerCase()=='authorization').value, 'Bearer synthetic-only');
       final path = request.url.path;
@@ -25,12 +26,12 @@ void main() {
       }
       if(path.endsWith('/result')) {
         resultReads++;
-        return http.Response(jsonEncode({'score':1,'total':1,'review':[]}),200);
+        return jsonResponse({'score':1,'total':1,'review':[]});
       }
       if(path.endsWith('/quizzes/q1')) {
-        return http.Response(jsonEncode([question]),200);
+        return jsonResponse([question]);
       }
-      return http.Response(jsonEncode([quiz]),200);
+      return jsonResponse([quiz]);
     });
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:MobilePractice(
       apiBase:'https://example.invalid/api/v1',token:'synthetic-only',client:client))));
