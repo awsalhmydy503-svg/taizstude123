@@ -135,6 +135,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
       setState(()=>_error='يلزم إعداد عنوان خادم HTTPS المعتمد في نسخة التطبيق');
       return;
     }
+    if(selectedApi==taizPreviewApi&&!isTaizDemo(username)){setState(()=>_error='هذه بيئة تجريبية؛ استخدم حساب العرض فقط ولا تدخل بيانات حسابك الحقيقي');return;}
     if(isTaizDemo(username)&&_requestedRole==null){setState(()=>_error='اختر الصفة التجريبية');return;}
     if(username.isEmpty||_passCtrl.text.isEmpty){setState(()=>_error='أدخل اسم المستخدم وكلمة المرور');return;}
     setState(() {
@@ -216,6 +217,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                 const SizedBox(height: 8),
                 const Text('رؤية تعز للتعليم عن بُعد',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
                 const SizedBox(height: 16),
+                if(taizLoginApi(apiBase,'')==taizPreviewApi)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('بيئة تجريبية معزولة — لا تستخدم بيانات الحساب الحقيقي.',textAlign:TextAlign.center)),
                 if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
                 if (_error != null)
                   Container(
