@@ -26,6 +26,8 @@ test('public school projection, inactive records excluded, cache hit',async()=>{
   assert.equal(Object.hasOwn(result[0],'privateField'),false);
   await Promise.all(pending);
   assert.deepEqual(await (await handle(req,ctx,store,upstream)).json(),result);
+  const attributed=new Request(url+'/api/v1/schools?utm_source=chatgpt.com');
+  assert.deepEqual(await (await handle(attributed,ctx,store,upstream)).json(),result);
   assert.equal(calls,1);
 });
 test('private requests and write methods never reach upstream',async()=>{
@@ -36,7 +38,10 @@ test('private requests and write methods never reach upstream',async()=>{
     [new Request(url+'/api/v1/schools',{method:'POST'}),405],
     [new Request(url+'/api/v1/schools',{headers:{authorization:'Bearer fake'}}),400],
     [new Request(url+'/api/v1/schools',{headers:{cookie:'session=fake'}}),400],
-    [new Request(url+'/api/v1/schools?district_id=1'),400]
+    [new Request(url+'/api/v1/schools?district_id=1'),400],
+    [new Request(url+'/api/v1/schools?utm_source=chatgpt.com&district_id=1'),400],
+    [new Request(url+'/api/v1/schools?utm_source=chatgpt.com&utm_source=chatgpt.com'),400],
+    [new Request(url+'/api/v1/schools?utm_source=chatgpt.com',{headers:{authorization:'Bearer fake'}}),400]
   ]) assert.equal((await handle(request,ctx,store,upstream)).status,status);
 });
 test('upstream errors are not cached and edge health is explicit',async()=>{
