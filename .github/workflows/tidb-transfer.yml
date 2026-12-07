@@ -39,6 +39,8 @@ jobs:
         run: python scripts/test-tidb-foundation.py
       - name: Verify PostgreSQL snapshot copy to a separate local TiDB database
         run: python scripts/test-tidb-copy.py
+      - name: Verify read-only target inventory probe
+        run: python scripts/test-tidb-inspection.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
