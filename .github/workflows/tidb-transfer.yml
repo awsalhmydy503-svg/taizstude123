@@ -3,7 +3,14 @@ on:
   pull_request:
     paths:
       - 'database/tidb-candidate/**'
-      - 'backend/src/main/resources/db/migration/**'
+      - 'backend/**'
+      - 'scripts/*tidb*.py'
+      - '.github/workflows/tidb-transfer.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'database/tidb-candidate/**'
+      - 'backend/**'
       - 'scripts/*tidb*.py'
       - '.github/workflows/tidb-transfer.yml'
   workflow_dispatch:
@@ -12,7 +19,7 @@ permissions:
 jobs:
   foundation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -32,6 +39,17 @@ jobs:
         run: python scripts/test-tidb-foundation.py
       - name: Verify PostgreSQL snapshot copy to a separate local TiDB database
         run: python scripts/test-tidb-copy.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Verify TiDB driver and school access controls
+        working-directory: backend
+        env:
+          TAIZ_TEST_LOCAL_TIDB: 'true'
+        run: mvn -B -Ptidb -Dtaiz.tidb.profile.test=true -Dtest=AuthDatabaseCompatibilityTest,TidbProfileTest,TidbSupportTest,TenantIsolationTest,SupervisorScopeIsolationTest,SchoolClassroomIsolationTest test
       - name: Destroy disposable TiDB
         if: always()
         run: docker rm -f taiz-tidb-fixture || true

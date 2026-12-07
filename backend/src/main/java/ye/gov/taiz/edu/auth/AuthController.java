@@ -27,6 +27,9 @@ import java.util.UUID;
 @RestController
 public class AuthController {
 
+    @Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -74,6 +77,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                 "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
         }
+        String requestedRole=req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim();
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
                      "FROM users u " +
@@ -81,14 +85,13 @@ public class AuthController {
                      "JOIN roles r ON r.id = ur.role_id " +
                      "JOIN tenants ten ON ten.id=u.tenant_id AND ten.is_active " +
                      "WHERE u.username = :username AND " + ActiveRoleService.VALID_SCOPE +
-                     " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)" +
+                     (tidb ? (requestedRole==null ? "" : " AND r.code = :requestedRole") : " AND (CAST(:requestedRole AS varchar) IS NULL OR r.code = :requestedRole)") +
                      " ORDER BY r.hierarchy_level, r.code LIMIT 1";
 
+        var query=entityManager.createNativeQuery(sql).setParameter("username", req.username().trim());
+        if(!tidb || requestedRole!=null)query.setParameter("requestedRole",requestedRole);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = entityManager.createNativeQuery(sql)
-                .setParameter("username", req.username().trim())
-                .setParameter("requestedRole", req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim())
-                .getResultList();
+        List<Object[]> rows = query.getResultList();
 
         if (rows.isEmpty()) {
             passwordEncoder.matches(req.password(), dummyPasswordHash);
@@ -99,15 +102,15 @@ public class AuthController {
         }
 
         Object[] row = rows.get(0);
-        UUID userId = (UUID) row[0];
+        UUID userId = databaseUuid(row[0]);
         String username = (String) row[1];
         String fullNameAr = (String) row[2];
         String passwordHash = (String) row[3];
-        boolean mfaEnabled = (Boolean) row[4];
+        boolean mfaEnabled = databaseBoolean(row[4]);
         String accountStatus = (String) row[5];
-        UUID tenantId = (UUID) row[6];
-        UUID districtId = (UUID) row[7];
-        UUID schoolId = (UUID) row[8];
+        UUID tenantId = databaseUuid(row[6]);
+        UUID districtId = databaseUuid(row[7]);
+        UUID schoolId = databaseUuid(row[8]);
         String roleCode = (String) row[9];
 
         if (!passwordEncoder.matches(req.password(), passwordHash)) {
@@ -157,6 +160,22 @@ public class AuthController {
                         "school_id", schoolId != null ? schoolId : ""
                 )
         ));
+    }
+
+    static UUID databaseUuid(Object value) {
+        if(value==null)return null;
+        if(value instanceof UUID uuid)return uuid;
+        if(value instanceof String text)return UUID.fromString(text);
+        throw new IllegalArgumentException("Unsupported database UUID");
+    }
+
+    static boolean databaseBoolean(Object value) {
+        if(value instanceof Boolean flag)return flag;
+        if(value instanceof Number number){
+            int flag=number.intValue();
+            if(flag==0||flag==1)return flag==1;
+        }
+        throw new IllegalArgumentException("Unsupported database boolean");
     }
 
     @GetMapping("/users/me")

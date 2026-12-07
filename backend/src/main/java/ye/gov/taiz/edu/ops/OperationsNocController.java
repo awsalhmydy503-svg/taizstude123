@@ -1,5 +1,6 @@
 package ye.gov.taiz.edu.ops;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,6 +15,13 @@ import java.util.*;
 
 @RestController
 public class OperationsNocController {
+    @Value("${taiz.database.tidb:false}")
+    private boolean tidb;
+
+    private Object uuidParameter(UUID id) {
+        return tidb && id != null ? id.toString() : id;
+    }
+
  private final JdbcTemplate db;
  private final ActiveRoleService roles;
  private final AuditLogService audit;
@@ -33,14 +41,14 @@ public class OperationsNocController {
  public Map<String,Object> getNocDashboard(@AuthenticationPrincipal TaizUserPrincipal p){
   ops(p);
   var counts=db.queryForMap("""
-    SELECT COUNT(*) AS tickets_total,COUNT(*) FILTER(WHERE st.status IN ('open','assigned','escalated')) AS tickets_open,
-    COUNT(*) FILTER(WHERE st.priority='P1' AND st.status IN ('open','assigned','escalated')) AS urgent_open,
-    COUNT(*) FILTER(WHERE st.status IN ('resolved','closed')) AS tickets_resolved
-    """+SCOPED,p.tenantId());
+    SELECT COUNT(*) AS tickets_total,COUNT(CASE WHEN st.status IN ('open','assigned','escalated') THEN 1 END) AS tickets_open,
+    COUNT(CASE WHEN st.priority='P1' AND st.status IN ('open','assigned','escalated') THEN 1 END) AS urgent_open,
+    COUNT(CASE WHEN st.status IN ('resolved','closed') THEN 1 END) AS tickets_resolved
+    """+SCOPED,uuidParameter(p.tenantId()));
   Long live=db.queryForObject("""
     SELECT COUNT(*) FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
     JOIN schools s ON s.id=vc.school_id WHERE s.tenant_id=? AND s.status='active' AND ls.session_status='live'
-    """,Long.class,p.tenantId());
+    """,Long.class,uuidParameter(p.tenantId()));
   var result=new LinkedHashMap<String,Object>(counts);
   result.put("active_live_rooms",live);
   result.put("database_status","reachable");
@@ -55,8 +63,8 @@ public class OperationsNocController {
   return db.queryForList("""
     SELECT st.id,COALESCE(s.name_ar,'الإدارة المركزية') AS school_name_ar,st.category,st.priority,st.subject_ar,st.status,st.created_at,st.revision,
       (SELECT h.notes FROM support_ticket_history h WHERE h.ticket_id=st.id ORDER BY h.created_at DESC,h.id DESC LIMIT 1) AS last_notes
-    """+SCOPED+" AND (? OR st.opened_by=? OR (?='school_principal' AND st.school_id=CAST(? AS uuid))) ORDER BY st.created_at DESC,st.id LIMIT 200",
-    p.tenantId(),OPS.contains(p.roleCode()),p.userId(),p.roleCode(),p.schoolId());
+    """+SCOPED+" AND (? OR st.opened_by=? OR (?='school_principal' AND st.school_id=?)) ORDER BY st.created_at DESC,st.id LIMIT 200",
+    uuidParameter(p.tenantId()),OPS.contains(p.roleCode()),uuidParameter(p.userId()),p.roleCode(),uuidParameter(p.schoolId()));
  }
  public record CreateSupportTicketPayload(String category,String priority,String subjectAr){}
  @PostMapping("/support-tickets")
@@ -65,7 +73,7 @@ public class OperationsNocController {
   active(p);
   if(payload==null||payload.category()==null||!CATEGORIES.contains(payload.category())||payload.priority()==null||!Set.of("P1","P2","P3","P4").contains(payload.priority())||payload.subjectAr()==null||payload.subjectAr().isBlank()||payload.subjectAr().length()>250)throw new IllegalArgumentException("تحقق من بيانات البلاغ");
   UUID id=UUID.randomUUID();
-  db.update("INSERT INTO support_tickets(id,school_id,opened_by,category,priority,subject_ar,status,recorded_v2) VALUES (?,?,?,?,?,?,'open',TRUE)",id,p.schoolId(),p.userId(),payload.category(),payload.priority(),payload.subjectAr().trim());
+  db.update("INSERT INTO support_tickets(id,school_id,opened_by,category,priority,subject_ar,status,recorded_v2) VALUES (?,?,?,?,?,?,'open',TRUE)",uuidParameter(id),uuidParameter(p.schoolId()),uuidParameter(p.userId()),payload.category(),payload.priority(),payload.subjectAr().trim());
   audit.log(p.userId(),p.tenantId(),p.schoolId(),"SUPPORT_TICKET_OPENED","support_tickets",id,"{}",null);
   return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("ticket_id",id,"status","open","message_ar","تم تسجيل البلاغ؛ بانتظار معالجة فريق الدعم"));
  }
@@ -75,14 +83,14 @@ public class OperationsNocController {
  @Transactional
  public Map<String,Object> transition(@PathVariable UUID id,@RequestBody Transition req,@AuthenticationPrincipal TaizUserPrincipal p){
   ops(p);
-  var rows=db.queryForList("SELECT st.status,st.revision,st.school_id "+SCOPED+" AND st.id=? FOR UPDATE OF st",p.tenantId(),id);
+  var rows=db.queryForList("SELECT st.status,st.revision,st.school_id "+SCOPED+" AND st.id=? "+(tidb ? "FOR UPDATE" : "FOR UPDATE OF st"),uuidParameter(p.tenantId()),uuidParameter(id));
   if(rows.isEmpty())throw new TenantAccessException("البلاغ خارج النطاق");
   var row=rows.getFirst();String previous=(String)row.get("status");
   var allowed=switch(previous){case "open"->Set.of("assigned","escalated");case "assigned"->Set.of("escalated","resolved");case "escalated"->Set.of("assigned","resolved");case "resolved"->Set.of("assigned","closed");default->Set.<String>of();};
   if(req==null||req.status()==null||!allowed.contains(req.status())||req.expectedRevision()!=((Number)row.get("revision")).intValue()||req.notes()==null||req.notes().isBlank()||req.notes().length()>2000)throw new IllegalArgumentException("الإجراء غير صالح أو تغيرت حالة البلاغ");
-  db.update("UPDATE support_tickets SET status=?,revision=revision+1 WHERE id=?",req.status(),id);
-  db.update("INSERT INTO support_ticket_history(ticket_id,actor_id,from_status,to_status,notes) VALUES (?,?,?,?,?)",id,p.userId(),previous,req.status(),req.notes().trim());
-  audit.log(p.userId(),p.tenantId(),(UUID)row.get("school_id"),"SUPPORT_TICKET_TRANSITION","support_tickets",id,"{}",null);
+  db.update("UPDATE support_tickets SET status=?,revision=revision+1 WHERE id=?",req.status(),uuidParameter(id));
+  db.update("INSERT INTO support_ticket_history(ticket_id,actor_id,from_status,to_status,notes) VALUES (?,?,?,?,?)",uuidParameter(id),uuidParameter(p.userId()),previous,req.status(),req.notes().trim());
+  audit.log(p.userId(),p.tenantId(),row.get("school_id") == null ? null : UUID.fromString(row.get("school_id").toString()),"SUPPORT_TICKET_TRANSITION","support_tickets",id,"{}",null);
   return Map.of("message_ar","تم تحديث حالة البلاغ");
  }
 }

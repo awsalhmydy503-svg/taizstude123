@@ -40,6 +40,8 @@ for version in sorted({25, max(migrations)}):
                TIDB_DATABASE=target,TAIZ_TEST_LOCAL_TIDB="true")
     print(f"Verifying migration from PostgreSQL schema v{version}", flush=True)
     subprocess.run(cmd,env=env,check=True)
+    verify = cmd + ["--verify-only"]
+    subprocess.run(verify,env=env,check=True)
     retry = subprocess.run(cmd,env=env,capture_output=True,text=True)
     assert retry.returncode and "Target must be empty" in retry.stderr
     incremental = cmd + ["--add-missing"]
@@ -47,13 +49,18 @@ for version in sorted({25, max(migrations)}):
     with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target, autocommit=True) as db:
         with db.cursor() as cur:
             cur.execute("DELETE FROM exam_grades LIMIT 1")
+    missing = subprocess.run(verify, env=env, capture_output=True, text=True)
+    assert missing.returncode and "Count mismatch" in missing.stderr
     subprocess.run(incremental, env=env, check=True)
+    subprocess.run(verify, env=env, check=True)
     with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target, autocommit=True) as db:
         with db.cursor() as cur:
             cur.execute("UPDATE schools SET name_ar=CONCAT(name_ar, ' fixture') LIMIT 1")
             cur.execute("DELETE FROM exam_grades LIMIT 1")
             cur.execute("SELECT COUNT(*) FROM exam_grades")
             expected_count = cur.fetchone()[0]
+    conflict_read = subprocess.run(verify, env=env, capture_output=True, text=True)
+    assert conflict_read.returncode and ("Value mismatch" in conflict_read.stderr or "Count mismatch" in conflict_read.stderr)
     conflict = subprocess.run(incremental, env=env, capture_output=True, text=True)
     assert conflict.returncode and "Value mismatch" in conflict.stderr
     with pymysql.connect(host="127.0.0.1", port=14000, user="root", database=target) as db:

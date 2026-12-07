@@ -26,7 +26,9 @@ def identifier(value):
     return value
 
 
-def copy_snapshot(pg, dest, add_missing=False):
+def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
+    if add_missing and verify_only:
+        raise ValueError('Choose either incremental copy or read-only verification')
     pg.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     pg.execute("SET LOCAL TIME ZONE 'UTC'")
     pg.execute("SET LOCAL row_security = off")  # PostgreSQL must refuse any filtered read.
@@ -48,6 +50,11 @@ def copy_snapshot(pg, dest, add_missing=False):
         raise ValueError("Unexpected source database")
     with dest.cursor() as out:
         out.execute("SET time_zone = '+00:00'")
+        if verify_only:
+            # TiDB READ ONLY is not a write-permission boundary. Use a SELECT-only
+            # account for independent verification and keep this path free of DML.
+            out.execute('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+            out.execute('START TRANSACTION WITH CONSISTENT SNAPSHOT')
         out.execute("SELECT VERSION(),@@foreign_key_checks,@@tidb_enable_check_constraint,@@sql_mode")
         version, fk, checks, mode = out.fetchone()
         if 'TiDB' not in version or not fk or not int(checks) or 'STRICT' not in mode:
@@ -62,7 +69,7 @@ def copy_snapshot(pg, dest, add_missing=False):
             if not src[table].keys() <= target.get(table, set()):
                 raise ValueError(f"Missing target columns in {table}")
         for table in target:
-            if add_missing and table in src:
+            if (add_missing or verify_only) and table in src:
                 continue
             out.execute(f"SELECT 1 FROM `{identifier(table)}` LIMIT 1")
             if out.fetchone():
@@ -100,6 +107,8 @@ def copy_snapshot(pg, dest, add_missing=False):
                 rows.execute(f'SELECT {select} FROM public."{table}"')
                 for row in rows:
                     count += 1
+                    if verify_only:
+                        continue
                     if add_missing:
                         out.execute(f"SELECT 1 FROM `{table}` WHERE {match}", [row[i] for i in key_indices])
                         if out.fetchone():
@@ -137,13 +146,20 @@ def copy_snapshot(pg, dest, add_missing=False):
                         if left != right:
                             raise ValueError(f"Value mismatch in {table}.{col}")
             results[table] = count
-        dest.commit()
-        print(f"Committed and verified {len(results)} tables, {sum(results.values())} rows")
+        if verify_only:
+            dest.rollback()
+            print(f"Read-only verification passed: {len(results)} tables, {sum(results.values())} rows")
+        else:
+            dest.commit()
+            print(f"Committed and verified {len(results)} tables, {sum(results.values())} rows")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--add-missing", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-only", action="store_true",
+                      help="Compare existing records without writes; use a SELECT-only target account.")
+    mode.add_argument("--add-missing", action="store_true",
                         help="Insert missing rows into an existing snapshot. Any differing or extra row aborts the transaction.")
     args = parser.parse_args()
     local = os.environ.get('TAIZ_TEST_LOCAL_TIDB') == 'true'
@@ -156,7 +172,7 @@ def main():
                              database=os.environ['TIDB_DATABASE'],user=os.environ['TIDB_USERNAME'],
                              password=os.environ['DB_PASSWORD'],ssl=context,charset='utf8mb4',
                              autocommit=False) as dest:
-            copy_snapshot(pg, dest, args.add_missing)
+            copy_snapshot(pg, dest, args.add_missing, args.verify_only)
 
 
 if __name__ == '__main__':
