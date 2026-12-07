@@ -161,23 +161,42 @@ def main():
                       help="Compare existing records without writes; use a SELECT-only target account.")
     mode.add_argument("--add-missing", action="store_true",
                         help="Insert missing rows into an existing snapshot. Any differing or extra row aborts the transaction.")
+    parser.add_argument('--confirm-source', help='Exact PostgreSQL database name; required outside local tests.')
+    parser.add_argument('--confirm-target', help='Exact TiDB database name; required outside local tests.')
     args = parser.parse_args()
     local = os.environ.get('TAIZ_TEST_LOCAL_TIDB') == 'true'
     host = os.environ['TIDB_HOST']
     if local and (host != '127.0.0.1' or os.environ.get('PGHOST') != '127.0.0.1'):
         raise ValueError("Local test requires loopback")
+    if not local:
+        if not args.confirm_source or not args.confirm_target:
+            parser.error('Explicit --confirm-source and --confirm-target are required')
+        if args.confirm_source != os.environ.get('PGDATABASE') or args.confirm_target != os.environ.get('TIDB_DATABASE'):
+            parser.error('Database confirmation does not match connection configuration')
+        if os.environ.get('PGSERVICE') or os.environ.get('PGSERVICEFILE'):
+            parser.error('Use explicit PG connection settings rather than a service file')
     context = None if local else ssl.create_default_context(cafile=os.environ.get('TIDB_CA_FILE'))
     with psycopg.connect(sslmode='disable' if local else 'verify-full') as pg:
+        if not local and pg.info.dbname != args.confirm_source:
+            raise ValueError('Connected source database differs from confirmation')
         with pymysql.connect(host=host,port=int(os.environ.get('TIDB_PORT','4000')),
                              database=os.environ['TIDB_DATABASE'],user=os.environ['TIDB_USERNAME'],
                              password=os.environ['DB_PASSWORD'],ssl=context,charset='utf8mb4',
                              autocommit=False) as dest:
+            if not local:
+                with dest.cursor() as check:
+                    check.execute('SELECT DATABASE()')
+                    if check.fetchone()[0] != args.confirm_target:
+                        raise ValueError('Connected target database differs from confirmation')
+                dest.rollback()
             copy_snapshot(pg, dest, args.add_missing, args.verify_only)
 
 
 if __name__ == '__main__':
     try:
         main()
+    except ValueError as error:
+        sys.exit(str(error))
     except (psycopg.Error,pymysql.MySQLError) as error:
         # Driver messages can contain bound data, including credential hashes.
         code = error.sqlstate if isinstance(error,psycopg.Error) else error.args[0]
