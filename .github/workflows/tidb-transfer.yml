@@ -6,13 +6,20 @@ on:
       - 'backend/**'
       - 'scripts/*tidb*.py'
       - '.github/workflows/tidb-transfer.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'database/tidb-candidate/**'
+      - 'backend/**'
+      - 'scripts/*tidb*.py'
+      - '.github/workflows/tidb-transfer.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   foundation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -37,6 +44,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: backend/pom.xml
       - name: Verify TiDB driver and school access controls
         working-directory: backend
         env:
