@@ -38,6 +38,16 @@ for version in sorted({25, max(migrations)}):
     env = dict(os.environ,PGHOST="127.0.0.1",PGPORT="15432",PGUSER="postgres",PGDATABASE="postgres",
                TIDB_HOST="127.0.0.1",TIDB_PORT="14000",TIDB_USERNAME="root",DB_PASSWORD="",
                TIDB_DATABASE=target,TAIZ_TEST_LOCAL_TIDB="true")
+    # Remote mode must reject absent or mismatched confirmations before opening sockets.
+    remote = dict(env, TAIZ_TEST_LOCAL_TIDB="false")
+    missing_confirmation = subprocess.run(cmd, env=remote, capture_output=True, text=True)
+    assert missing_confirmation.returncode and "Explicit --confirm-source" in missing_confirmation.stderr
+    wrong_target = subprocess.run(cmd + ["--confirm-source", "postgres", "--confirm-target", "wrong"],
+                                  env=remote, capture_output=True, text=True)
+    assert wrong_target.returncode and "confirmation does not match" in wrong_target.stderr
+    wrong_source = subprocess.run(cmd + ["--confirm-source", "wrong", "--confirm-target", target],
+                                  env=remote, capture_output=True, text=True)
+    assert wrong_source.returncode and "confirmation does not match" in wrong_source.stderr
     print(f"Verifying migration from PostgreSQL schema v{version}", flush=True)
     subprocess.run(cmd,env=env,check=True)
     verify = cmd + ["--verify-only"]
