@@ -58,3 +58,39 @@ test('cancellation and application errors are preserved', async () => {
   await assert.rejects(load(async () => Response.json({ message_ar: 'غير مصرح' }, { status: 403 })).apiFetch('/schools'), /غير مصرح/);
   await assert.rejects(load(async () => new Response('', { status: 413 })).apiFetch('/upload'), /حجم الملف/);
 });
+
+test('public directory edge is opt-in and never forwards session credentials', async () => {
+  const env={NODE_ENV:'production', NEXT_PUBLIC_API_BASE_URL:'https://taiz-edu-api.onrender.com/api/v1', NEXT_PUBLIC_DIRECTORY_EDGE_ENABLED:'true'};
+  const api=load(async (url,opts)=>{
+    assert.equal(url,'https://taiz-edu-api.awsalhmydy503.workers.dev/api/v1/districts');
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.method,'GET');
+    assert.equal(new Headers(opts.headers).has('Authorization'),false);
+    assert.equal(new Headers(opts.headers).has('Content-Type'),false);
+    return Response.json([{id:'1',code:'001',nameAr:'مديرية'}]);
+  },env,'private-token');
+  assert.equal((await api.publicDirectoryFetch('/districts')).length,1);
+  await assert.rejects(api.publicDirectoryFetch('/auth/login'),/Invalid public directory route/);
+});
+test('public edge failure falls back only to anonymous production directory', async () => {
+  const env={NODE_ENV:'production', NEXT_PUBLIC_API_BASE_URL:'https://taiz-edu-api.onrender.com/api/v1', NEXT_PUBLIC_DIRECTORY_EDGE_ENABLED:'true'};
+  const calls=[];
+  const api=load(async (url,opts)=>{
+    calls.push(url);
+    assert.equal(opts.credentials,'omit');
+    assert.equal(new Headers(opts.headers).has('Authorization'),false);
+    return calls.length===1?Response.json({error:'unavailable'},{status:503}):Response.json([]);
+  },env,'private-token');
+  assert.deepEqual(await api.publicDirectoryFetch('/schools'),[]);
+  assert.deepEqual(calls,['https://taiz-edu-api.awsalhmydy503.workers.dev/api/v1/schools','https://taiz-edu-api.onrender.com/api/v1/schools']);
+});
+test('directory stays on configured API when edge is disabled or preview is used',async()=>{
+  for(const [base,enabled] of [['https://taiz-edu-api.onrender.com/api/v1','false'],['https://example.invalid/api/v1','true']]){
+    const api=load(async (url,opts)=>{
+      assert.equal(url,base+'/schools');
+      assert.equal(opts.credentials,'omit');
+      return Response.json([]);
+    },{NODE_ENV:'production',NEXT_PUBLIC_API_BASE_URL:base,NEXT_PUBLIC_DIRECTORY_EDGE_ENABLED:enabled},'private-token');
+    assert.deepEqual(await api.publicDirectoryFetch('/schools'),[]);
+  }
+});
