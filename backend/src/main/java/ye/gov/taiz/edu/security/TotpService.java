@@ -15,6 +15,8 @@ import java.util.*;
 
 @Service
 public class TotpService {
+    @Value("${taiz.database.tidb:false}")
+    private boolean tidb;
     private final JdbcTemplate db;
     private final String encryptionKey;
     public TotpService(JdbcTemplate db,@Value("${taiz.security.mfa-key:}") String encryptionKey) {
@@ -50,7 +52,7 @@ public class TotpService {
                     return db.update("""
                         UPDATE users SET mfa_last_step=? WHERE id=? AND mfa_enabled
                           AND mfa_secret_encrypted=? AND (mfa_last_step IS NULL OR mfa_last_step<?)
-                        """,step,user,encoded,step)==1;
+                        """,step,tidb?user.toString():user,encoded,step)==1;
                 }
             }
             return false;
