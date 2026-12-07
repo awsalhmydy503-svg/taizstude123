@@ -4,6 +4,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'mobile_library.dart';
 import 'mobile_homework.dart';
+import 'mobile_live.dart';
+import 'mobile_practice.dart';
+import 'mobile_timetable.dart';
 import 'mobile_roles.dart';
 import 'public_portal.dart';
 
@@ -112,6 +115,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _mfaCtrl = TextEditingController();
+  String? _requestedRole;
   bool _loading = false;
   bool _showPassword=false;
   String? _error;
@@ -124,26 +128,30 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
 
   Future<void> _login() async {
     if (_loading) return;
-    final uri = Uri.tryParse(apiBase);
+    final username = normalizeTaizLogin(_userCtrl.text);
+    final selectedApi = taizLoginApi(apiBase, username);
+    final uri = Uri.tryParse(selectedApi);
     if (uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty||uri.hasQuery||uri.hasFragment) {
       setState(()=>_error='يلزم إعداد عنوان خادم HTTPS المعتمد في نسخة التطبيق');
       return;
     }
-    if(_userCtrl.text.trim().isEmpty||_passCtrl.text.isEmpty){setState(()=>_error='أدخل اسم المستخدم وكلمة المرور');return;}
+    if(isTaizDemo(username)&&_requestedRole==null){setState(()=>_error='اختر الصفة التجريبية');return;}
+    if(username.isEmpty||_passCtrl.text.isEmpty){setState(()=>_error='أدخل اسم المستخدم وكلمة المرور');return;}
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await http.post(
-        Uri.parse('$apiBase/auth/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'username': _userCtrl.text.trim(),
+      final request = http.Request('POST', Uri.parse('$selectedApi/auth/login'))
+        ..followRedirects=false
+        ..headers['Content-Type']='application/json'
+        ..body=jsonEncode({
+          'username': username,
           'password': _passCtrl.text,
-          'mfaCode': _mfaCtrl.text.trim().isEmpty ? null : _mfaCtrl.text.trim(),
-        }),
-      ).timeout(const Duration(seconds:20));
+          if(_requestedRole!=null) 'roleCode': _requestedRole,
+          'mfaCode': _mfaCtrl.text.trim().isEmpty ? null : normalizeTaizLogin(_mfaCtrl.text),
+        });
+      final res = await request.send().then(http.Response.fromStream).timeout(const Duration(seconds:20));
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (res.statusCode == 200) {
         if (!mounted) return;
@@ -155,6 +163,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         }
         final role = user['role_code'] as String;
         final name = user['full_name_ar'] as String;
+        if(_requestedRole!=null&&role!=_requestedRole){setState(()=>_error='لم يؤكد الخادم الصفة المطلوبة');return;}
         if (role != 'student' && !mobileRoles.containsKey(role)) {
           setState(() => _error='لا تتوفر واجهة لهذا الدور بعد'); return;
         }
@@ -165,8 +174,8 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
         _mfaCtrl.clear();
         Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (routeContext) =>
           role == 'student' ? StudentMobileHome(token: token, fullName: name,
-            accountId: user['id'].toString(), schoolId: user['school_id'].toString())
-          : RoleMobileHome(role: role, fullName: name, token: token, apiBase: apiBase,
+            accountId: user['id'].toString(), schoolId: user['school_id'].toString(), apiBase: selectedApi)
+          : RoleMobileHome(role: role, fullName: name, token: token, apiBase: selectedApi,
             onLogout: () => Navigator.of(routeContext).popUntil((route) => route.isFirst))));
       } else {
         if(mounted)setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
@@ -218,19 +227,28 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                 TextField(
                   controller: _userCtrl,
                   autocorrect: false,
-                  maxLength: 100,
-                  decoration: const InputDecoration(labelText: 'اسم المستخدم', prefixIcon: Icon(Icons.person_outline_rounded)),
+                  enabled: !_loading,
+                  onChanged: (_) => setState(() { _requestedRole=null; _mfaCtrl.clear(); _error=null; }),
+                  maxLength: 128,
+                  decoration: const InputDecoration(labelText: 'رقم الهاتف أو اسم المستخدم', prefixIcon: Icon(Icons.person_outline_rounded)),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passCtrl,
+                  enabled: !_loading,
                   obscureText: !_showPassword,
                   enableSuggestions: false,
                   autocorrect: false,
                   decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline_rounded), suffixIcon:IconButton(tooltip:_showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور',icon:Icon(_showPassword?Icons.visibility_off:Icons.visibility),onPressed:()=>setState(()=>_showPassword=!_showPassword))),
                 ),
                 const SizedBox(height: 12),
+                DropdownButtonFormField<String>(key: ValueKey(_requestedRole ?? ''), initialValue: _requestedRole ?? '', isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'الصفة / البوابة', prefixIcon: Icon(Icons.badge_outlined)),
+                  items: [const DropdownMenuItem(value: '', child: Text('الصفة المعتمدة تلقائياً')), const DropdownMenuItem(value: 'student', child: Text('الطالب')), for(final entry in mobileRoles.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value.title))],
+                  onChanged: _loading ? null : (v) => setState(() { _requestedRole=v==null||v.isEmpty?null:v; _mfaCtrl.clear(); _error=null; })),
+                const SizedBox(height: 12),
                 TextField(
+                  enabled: !_loading,
                   controller: _mfaCtrl,
                   keyboardType: TextInputType.number,
                   textDirection: TextDirection.ltr,
@@ -260,7 +278,8 @@ class StudentMobileHome extends StatefulWidget {
   final String fullName;
   final String accountId;
   final String schoolId;
-  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId});
+  final String apiBase;
+  const StudentMobileHome({super.key, required this.token, required this.fullName, required this.accountId, required this.schoolId, this.apiBase = const String.fromEnvironment('TAIZ_API_BASE')});
 
   @override
   State<StudentMobileHome> createState() => _StudentMobileHomeState();
@@ -282,7 +301,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
     if(_loadingSchedule)return;
     setState(()=>_loadingSchedule=true);
     try{
-      final res=await http.get(Uri.parse('${_MobileLoginScreenState.apiBase}/classrooms/my-schedule'),headers:{'Authorization':'Bearer ${widget.token}'}).timeout(const Duration(seconds:20));
+      final res=await http.get(Uri.parse('${widget.apiBase}/classrooms/my-schedule'),headers:{'Authorization':'Bearer ${widget.token}'}).timeout(const Duration(seconds:20));
       if(!mounted)return;
       setState((){
         if(res.statusCode==200){_sessions=jsonDecode(utf8.decode(res.bodyBytes)) as List;_statusMessage=null;}
@@ -295,6 +314,7 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
   void _logout() => Navigator.of(context).popUntil((route) => route.isFirst);
 
   void _navigate(int index) => setState(() => _tab = index);
+  void _openService(String title, Widget body) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
 
   String _sessionTitle(dynamic session) => session is Map
       ? (session['title_ar']?.toString() ?? 'حصة دراسية') : 'حصة دراسية';
@@ -372,7 +392,8 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
       FilledButton.icon(onPressed: () => _navigate(1),
         icon: const Icon(Icons.play_circle_outline_rounded), label: const Text('الحصص المباشرة والجدول')),
       const SizedBox(height: 8),
-      const Text('عرض المواعيد فقط؛ مشاهدة البث تتم حالياً عبر منصة الويب.', style: TextStyle(fontSize: 12)),
+      OutlinedButton.icon(onPressed: () => _openService('البث المباشر', MobileLive(apiBase: widget.apiBase, token: widget.token, teacher: false)), icon: const Icon(Icons.live_tv_outlined), label: const Text('دخول قاعة البث التجريبية')),
+      const Text('البث المدمج قيد التحقق في بيئة المعاينة فقط.', style: TextStyle(fontSize: 12)),
       const SizedBox(height: 20),
       Text('اختصاراتي', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
@@ -384,6 +405,8 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
           SizedBox(width: width, child: _PortalTile(icon: Icons.calendar_month_rounded, label: 'جدولي الدراسي', onTap: () => _navigate(1))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.menu_book_rounded, label: 'مكتبتي', onTap: () => _navigate(2))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.assignment_rounded, label: 'الواجبات', onTap: () => _navigate(3))),
+          SizedBox(width: width, child: _PortalTile(icon: Icons.quiz_outlined, label: 'التدريبات', onTap: () => _openService('التدريبات', MobilePractice(apiBase: widget.apiBase, token: widget.token)))),
+          SizedBox(width: width, child: _PortalTile(icon: Icons.calendar_view_week, label: 'الجدول الأسبوعي', onTap: () => _openService('الجدول الأسبوعي', MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: false)))),
         ]);
       }),
     ],
@@ -442,8 +465,8 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
       bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: _navigate, destinations: destinations),
       body: IndexedStack(index: _tab, children: [
         _home(), _schedule(),
-        MobileLibrary(apiBase: _MobileLoginScreenState.apiBase, token: widget.token, accountId: widget.accountId, schoolId: widget.schoolId),
-        MobileHomework(apiBase: _MobileLoginScreenState.apiBase, token: widget.token, accountId: widget.accountId, schoolId: widget.schoolId),
+        MobileLibrary(apiBase: widget.apiBase, token: widget.token, accountId: widget.accountId, schoolId: widget.schoolId),
+        MobileHomework(apiBase: widget.apiBase, token: widget.token, accountId: widget.accountId, schoolId: widget.schoolId),
       ]),
     );
   }
