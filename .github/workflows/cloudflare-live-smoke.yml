@@ -1,0 +1,55 @@
+name: Cloudflare live public edge smoke
+on:
+  push:
+    branches: [integration/cloudflare-live-smoke]
+    paths: ['.github/workflows/cloudflare-live-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify actual public endpoints without credentials
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.error
+          BASE = 'https://taiz-edu-api.awsalhmydy503.workers.dev'
+          PORTAL = 'https://frontend-aws-041c.vercel.app'
+          failed = False
+          cases = [
+              ('/health', 200, None),
+              ('/api/v1/districts', 200, {'id','code','nameAr'}),
+              ('/api/v1/schools', 200, {'id','districtId','ministryCode','nameAr','educationStage','status'}),
+              ('/api/v1/districts?utm_source=chatgpt.com', 200, {'id','code','nameAr'}),
+              ('/api/v1/districts?district_id=1', 400, None),
+              ('/api/v1/auth/login', 404, None),
+          ]
+          for path, expected, fields in cases:
+              try:
+                  req = urllib.request.Request(BASE+path, headers={'Accept':'application/json','Origin':PORTAL})
+                  try:
+                      response = urllib.request.urlopen(req, timeout=20)
+                  except urllib.error.HTTPError as exc:
+                      response = exc
+                  with response:
+                      status = response.status
+                      body = json.loads(response.read())
+                      cors = response.headers.get('Access-Control-Allow-Origin')
+                      valid = status == expected and cors == PORTAL
+                      if fields:
+                          valid = valid and isinstance(body,list) and all(isinstance(row,dict) and set(row)==fields for row in body)
+                          if '/schools' in path and isinstance(body,list):
+                              valid = valid and all(row.get('status')=='active' for row in body)
+                      elif path=='/health':
+                          valid = valid and body.get('service')=='public-directory-edge' and body.get('database')=='not_checked'
+                      detail = f'rows={len(body)}' if isinstance(body,list) else f'error={body.get("error","none")}' if isinstance(body,dict) else 'invalid'
+                      print(f'{path}: HTTP {status}, CORS={cors==PORTAL}, {detail}, pass={valid}')
+                      failed |= not valid
+              except Exception as exc:
+                  print(f'{path}: probe failed ({type(exc).__name__})')
+                  failed = True
+          raise SystemExit(1 if failed else 0)
+          PY
