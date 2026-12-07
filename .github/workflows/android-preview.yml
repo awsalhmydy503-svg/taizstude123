@@ -58,14 +58,20 @@ jobs:
         run: >-
           bash ../scripts/retry-dependency-download.sh flutter build apk --debug
           --dart-define=TAIZ_PUBLIC_DIRECTORY_BASE=https://taiz-education-v2-api-preview.onrender.com/api/v1
+      - name: Build connected isolated demo APK
+        working-directory: mobile-flutter
+        run: |
+          mkdir -p ../apk-evidence
+          cp build/app/outputs/flutter-apk/app-debug.apk ../apk-evidence/taiz-ui-preview-debug.apk
+          bash ../scripts/retry-dependency-download.sh flutter build apk --debug --dart-define=TAIZ_PUBLIC_DIRECTORY_BASE=https://taiz-education-v2-api-preview.onrender.com/api/v1 --dart-define=TAIZ_API_BASE=https://taiz-education-v2-api-preview.onrender.com/api/v1
       - name: Save checksum and label
         shell: bash
         run: |
           mkdir -p apk-evidence
-          cp mobile-flutter/build/app/outputs/flutter-apk/app-debug.apk apk-evidence/taiz-ui-preview-debug.apk
-          (cd apk-evidence && sha256sum taiz-ui-preview-debug.apk > SHA256SUMS)
+          cp mobile-flutter/build/app/outputs/flutter-apk/app-debug.apk apk-evidence/taiz-connected-demo-debug.apk
+          (cd apk-evidence && sha256sum *.apk > SHA256SUMS)
           git rev-parse HEAD > apk-evidence/COMMIT.txt
-          printf '%s\n' 'Android debug preview. Public directory enabled. Account sign-in unavailable.' > apk-evidence/README.txt
+          printf '%s\n' 'UI preview: public directory enabled, sign-in unavailable.' 'Connected demo: isolated preview API only; never use production credentials or student records.' 'Both packages are debug signed, not production releases.' > apk-evidence/README.txt
       - uses: actions/upload-artifact@v4
         with:
           name: taiz-android-ui-preview
