@@ -5,6 +5,16 @@ import 'package:taiz_elearning_mobile/main.dart';
 import 'package:taiz_elearning_mobile/mobile_roles.dart';
 
 void main() {
+  test('normalize phone login and isolate the demo account', () {
+    expect(normalizeTaizLogin('٠٠٩٦٧٧٣٩٣٨٦٠٤٦'), '739386046');
+    expect(normalizeTaizLogin('+967739386046'), '739386046');
+    expect(normalizeTaizLogin('۱۲۳۴۵۶'), '123456');
+    expect(taizLoginApi(taizProductionApi, '739386046'), taizPreviewApi);
+    expect(taizLoginApi(taizProductionApi, 'demo.taiz'), taizPreviewApi);
+    expect(taizLoginApi(taizProductionApi, 'teacher.normal'), taizProductionApi);
+    expect(taizLoginApi('https://taiz-edu-api.onrender.com/', 'teacher.normal'), taizProductionApi);
+  });
+
   test('Known non-student roles have only fixed scoped read routes', () {
     expect(mobileRoles.keys.toSet(), {
       'lecturer','school_principal','guardian','supervisor','governorate_admin',
