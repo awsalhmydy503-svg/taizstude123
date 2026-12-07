@@ -6,10 +6,11 @@ on:
       - 'mobile-flutter/**'
       - '.github/workflows/mobile-ci.yml'
   push:
-    branches: ['develop/taiz-digital-schools-v2']
+    branches: ['main', 'develop/taiz-digital-schools-v2', 'integration/assessment-mobile-current-main']
     paths:
       - 'mobile-flutter/**'
       - '.github/workflows/mobile-ci.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

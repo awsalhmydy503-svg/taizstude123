@@ -2,6 +2,26 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'mobile_guardian.dart';
+import 'mobile_live.dart';
+import 'mobile_timetable.dart';
+
+const taizProductionApi = 'https://taiz-edu-api.onrender.com/api/v1';
+const taizPreviewApi = 'https://taiz-education-v2-api-preview.onrender.com/api/v1';
+String normalizeTaizLogin(String input) {
+  var value = input.trim();
+  for(var i=0;i<10;i++){
+    value=value.replaceAll('٠١٢٣٤٥٦٧٨٩'[i],i.toString()).replaceAll('۰۱۲۳۴۵۶۷۸۹'[i],i.toString());
+  }
+  return value.replaceFirstMapped(RegExp(r'^(?:\+967|00967)(7\d{8})$'),(m)=>m.group(1)!);
+}
+bool isTaizDemo(String value) => value=='demo.taiz'||value=='739386046';
+String taizLoginApi(String configured,String username){
+  var base=configured.trim().replaceFirst(RegExp(r'/+$'),'');
+  if(base=='https://taiz-edu-api.onrender.com')base=taizProductionApi;
+  if(isTaizDemo(username)&&base==taizProductionApi)return taizPreviewApi;
+  return base;
+}
+
 
 class RoleSection {
   final String title, endpoint;
@@ -102,6 +122,11 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
               ]))))),
         ]);
       }),
+      if(widget.role=='lecturer') ...[
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('استوديو المعلم')), body: MobileLive(apiBase: widget.apiBase, token: widget.token, teacher: true)))), icon: const Icon(Icons.videocam_outlined), label: const Text('استوديو البث التجريبي')),
+        OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الجدول الأسبوعي')), body: MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: true)))), icon: const Icon(Icons.calendar_view_week), label: const Text('الجدول الأسبوعي')),
+      ],
       const SizedBox(height: 16),
       const Text('هذه المساحة تعرض السجلات المتاحة لحسابك. إجراءات الإدارة والبث غير المتاحة في التطبيق تُستكمل من منصة الويب.'),
     ]);
