@@ -2,6 +2,7 @@
 import {useSyncExternalStore,useEffect,useRef} from 'react';
 import Link from 'next/link';
 import type {ReactNode,MouseEvent} from 'react';
+import {EMERGENCY_UNITS} from '@/config/emergencyUnits';
 
 const EVENT='taiz-service-navigation';
 const HOME='workspace-overview';
@@ -11,7 +12,7 @@ const screens:Record<string,readonly string[]>={
  '/dashboard/studio':['attendance-management','my-weekly-timetable','homework','practice-learning','official-exam-admin','teacher-videos','teacher-library','education-card'],
  '/dashboard/school':['school-platform','school-management','school-sections','school-timetable','school-attendance','school-enrollment','attendance-management','guardian-review','account-readiness','learning-reports','inspection-followups','official-exam-admin','school-videos','school-library'],
  '/dashboard/guardian':['guardian-children','guardian-link'],
- '/dashboard/central':['create-school','school-directory','platform-registry','office-admissions','account-readiness','learning-reports','inspection-followups','official-exam-admin','security-audit'],
+ '/dashboard/central':['emergency-units',...EMERGENCY_UNITS.map(u=>u.id),'create-school','school-directory','platform-registry','office-admissions','account-readiness','learning-reports','inspection-followups','official-exam-admin','security-audit'],
  '/dashboard/exams':['exam-list','exam-results','exam-management'],
  '/dashboard/supervision':['inspection-new','inspection-history','inspection-followups','learning-reports'],
  '/dashboard/noc':['noc-new','noc-tickets']
@@ -29,6 +30,12 @@ export function ServiceLink({service,children,className,onClick,active,path}:{se
  return <Link href={serviceHref(service,path)} className={className} aria-current={(active??(selected===service&&(!path||(typeof window!=='undefined'&&window.location.pathname===path))))?'page':undefined} onClick={navigate} prefetch={false}>{children}</Link>;
 }
 const symbols:Record<string,string>={
+ 'emergency-operations':'M12 3l9 17H3z M12 9v5 M12 17v.1',
+ 'emergency-platforms':'M3 4h18v13H3z M8 21h8 M12 17v4 M9 8l6 3-6 3z',
+ 'emergency-alternatives':'M4 19V15 M9 19V11 M14 19V7 M19 19V3',
+ 'emergency-training':'M2 9l10-5 10 5-10 5z M6 11v7l6 3 6-3v-7',
+ 'emergency-evaluation':'M4 4v16h16 M8 16v-4 M12 16V8 M16 16V5',
+ 'emergency-units':'M12 3v5 M4 12h16 M4 12v6 M12 8v10 M20 12v6 M2 18h4v4H2z M10 18h4v4h-4z M18 18h4v4h-4z',
  'workspace-overview':'M3 12l9-8 9 8v9H3z M9 21v-7h6v7',
  'homework':'M6 3h9l3 3v15H6z M14 3v5h5 M9 12h6 M9 16h6',
  'library':'M4 4h4v16H4z M10 4h4v16h-4z M16 5l3-1 4 15-3 1z',
