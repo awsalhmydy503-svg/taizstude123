@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import LearningReports from '@/components/LearningReports';
 import { apiFetch } from '@/lib/api';
@@ -130,7 +131,7 @@ export default function SupervisionPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard"><WorkspaceNav title="الإشراف والتوجيه" items={[["#workspace-overview","نظرة عامة"],["#inspection-new","تسجيل زيارة"],["#inspection-history","سجل الزيارات"],["#inspection-followups","المتابعة"],["#learning-reports","تقارير التعليم"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
+<WorkspaceScreen id="workspace-overview">        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">الفصل 12 • بوابة التوجيه والرقابة وتقييم الجودة</span>
           <h2 className="text-2xl font-extrabold mt-1">بطاقة التقييم التوجيهي ذات المحاور العشرة المستقلة</h2>
           <p className="text-xs text-slate-300 mt-1">
@@ -149,8 +150,8 @@ export default function SupervisionPortalPage() {
           </div>
         )}
 
-        {/* Evaluation Form */}
-        <section id="inspection-new" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+        {/* Evaluation Form */}</WorkspaceScreen>
+<WorkspaceScreen id="inspection-new" title="تسجيل زيارة">        <section id="inspection-new" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
             + توثيق زيارة توجيهية جديدة (المدارس المكلف بها: {loading || loadError ? '—' : schools.length})
           </h3>
@@ -241,10 +242,10 @@ export default function SupervisionPortalPage() {
             </fieldset>
             {!loading && !loadError && schools.length === 0 && <p role="status" className="mt-3 text-sm text-slate-600">لا توجد مدارس ضمن نطاق التكليف الحالي.</p>}
           </form>
-        </section>
+        </section></WorkspaceScreen>
 
         {/* Documented Inspection Visits */}
-        <section id="inspection-history" className="space-y-4">
+<WorkspaceScreen id="inspection-history" title="سجل الزيارات">        <section id="inspection-history" className="space-y-4">
           <h3 className="text-lg font-extrabold text-[#0B2D5B]">📋 سجل الزيارات التوجيهية الموثقة ({loading || loadError ? '—' : visits.length})</h3>
           {!loading && !loadError && visits.length === 0 && <p className="text-sm text-slate-600">لا توجد زيارات موثقة ضمن نطاق التكليف.</p>}
           {!loading && !loadError && visits.map((v) => (
@@ -274,9 +275,9 @@ export default function SupervisionPortalPage() {
               </p>
             </div>
           ))}
-        </section>
-        <InspectionFollowups mode="supervisor"/>
-        <LearningReports />
+        </section></WorkspaceScreen>
+<WorkspaceScreen id="inspection-followups" title="المتابعة">        <InspectionFollowups mode="supervisor"/></WorkspaceScreen>
+<WorkspaceScreen id="learning-reports" title="تقارير التعليم">        <LearningReports /></WorkspaceScreen>
       </div></main>
     </div>
   );
