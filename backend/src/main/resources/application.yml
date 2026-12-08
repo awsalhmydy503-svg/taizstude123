@@ -48,8 +48,12 @@ management:
 
 taiz:
   security:
+    scoped-runtime-roles: ${TAIZ_SECURITY_SCOPED_RUNTIME_ROLES:false}
     mfa-key: ${TAIZ_MFA_ENCRYPTION_KEY:}
     require-privileged-mfa: ${TAIZ_REQUIRE_PRIVILEGED_MFA:true}
+  supabase:
+    runtime-preflight:
+      enabled: ${TAIZ_SUPABASE_RUNTIME_PREFLIGHT_ENABLED:false}
   jwt:
     secret: ${TAIZ_JWT_SECRET}
     expiration-ms: 3600000

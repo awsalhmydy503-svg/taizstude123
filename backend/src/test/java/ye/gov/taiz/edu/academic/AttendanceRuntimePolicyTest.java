@@ -112,6 +112,22 @@ class AttendanceRuntimePolicyTest {
         assertEquals(0,runtime.queryForObject("SELECT count(id)::int FROM live_sessions",Integer.class));
         assertEquals(2,db.queryForObject("SELECT count(*)::int FROM attendance_records WHERE school_id=?",Integer.class,school));
         assertEquals(0,db.queryForObject("SELECT count(*)::int FROM attendance_records WHERE school_id=?",Integer.class,otherSchool));
+        db.execute("ALTER ROLE taiz_attendance_runtime NOLOGIN");
+        db.update("UPDATE users SET account_status='active' WHERE id=?",user);
+        var ownerRoles=new ActiveRoleService(db,new DemoAccountPolicy(false));
+        var routed=new AttendanceManagementController(db,ownerRoles);
+        org.springframework.test.util.ReflectionTestUtils.setField(routed,"scopedRuntimeRoles",true);
+        var routedTx=new TransactionTemplate(new DataSourceTransactionManager(src));
+        try{
+            authenticate(lecturer);
+            routedTx.executeWithoutResult(s->{
+                assertEquals(List.of(session),routed.sessions(lecturer).stream().map(m->m.get("id")).toList());
+                assertEquals("taiz_attendance_runtime",db.queryForObject("SELECT current_user",String.class));
+            });
+            assertThrows(TenantAccessException.class,()->routedTx.execute(s->routed.roster(outside.session(),lecturer)));
+            assertEquals("present",routedTx.execute(s->routed.mark(session,lecturer,new AttendanceManagementController.Mark(student,"present","late"))).get("status"));
+            assertEquals(pg.getUsername(),db.queryForObject("SELECT current_user",String.class));
+        }finally{SecurityContextHolder.clearContext();}
     }
 
     private static void assertDenied(org.junit.jupiter.api.function.Executable action) {

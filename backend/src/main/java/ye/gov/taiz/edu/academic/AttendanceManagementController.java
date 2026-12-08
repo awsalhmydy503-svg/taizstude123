@@ -20,9 +20,11 @@ public class AttendanceManagementController {
     private final ActiveRoleService roles;
     @org.springframework.beans.factory.annotation.Value("${taiz.security.attendance-transaction-scope:false}")
     private boolean attendanceTransactionScope;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.scoped-runtime-roles:false}")
+    private boolean scopedRuntimeRoles;
 
     private void installScope(TaizUserPrincipal p) {
-        if (!attendanceTransactionScope) return;
+        if (!attendanceTransactionScope && !scopedRuntimeRoles) return;
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(p.userId()==null || p.tenantId()==null || auth==null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal()))
             throw new TenantAccessException("نطاق المصادقة غير صالح");
@@ -41,6 +43,7 @@ public class AttendanceManagementController {
                 p.districtId()==null?"":p.districtId().toString(),p.schoolId().toString());
             return true;
         });
+        if(scopedRuntimeRoles) ye.gov.taiz.edu.security.ScopedRuntimeRole.ATTENDANCE.activate(db);
     }
 
     public AttendanceManagementController(JdbcTemplate db,ActiveRoleService roles){this.db=db;this.roles=roles;}
