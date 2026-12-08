@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import LearningAlerts from '@/components/LearningAlerts';
+import {ServiceLink} from '@/components/ServiceScreen';
 interface StoredUser{username:string;full_name_ar:string;role_code:string}
 const roles:Record<string,{name:string;links:[string,string][]}>={
  governorate_admin:{name:'الإدارة المركزية',links:[['/dashboard/central','مركز القيادة'],['/dashboard/exams','الاختبارات']]},
@@ -52,7 +53,7 @@ export default function MinisterialHeader(){
  <div className="teds-header-inner teds-brand-row">
  <Link href="/" className="teds-brand-link flex items-center gap-3 min-w-0">
  <div className="teds-official-emblem"><img src="/images/official-emblem.jpg" alt="الشعار الرسمي" className="w-full h-full object-contain"/></div>
- <div className="min-w-0"><h1 className="text-sm sm:text-lg font-extrabold leading-tight">مكتب التربية والتعليم بمحافظة تعز</h1><p className="text-[11px] sm:text-xs text-blue-100 mt-1">الإدارة العامة للمنصة الإلكترونية</p></div>
+ <div className="min-w-0"><h1 className="teds-ministerial-title">مكتب التربية والتعليم بمحافظة تعز</h1><p className="text-[11px] sm:text-xs text-blue-100 mt-1">الإدارة العامة للمنصة الإلكترونية</p></div>
  </Link>
  <div className="teds-header-actions flex items-center gap-2">
  <button type="button" className="teds-display-button" aria-pressed={night} onClick={changeTheme} aria-label={night?"تفعيل الوضع النهاري":"تفعيل الوضع الليلي"} title={night?"الوضع النهاري":"الوضع الليلي"}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d={night?"M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2":"M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"}/>{night&&<circle cx="12" cy="12" r="4"/>}</svg></button>
@@ -65,9 +66,10 @@ export default function MinisterialHeader(){
  <button ref={menuButton} type="button" className="sm:hidden teds-nav-button" aria-expanded={menu} aria-controls="portal-navigation" onClick={()=>setMenu(v=>!v)}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d={menu?'M6 6l12 12M18 6 6 18':'M4 6h16M4 12h16M4 18h16'}/></svg>{menu?'إغلاق القائمة':'القائمة الرئيسية'}</button>
  <nav id="portal-navigation" aria-label="التنقل الرئيسي" className={(menu?'flex':'hidden')+' sm:flex flex-wrap items-center gap-1 w-full sm:w-auto'}>
  <Link href="/" aria-current={pathname==='/'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">الرئيسية</Link>
- <Link href="/#about" onClick={()=>setMenu(false)} className="teds-nav-link">عن المنصة</Link>
+ <ServiceLink path="/" service="about" onClick={()=>setMenu(false)} className="teds-nav-link">عن المنصة</ServiceLink>
+ <Link href="/dashboard/tasks" aria-current={pathname==='/dashboard/tasks'?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link teds-tasks-link">معرفة المهام</Link>
  {role?.links.map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMenu(false)} className="teds-nav-link">{label}</Link>)}
- {ready&&!user&&<><Link href="/login" prefetch={false} onClick={()=>setMenu(false)} className="teds-nav-link">طلب حساب / دخول</Link><Link href="/#role-guide" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المستخدمين</Link><Link href="/#schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس</Link><Link href="/#student-registration" onClick={()=>setMenu(false)} className="teds-nav-link">الالتحاق</Link><Link href="/#portal-help" onClick={()=>setMenu(false)} className="teds-nav-link">المساعدة</Link></>}
+ {ready&&!user&&<><Link href="/login" prefetch={false} onClick={()=>setMenu(false)} className="teds-nav-link">طلب حساب / دخول</Link><ServiceLink path="/" service="role-guide" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المستخدمين</ServiceLink><ServiceLink path="/" service="schools-directory" onClick={()=>setMenu(false)} className="teds-nav-link">دليل المدارس</ServiceLink><ServiceLink path="/" service="student-registration" onClick={()=>setMenu(false)} className="teds-nav-link">الالتحاق</ServiceLink><ServiceLink path="/" service="portal-help" onClick={()=>setMenu(false)} className="teds-nav-link">المساعدة</ServiceLink></>}
  </nav><span className="teds-role-label text-xs text-slate-600">{user?role?.name:ready?'المنظومة التعليمية الرقمية':''}</span>
  </div></div></header>;
 }
