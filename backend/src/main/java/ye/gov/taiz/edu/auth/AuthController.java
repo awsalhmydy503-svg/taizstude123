@@ -33,6 +33,45 @@ public class AuthController {
     @PersistenceContext
     private EntityManager entityManager;
 
+    @Value("${taiz.security.auth-transaction-scope:false}")
+    private boolean authTransactionScope;
+
+    // PostgreSQL rehearsal only. This lookup context does not establish
+    // an authenticated identity; credentials and MFA must still pass.
+    private void installLoginLookupScope(String username) {
+        if (!authTransactionScope) return;
+        if (tidb || !org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+            || !entityManager.isJoinedToTransaction()) {
+            throw new IllegalStateException("Auth scope requires an active PostgreSQL transaction");
+        }
+        entityManager.createNativeQuery("""
+            SELECT set_config('app.login_lookup_username', :username, true),
+                   set_config('app.current_user_id', '', true),
+                   set_config('app.current_tenant_id', '', true),
+                   set_config('app.current_role', '', true),
+                   set_config('app.current_district_id', '', true),
+                   set_config('app.current_school_id', '', true)
+            """).setParameter("username", username).getSingleResult();
+    }
+
+    private void installAuthenticatedLoginScope(TaizUserPrincipal p) {
+        if (!authTransactionScope) return;
+        entityManager.createNativeQuery("""
+            SELECT set_config('app.login_lookup_username', '', true),
+                   set_config('app.current_user_id', :uid, true),
+                   set_config('app.current_tenant_id', :tenant, true),
+                   set_config('app.current_role', :role, true),
+                   set_config('app.current_district_id', :district, true),
+                   set_config('app.current_school_id', :school, true)
+            """).setParameter("uid",p.userId().toString())
+            .setParameter("tenant",p.tenantId().toString())
+            .setParameter("role",p.roleCode())
+            .setParameter("district",p.districtId()==null?"":p.districtId().toString())
+            .setParameter("school",p.schoolId()==null?"":p.schoolId().toString())
+            .getSingleResult();
+    }
+
+
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuditLogService auditLogService;
@@ -77,6 +116,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                 "code","INVALID_CREDENTIALS","message_ar","اسم المستخدم أو كلمة المرور غير صحيحة"));
         }
+        installLoginLookupScope(req.username().trim());
         String requestedRole=req.roleCode()==null || req.roleCode().isBlank() ? null : req.roleCode().trim();
         String sql = "SELECT u.id, u.username, u.full_name_ar, u.password_hash, u.mfa_enabled, " +
                      "u.account_status, u.tenant_id, u.district_id, u.school_id, r.code, u.mfa_secret_encrypted " +
@@ -141,6 +181,7 @@ public class AuthController {
         TaizUserPrincipal principal = new TaizUserPrincipal(
                 userId, username, fullNameAr, roleCode, tenantId, districtId, schoolId
         );
+        installAuthenticatedLoginScope(principal);
         String token = jwtTokenProvider.generateToken(principal);
 
         auditLogService.log(userId, tenantId, schoolId,
