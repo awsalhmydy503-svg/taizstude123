@@ -52,6 +52,24 @@ for version in sorted({25, max(migrations)}):
     subprocess.run(cmd,env=env,check=True)
     verify = cmd + ["--verify-only"]
     subprocess.run(verify,env=env,check=True)
+    # Supabase uses a private schema. Compare the same fixture through that schema
+    # without any permission to write through the comparison path.
+    with psycopg.connect(host="127.0.0.1",port=15432,dbname="postgres",user="postgres",sslmode="disable") as pg:
+        from psycopg import sql
+        pg.execute("CREATE SCHEMA taiz_app")
+        tables=pg.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'flyway_schema_history'").fetchall()
+        for (name,) in tables:
+            pg.execute(sql.SQL("CREATE TABLE taiz_app.{} AS TABLE public.{}").format(sql.Identifier(name),sql.Identifier(name)))
+    private_verify=verify+["--pg-schema","taiz_app"]
+    subprocess.run(private_verify,env=env,check=True)
+    forbidden=subprocess.run(cmd+["--pg-schema","taiz_app"],env=env,capture_output=True,text=True)
+    assert forbidden.returncode and "read-only comparison" in forbidden.stderr
+    with psycopg.connect(host="127.0.0.1",port=15432,dbname="postgres",user="postgres",sslmode="disable") as pg:
+        pg.execute("UPDATE taiz_app.schools SET name_ar=name_ar || ' fixture' WHERE id=(SELECT id FROM taiz_app.schools LIMIT 1)")
+    mismatch=subprocess.run(private_verify,env=env,capture_output=True,text=True)
+    assert mismatch.returncode and "Value mismatch" in mismatch.stderr
+    with psycopg.connect(host="127.0.0.1",port=15432,dbname="postgres",user="postgres",sslmode="disable") as pg:
+        pg.execute("DROP SCHEMA taiz_app CASCADE")
     retry = subprocess.run(cmd,env=env,capture_output=True,text=True)
     assert retry.returncode and "Target must be empty" in retry.stderr
     incremental = cmd + ["--add-missing"]

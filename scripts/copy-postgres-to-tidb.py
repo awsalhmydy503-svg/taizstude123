@@ -26,7 +26,9 @@ def identifier(value):
     return value
 
 
-def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
+def copy_snapshot(pg, dest, add_missing=False, verify_only=False, pg_schema='public'):
+    if pg_schema not in ('public', 'taiz_app') or (pg_schema != 'public' and not verify_only):
+        raise ValueError('Private schema is allowed only for read-only comparison')
     if add_missing and verify_only:
         raise ValueError('Choose either incremental copy or read-only verification')
     pg.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -36,14 +38,14 @@ def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
     for table, col, kind in pg.execute("""
         SELECT c.table_name,c.column_name,c.udt_name FROM information_schema.columns c
         JOIN information_schema.tables t USING(table_schema,table_name)
-        WHERE c.table_schema='public' AND t.table_type='BASE TABLE'
+        WHERE c.table_schema=%s AND t.table_type='BASE TABLE'
           AND c.table_name <> 'flyway_schema_history' ORDER BY c.table_name,c.ordinal_position
-        """):
+        """, (pg_schema,)):
         src.setdefault(identifier(table), {})[identifier(col)] = kind
     all_tables = {row[0] for row in pg.execute("""
         SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-        WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname <> 'flyway_schema_history'
-        """)}
+        WHERE n.nspname=%s AND c.relkind IN ('r','p') AND c.relname <> 'flyway_schema_history'
+        """, (pg_schema,))}
     if all_tables != set(src):
         raise ValueError("Source account cannot inspect every application table")
     if not {'users','schools','exam_grades'} <= src.keys():
@@ -104,7 +106,7 @@ def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
             new_parents = []
             count = 0
             with pg.cursor(name="source_rows") as rows:
-                rows.execute(f'SELECT {select} FROM public."{table}"')
+                rows.execute(f'SELECT {select} FROM "{pg_schema}"."{table}"')
                 for row in rows:
                     count += 1
                     if verify_only:
@@ -131,7 +133,7 @@ def copy_snapshot(pg, dest, add_missing=False, verify_only=False):
             if count != out.fetchone()[0]:
                 raise ValueError(f"Count mismatch in {table}")
             with pg.cursor(name="verify_rows") as rows:
-                rows.execute(f'SELECT {select} FROM public."{table}"')
+                rows.execute(f'SELECT {select} FROM "{pg_schema}"."{table}"')
                 for row in rows:
                     out.execute(f"SELECT {names} FROM `{table}` WHERE {match}", [row[list(columns).index(c)] for c in pk])
                     actual = out.fetchone()
@@ -161,9 +163,13 @@ def main():
                       help="Compare existing records without writes; use a SELECT-only target account.")
     mode.add_argument("--add-missing", action="store_true",
                         help="Insert missing rows into an existing snapshot. Any differing or extra row aborts the transaction.")
+    parser.add_argument('--pg-schema', choices=('public', 'taiz_app'), default='public',
+                        help='Use taiz_app for read-only Supabase parity verification.')
     parser.add_argument('--confirm-source', help='Exact PostgreSQL database name; required outside local tests.')
     parser.add_argument('--confirm-target', help='Exact TiDB database name; required outside local tests.')
     args = parser.parse_args()
+    if args.pg_schema != 'public' and not args.verify_only:
+        parser.error('Private schema is allowed only for read-only comparison')
     local = os.environ.get('TAIZ_TEST_LOCAL_TIDB') == 'true'
     host = os.environ['TIDB_HOST']
     if local and (host != '127.0.0.1' or os.environ.get('PGHOST') != '127.0.0.1'):
@@ -189,7 +195,7 @@ def main():
                     if check.fetchone()[0] != args.confirm_target:
                         raise ValueError('Connected target database differs from confirmation')
                 dest.rollback()
-            copy_snapshot(pg, dest, args.add_missing, args.verify_only)
+            copy_snapshot(pg, dest, args.add_missing, args.verify_only, args.pg_schema)
 
 
 if __name__ == '__main__':
