@@ -23,9 +23,11 @@ public class SchoolLibraryController {
     private final AuditLogService audit;
     @org.springframework.beans.factory.annotation.Value("${taiz.security.library-transaction-scope:false}")
     private boolean transactionScope;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.scoped-runtime-roles:false}")
+    private boolean scopedRuntimeRoles;
 
     private void installScope(TaizUserPrincipal p) {
-        if (!transactionScope) return;
+        if (!transactionScope && !scopedRuntimeRoles) return;
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null || auth==null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal()))
             throw new TenantAccessException("نطاق المصادقة غير صالح");
@@ -44,6 +46,7 @@ public class SchoolLibraryController {
                 p.districtId()==null?"":p.districtId().toString(),p.schoolId()==null?"":p.schoolId().toString());
             return true;
         });
+        if(scopedRuntimeRoles) ye.gov.taiz.edu.security.ScopedRuntimeRole.LIBRARY.activate(db);
     }
 
     public SchoolLibraryController(JdbcTemplate db, AuditLogService audit) {
