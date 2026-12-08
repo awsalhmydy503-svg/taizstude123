@@ -6,6 +6,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 const glyphs: Record<string, string> = {
+ 'emergency-operations':'M12 3l9 17H3z M12 9v5 M12 17v.1',
+ 'emergency-platforms':'M3 4h18v13H3z M8 21h8 M12 17v4 M9 8l6 3-6 3z',
+ 'emergency-alternatives':'M4 19V15 M9 19V11 M14 19V7 M19 19V3',
+ 'emergency-training':'M2 9l10-5 10 5-10 5z M6 11v7l6 3 6-3v-7',
+ 'emergency-evaluation':'M4 4v16h16 M8 16v-4 M12 16V8 M16 16V5',
+ 'emergency-units':'M12 3v5 M4 12h16 M4 12v6 M12 8v10 M20 12v6 M2 18h4v4H2z M10 18h4v4h-4z M18 18h4v4h-4z',
   homework:'M6 3h9l3 3v15H6z M14 3v5h5 M9 12h6 M9 16h6',
   practice:'M4 5h16v14H4z M8 9h8 M8 13h5 M8 17h3',
   study:'M4 6c3-2 5-2 8 0 3-2 5-2 8 0v13c-3-2-5-2-8 0-3-2-5-2-8 0z M12 6v13',
@@ -27,6 +33,7 @@ const glyphs: Record<string, string> = {
   default:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 };
 function iconFor(href:string){
+  const unit=href.replace(/^#/,'');if(unit.startsWith('emergency-')&&Object.prototype.hasOwnProperty.call(glyphs,unit))return unit;
   if(href==='/login')return 'login';
   if(/about/.test(href))return 'info';
   if(/registration|enrollment|create-school/.test(href))return 'enrollment';
