@@ -13,6 +13,7 @@ test('public school projection, inactive records excluded, cache hit',async()=>{
   const upstream=async (address,options)=>{
     calls++;
     assert.equal(address,'https://taiz-edu-api.onrender.com/api/v1/schools');
+    assert.equal(options.redirect,'manual');
     assert.deepEqual(options.headers,{accept:'application/json'});
     return Response.json([row,{...row,id:'3',status:'pending'}]);
   };
@@ -50,4 +51,15 @@ test('upstream errors are not cached and edge health is explicit',async()=>{
   assert.equal((await handle(req,ctx,store,async()=>new Response('unavailable',{status:503}))).status,503);
   assert.equal(pending.length,0);
   assert.equal((await (await handle(new Request(url+'/health'),ctx,store)).json()).database,'not_checked');
+});
+
+test('upstream redirects are rejected without caching or following the location',async()=>{
+  const {store,ctx,pending}=fixture();
+  const req=new Request(url+'/api/v1/districts');
+  const upstream=async (_url,options)=>{
+    assert.equal(options.redirect,'manual');
+    return Response.redirect('https://example.org/',302);
+  };
+  assert.equal((await handle(req,ctx,store,upstream)).status,503);
+  assert.equal(pending.length,0);
 });

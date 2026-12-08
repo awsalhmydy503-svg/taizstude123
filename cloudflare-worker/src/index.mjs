@@ -30,7 +30,7 @@ export async function handle(request, ctx, store, upstream=fetch) {
   } catch {}
   try {
     const res=await upstream(ORIGIN+url.pathname.slice('/api/v1'.length),{
-      headers:{accept:'application/json'}, redirect:'error',
+      headers:{accept:'application/json'}, redirect:'manual',
       signal:AbortSignal.timeout(12000)
     });
     if(!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error('Invalid upstream response');
