@@ -44,7 +44,7 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/login", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health", "/actuator/prometheus").permitAll()
-                .requestMatchers(HttpMethod.GET, "/districts", "/schools", "/stats/public").permitAll()
+                .requestMatchers(HttpMethod.GET, "/auth/readiness", "/districts", "/schools", "/stats/public").permitAll()
                 .requestMatchers(HttpMethod.POST, "/enrollment-requests").permitAll()
                 .anyRequest().authenticated()
             )
