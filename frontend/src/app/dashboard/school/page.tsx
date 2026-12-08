@@ -6,6 +6,7 @@ import {registrationRoles} from '@/components/FirstRegistration';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import AttendanceManagement from '@/components/AttendanceManagement';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
@@ -140,8 +141,8 @@ export default function SchoolPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#attendance-management","رصد الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-platform","منصة المدرسة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#attendance-management","رصد الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+<WorkspaceScreen id="workspace-overview">        <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
               بوابة المدرسة المستقلة • {overview?.school.ministry_code || '—'} • مديرية {overview?.school.district_name_ar || '—'}
@@ -165,7 +166,7 @@ export default function SchoolPortalPage() {
               تحديث البيانات
             </button>
           </div>
-        </div>
+        </div></WorkspaceScreen>
 
         {loading&&<p role="status" className="text-sm text-slate-600">جارٍ تحديث بيانات المدرسة...</p>}
         {busy&&<p role="status" className="text-sm text-slate-600">جارٍ حفظ الإجراء الإداري...</p>}
@@ -176,11 +177,11 @@ export default function SchoolPortalPage() {
           </div>
         )}
 
-        <SchoolWorkspace />
-        <div id="school-management"><SchoolManagement /></div>
+<WorkspaceScreen id="school-platform" title="منصة المدرسة">        <SchoolWorkspace /></WorkspaceScreen>
+<WorkspaceScreen id="school-management" title="الإدارة الأكاديمية">        <div id="school-management"><SchoolManagement /></div></WorkspaceScreen>
 
         {/* School Sections & Daily Bell Schedule */}
-        <section id="school-sections" className="grid gap-6">
+<WorkspaceScreen id="school-sections" title="الشعب الدراسية">        <section id="school-sections" className="grid gap-6">
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">
               الشُعب الدراسية في المدرسة ({overview?.sections.length ?? '—'})
@@ -224,12 +225,12 @@ export default function SchoolPortalPage() {
             </div>
           </div>
 
-        </section>
+        </section></WorkspaceScreen>
 
-        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div>
+<WorkspaceScreen id="school-timetable" title="الجدول الدراسي">        <div id="school-timetable">{overview&&<SchoolTimetable sections={overview.sections} assignments={overview.courses} slots={overview.timetable} onChanged={()=>{if(!actionLock.current&&!loadLock.current)void loadAll();}} />}</div></WorkspaceScreen>
 
         {/* Live School Attendance Register */}
-        <section id="school-attendance" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+<WorkspaceScreen id="school-attendance" title="الحضور">        <section id="school-attendance" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <div className="flex justify-between items-center border-b pb-2">
             <h3 className="text-lg font-extrabold text-[#0B2D5B]">
               أحدث سجلات الحضور المعروضة ({overview?attendance.length:'—'})
@@ -271,10 +272,10 @@ export default function SchoolPortalPage() {
               </tbody>
             </table>
           </div>
-        </section>
+        </section></WorkspaceScreen>
 
         {/* Enrollment Requests Queue */}
-        <div id="school-enrollment" className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+<WorkspaceScreen id="school-enrollment" title="طلبات التسجيل">        <div id="school-enrollment" className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="p-4 border-b">
             <h3 className="text-lg font-extrabold text-[#0B2D5B]">طلبات تسجيل الطلاب — مراجعة الطلب لا تنشئ حساباً</h3>
           </div>
@@ -322,15 +323,15 @@ export default function SchoolPortalPage() {
               ))}
             </tbody>
           </table>
-        </div>
-        <AttendanceManagement />
-        <div id="guardian-review"><GuardianLinkReview /></div>
-        <div id="account-readiness"><AccountReadiness /></div>
-        <LearningReports />
-        <InspectionFollowups mode="school"/>
-        <OfficialExamAdmin />
-        <div id="school-videos"><LessonVideos mode="principal" /></div>
-        <div id="school-library"><SchoolLibrary manage /></div>
+        </div></WorkspaceScreen>
+<WorkspaceScreen id="attendance-management" title="رصد الحضور">        <AttendanceManagement /></WorkspaceScreen>
+<WorkspaceScreen id="guardian-review" title="أولياء الأمور">        <div id="guardian-review"><GuardianLinkReview /></div></WorkspaceScreen>
+<WorkspaceScreen id="account-readiness" title="جاهزية الحسابات">        <div id="account-readiness"><AccountReadiness /></div></WorkspaceScreen>
+<WorkspaceScreen id="learning-reports" title="التقارير">        <LearningReports /></WorkspaceScreen>
+<WorkspaceScreen id="inspection-followups" title="التوجيه">        <InspectionFollowups mode="school"/></WorkspaceScreen>
+<WorkspaceScreen id="official-exam-admin" title="الاختبارات">        <OfficialExamAdmin /></WorkspaceScreen>
+<WorkspaceScreen id="school-videos" title="أرشيف الدروس">        <div id="school-videos"><LessonVideos mode="principal" /></div></WorkspaceScreen>
+<WorkspaceScreen id="school-library" title="المكتبة">        <div id="school-library"><SchoolLibrary manage /></div></WorkspaceScreen>
       </div></main>
     </div>
   );

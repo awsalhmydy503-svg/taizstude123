@@ -643,3 +643,52 @@ h1, h2, h3, h4 { font-weight: 800; }
     .teds-dashboard .teds-service-hub .teds-service-icon svg { width:20px; height:20px; }
   }
 }
+
+
+/* Direct service screens — preserve the existing navy, gold and green identity. */
+.teds-screen[hidden] { display:none !important; }
+@media screen {
+  .teds-ministerial-title { font-family:"Traditional Arabic","Arabic Typesetting","Amiri","Vazirmatn",Tahoma,serif; font-size:clamp(1.1rem,2.35vw,1.85rem); font-weight:800; line-height:1.5; color:#fff4d8; text-shadow:0 2px 12px #0004; }
+  .teds-brand-row { position:relative; }
+  .teds-screen-banner { display:flex; align-items:center; gap:1rem; min-height:120px; padding:clamp(1rem,2.8vw,1.8rem); border:1px solid #c6a05b; border-radius:18px; background:radial-gradient(ellipse at 12% 0%,#1f5471 0%,transparent 55%),linear-gradient(120deg,#153957,#0c2542 65%); color:#f1d692; box-shadow:0 12px 32px #0c25421a; }
+  .teds-screen-banner>div { flex:1; min-width:0; }
+  .teds-screen-banner p { font-size:.8rem; font-weight:600; }
+  .teds-screen-banner h2 { color:#fff; font-size:clamp(1.25rem,2.4vw,1.8rem); margin-block-start:.3rem; overflow-wrap:anywhere; }
+  .teds-screen-emblem { display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; background:#ffffff0b; border:1px solid #c7a25b70; border-radius:18px; color:#f1d692; }
+  .teds-screen-emblem svg { width:64px; height:64px; }
+  .teds-screen-back { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; padding:.7rem 1rem; border:1px solid #c7a25b; border-radius:10px; min-height:44px; font-size:.84rem; font-weight:700; color:#f1d692; }
+  .teds-screen-back:hover { background:#ffffff18; color:white; }
+  .teds-navigation .teds-tasks-link { border-color:#c7a25b80; background:#f7efdf; color:#654b20; }
+  .teds-task-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:1rem; }
+  .teds-task-card { display:flex; align-items:flex-start; gap:1rem; min-width:0; padding:1.25rem; border:1px solid #dfd0b5; background:#fffdfa; border-radius:15px; box-shadow:0 5px 18px #0c25420a; }
+  .teds-task-card:hover { border-color:#b88b39; background:#f8f1e4; }
+  .teds-task-card>div { min-width:0; flex:1; }
+  .teds-task-card .teds-screen-emblem { background:linear-gradient(145deg,#153957,#0c2542); color:#f1d692; width:62px; height:62px; flex-basis:62px; }
+  .teds-task-card .teds-screen-emblem svg { width:52px; height:52px; }
+  .teds-task-card h3 { color:#0c2542; font-size:1.06rem; margin-block:.25rem; }
+  .teds-task-card p { color:#52627a; line-height:1.75; font-size:.85rem; }
+  .teds-task-card .teds-task-number { color:#805c24; font-weight:700; font-size:.75rem; }
+  .teds-task-card strong { display:block; color:#087568; font-size:.83rem; margin-block-start:.6rem; }
+  .teds-service-hub .teds-service-tile[aria-current="page"] { background:#e9f1f4; border-color:#b88b39; box-shadow:inset -3px 0 0 #b88b39; }
+  .teds-service-hub .teds-service-tile[aria-current="page"] .teds-service-label { color:#0c2542; }
+  html[data-teds-theme="dark"] .teds-task-card { background:#1d3048; border-color:#43566e; }
+  html[data-teds-theme="dark"] .teds-task-card:hover { background:#30435a; border-color:#c4a05b; }
+  html[data-teds-theme="dark"] .teds-task-card h3 { color:#eef2f8; }
+  html[data-teds-theme="dark"] .teds-task-card p { color:#c0cddd; }
+  html[data-teds-theme="dark"] :is(.teds-task-card .teds-task-number,.teds-task-card strong) { color:#f1d692; }
+  html[data-teds-theme="dark"] .teds-service-hub .teds-service-tile[aria-current="page"] { background:#30435a; border-color:#c4a05b; }
+  html[data-teds-theme="dark"] .teds-service-hub .teds-service-tile[aria-current="page"] .teds-service-label { color:#f1d692; }
+  html[data-teds-lite="on"] :is(.teds-screen-banner,.teds-task-card) { box-shadow:none; }
+  html[data-teds-lite="on"] .teds-screen-banner { background:#0c2542; }
+  @media(max-width:639px) {
+    .teds-screen-banner { flex-wrap:wrap; gap:.7rem; min-height:0; }
+    .teds-screen-banner .teds-screen-emblem { width:55px; height:55px; flex-basis:55px; }
+    .teds-screen-banner .teds-screen-emblem svg { width:48px; height:48px; }
+    .teds-screen-back { width:100%; }
+    .teds-task-card { padding:1rem; }
+  }
+}
+@media print {
+  .teds-screen-banner { border-bottom:1px solid #ccc; padding-bottom:.5rem; }
+  .teds-screen-banner .teds-screen-back { display:none; }
+}

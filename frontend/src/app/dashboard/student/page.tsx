@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import EducationCard from '@/components/EducationCard';
 import { apiFetch } from '@/lib/api';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -131,7 +132,7 @@ export default function StudentPortalPage() {
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
         <WorkspaceNav title="رحلتي التعليمية" items={[["#workspace-overview","الحصص المباشرة"],["#my-weekly-timetable","الجدول الأسبوعي"],["#homework","واجباتي"],["#practice-learning","التدريبات"],["#study-guide","مراجعة شخصية"],["#lesson-videos","الدروس المسجلة"],["#student-library","مكتبتي"],["#education-card","بطاقتي التعليمية"],["/dashboard/exams","الاختبارات والنتائج"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
+<WorkspaceScreen id="workspace-overview">        <div className="bg-white rounded-2xl border-2 border-[#0B2D5B] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#0B2D5B]/10 text-[#0B2D5B]">
               بوابة الطالب • فصول مدرستك المباشرة
@@ -283,14 +284,14 @@ export default function StudentPortalPage() {
         {joinedRoom&&sessions.find(s=>s.session_id===joinedRoom.session_id)?.room_scope==='school'&&<section className="teds-panel p-4 space-y-3">
           <button type="button" aria-expanded={showWhiteboard} className="text-sm font-bold underline text-[#0B2D5B]" onClick={()=>setShowWhiteboard(v=>!v)}>{showWhiteboard?'إخفاء السبورة الإلكترونية':'عرض السبورة الإلكترونية إذا استخدمها المعلم (اختياري)'}</button>
           {showWhiteboard&&<LessonWhiteboard key={joinedRoom.session_id} sessionId={joinedRoom.session_id} />}
-        </section>}
-        <MyWeeklyTimetable />
-        <SchoolHomework />
-        <PracticeLearning />
-        <StudyGuide />
-        <EducationCard />
-        <div id="lesson-videos"><LessonVideos mode="student" /></div>
-        <div id="student-library"><SchoolLibrary /></div>
+        </section>}</WorkspaceScreen>
+<WorkspaceScreen id="my-weekly-timetable" title="الجدول الأسبوعي">        <MyWeeklyTimetable /></WorkspaceScreen>
+<WorkspaceScreen id="homework" title="واجباتي">        <SchoolHomework /></WorkspaceScreen>
+<WorkspaceScreen id="practice-learning" title="التدريبات">        <PracticeLearning /></WorkspaceScreen>
+<WorkspaceScreen id="study-guide" title="مراجعة شخصية">        <StudyGuide /></WorkspaceScreen>
+<WorkspaceScreen id="education-card" title="بطاقتي التعليمية">        <EducationCard /></WorkspaceScreen>
+<WorkspaceScreen id="lesson-videos" title="الدروس المسجلة">        <div id="lesson-videos"><LessonVideos mode="student" /></div></WorkspaceScreen>
+<WorkspaceScreen id="student-library" title="مكتبتي">        <div id="student-library"><SchoolLibrary /></div></WorkspaceScreen>
       </div></main>
     </div>
   );
