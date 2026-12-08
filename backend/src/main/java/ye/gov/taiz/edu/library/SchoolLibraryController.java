@@ -21,12 +21,38 @@ public class SchoolLibraryController {
     private static final long MAX_LIBRARY = 100L * 1024 * 1024;
     private final JdbcTemplate db;
     private final AuditLogService audit;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.library-transaction-scope:false}")
+    private boolean transactionScope;
+
+    private void installScope(TaizUserPrincipal p) {
+        if (!transactionScope) return;
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null || auth==null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal()))
+            throw new TenantAccessException("نطاق المصادقة غير صالح");
+        var source=java.util.Objects.requireNonNull(db.getDataSource());
+        if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("Library scope requires a transaction");
+        db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            var target=org.springframework.jdbc.datasource.DataSourceUtils.getTargetConnection(connection);
+            if(connection.getAutoCommit() || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(target,source))
+                throw new IllegalStateException("Library scope requires the bound database connection");
+            db.queryForObject("""
+                SELECT set_config('app.login_lookup_username','',true),
+                       set_config('app.current_user_id',?,true),set_config('app.current_tenant_id',?,true),
+                       set_config('app.current_role',?,true),set_config('app.current_district_id',?,true),set_config('app.current_school_id',?,true)
+                """,(rs,n)->Boolean.TRUE,p.userId().toString(),p.tenantId().toString(),p.roleCode(),
+                p.districtId()==null?"":p.districtId().toString(),p.schoolId()==null?"":p.schoolId().toString());
+            return true;
+        });
+    }
+
     public SchoolLibraryController(JdbcTemplate db, AuditLogService audit) {
         this.db = db;
         this.audit = audit;
     }
 
     private UUID school(TaizUserPrincipal p, boolean write) {
+        installScope(p);
         if (p == null || p.schoolId() == null || p.tenantId() == null ||
                 !(write ? "school_principal".equals(p.roleCode()) :
                    List.of("school_principal","lecturer","student").contains(p.roleCode())))
@@ -42,6 +68,7 @@ public class SchoolLibraryController {
 
     @GetMapping("/books")
     @PreAuthorize("hasAnyRole('SCHOOL_PRINCIPAL','LECTURER','STUDENT')")
+    @Transactional(readOnly=true)
     public List<Map<String,Object>> list(@AuthenticationPrincipal TaizUserPrincipal p) {
         UUID sid=school(p,false);
         return db.queryForList("""
@@ -82,6 +109,7 @@ public class SchoolLibraryController {
 
     @GetMapping("/books/{id}/download")
     @PreAuthorize("hasAnyRole('SCHOOL_PRINCIPAL','LECTURER','STUDENT')")
+    @Transactional(readOnly=true)
     public ResponseEntity<byte[]> download(@AuthenticationPrincipal TaizUserPrincipal p,@PathVariable UUID id) {
         UUID sid=school(p,false);
         var rows=db.query("SELECT pdf_data FROM school_library_books WHERE school_id=? AND id=?",(rs,i)->rs.getBytes(1),sid,id);
