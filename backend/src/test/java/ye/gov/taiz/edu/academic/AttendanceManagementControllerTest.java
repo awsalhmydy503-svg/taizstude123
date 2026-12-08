@@ -41,6 +41,7 @@ class AttendanceManagementControllerTest {
     @Test void crossSchoolOrUnassignedSessionIsRejected(){
         when(db.queryForList(contains("FOR UPDATE OF ls"),eq(school),eq(tenant),eq("lecturer"),eq(user),eq(session))).thenReturn(List.of());
         assertThrows(TenantAccessException.class,()->controller.mark(session,lecturer,mark("present",null)));
+        verify(db).queryForList(contains("FOR UPDATE OF ls"),eq(school),eq(tenant),eq("lecturer"),eq(user),eq(session));
         verifyNoMoreInteractions(db);
     }
     @Test void liveLessonCannotRecordAbsenceOrExcuse(){
