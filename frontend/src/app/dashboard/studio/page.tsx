@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import AttendanceManagement from '@/components/AttendanceManagement';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
@@ -307,8 +308,8 @@ export default function TeacherBroadcastStudioPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#my-weekly-timetable","الجدول الأسبوعي"],["#attendance-management","رصد الحضور"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
+        <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#my-weekly-timetable","الجدول الأسبوعي"],["#attendance-management","رصد الحضور"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"],["#education-card","بطاقتي التعليمية"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+<WorkspaceScreen id="workspace-overview">        <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-200 text-xs font-bold">
@@ -448,15 +449,15 @@ export default function TeacherBroadcastStudioPage() {
           <button type="button" aria-expanded={showWhiteboard} onClick={()=>setShowWhiteboard(v=>!v)} className="font-bold text-[#0B2D5B] underline">{showWhiteboard?'إخفاء السبورة الإلكترونية':'أدوات إضافية اختيارية: فتح السبورة الإلكترونية'}</button>
           <p className="text-xs text-slate-600">لا تحتاج إلى هذه الأداة للشرح بالكاميرا على السبورة العادية أو الدفتر.</p>
           {showWhiteboard&&<LessonWhiteboard key={activeSession.session_id} sessionId={activeSession.session_id} editable />}
-        </section>}
-        <AttendanceManagement />
-        <MyWeeklyTimetable teacher />
-        <SchoolHomework teacher />
-        <PracticeLearning teacher />
-        <OfficialExamAdmin />
-        <div id="teacher-videos"><LessonVideos mode="teacher" /></div>
-        <div id="teacher-library"><SchoolLibrary /></div>
-        <EducationCard />
+        </section>}</WorkspaceScreen>
+<WorkspaceScreen id="attendance-management" title="رصد الحضور">        <AttendanceManagement /></WorkspaceScreen>
+<WorkspaceScreen id="my-weekly-timetable" title="الجدول الأسبوعي">        <MyWeeklyTimetable teacher /></WorkspaceScreen>
+<WorkspaceScreen id="homework" title="الواجبات">        <SchoolHomework teacher /></WorkspaceScreen>
+<WorkspaceScreen id="practice-learning" title="بنك الأسئلة">        <PracticeLearning teacher /></WorkspaceScreen>
+<WorkspaceScreen id="official-exam-admin" title="إعداد الاختبارات">        <OfficialExamAdmin /></WorkspaceScreen>
+<WorkspaceScreen id="teacher-videos" title="أرشيف الدروس">        <div id="teacher-videos"><LessonVideos mode="teacher" /></div></WorkspaceScreen>
+<WorkspaceScreen id="teacher-library" title="المكتبة">        <div id="teacher-library"><SchoolLibrary /></div></WorkspaceScreen>
+<WorkspaceScreen id="education-card" title="بطاقتي التعليمية">        <EducationCard /></WorkspaceScreen>
       </div></main>
     </div>
   );
