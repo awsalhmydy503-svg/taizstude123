@@ -96,7 +96,12 @@ class AuthRuntimePolicyRehearsalTest {
             assertEquals(tenant,parsed.tenantId());
             assertEquals(school,parsed.schoolId());
             var activeRoles=new ActiveRoleService(db,new DemoAccountPolicy(false));
+            org.springframework.test.util.ReflectionTestUtils.setField(activeRoles,"authTransactionScope",true);
+            db.queryForObject("SELECT set_config('app.current_user_id','',true),set_config('app.current_tenant_id','',true)",(rs,n)->Boolean.TRUE);
+            assertEquals(0,db.queryForObject("SELECT count(id)::int FROM users",Integer.class));
             assertTrue(activeRoles.isActive(parsed));
+            assertEquals(0,db.queryForObject("SELECT count(id)::int FROM users",Integer.class),"JWT validation must not leave user scope installed");
+            setVerifiedScope(db,user,tenant,school);
             assertFalse(activeRoles.isActive(new TaizUserPrincipal(user,"demo.taiz","Synthetic",
                 "lecturer",tenant,district,UUID.randomUUID())),"Wrong school must be denied");
 
@@ -113,6 +118,7 @@ class AuthRuntimePolicyRehearsalTest {
             db.execute("SET LOCAL ROLE taiz_auth_rehearsal_login");
             setVerifiedScope(db,user,tenant,school);
             var activeRoles=new ActiveRoleService(db,new DemoAccountPolicy(false));
+            org.springframework.test.util.ReflectionTestUtils.setField(activeRoles,"authTransactionScope",true);
             var principal=new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",tenant,district,school);
             assertFalse(activeRoles.isActive(principal),"Locked accounts must not retain authorization");
         });
