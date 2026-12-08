@@ -113,7 +113,46 @@ class AuthRuntimePolicyRehearsalTest {
         assertEquals(1,db.queryForObject("""
             SELECT count(*)::int FROM audit_logs WHERE actor_user_id=? AND action_code='USER_LOGIN_SUCCESS'
             """,Integer.class,user));
-        db.update("UPDATE users SET account_status='locked' WHERE id=?",user);
+        // Exercise the real HTTP authentication filter on a separate physical
+        // connection logged in as the non-owner runtime, not SET ROLE as owner.
+        byte[] runtimeSecret = new byte[32];
+        random.nextBytes(runtimeSecret);
+        String runtimePassword = java.util.HexFormat.of().formatHex(runtimeSecret);
+        db.execute("ALTER ROLE taiz_auth_rehearsal_login PASSWORD '" + runtimePassword + "'");
+        var poolConfig = new com.zaxxer.hikari.HikariConfig();
+        poolConfig.setJdbcUrl(url);
+        poolConfig.setUsername("taiz_auth_rehearsal_login");
+        poolConfig.setPassword(runtimePassword);
+        poolConfig.setMaximumPoolSize(1);
+        poolConfig.setMinimumIdle(0);
+        try (var pool = new com.zaxxer.hikari.HikariDataSource(poolConfig)) {
+            var runtime = new JdbcTemplate(pool);
+            assertEquals("taiz_auth_rehearsal_login", runtime.queryForObject("SELECT session_user",String.class));
+            assertEquals("taiz_auth_rehearsal_login", runtime.queryForObject("SELECT current_user",String.class));
+            assertFalse(runtime.queryForObject("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user",Boolean.class));
+            var active = new ActiveRoleService(runtime,new DemoAccountPolicy(false));
+            org.springframework.test.util.ReflectionTestUtils.setField(active,"authTransactionScope",true);
+            var tokens = new JwtTokenProvider(Base64.getEncoder().encodeToString(jwtBytes),3600000);
+            var filter = new ye.gov.taiz.edu.security.JwtAuthenticationFilter(tokens,active);
+            var valid = new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",tenant,district,school);
+            String token = tokens.generateToken(valid);
+            var auth = authenticate(filter,token,runtime);
+            assertNotNull(auth);
+            assertEquals(valid,auth.getPrincipal());
+            assertEquals(1,auth.getAuthorities().size());
+            assertEquals("ROLE_LECTURER",auth.getAuthorities().iterator().next().getAuthority());
+            assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",tenant,district,UUID.randomUUID())),runtime));
+            assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",UUID.randomUUID(),district,school)),runtime));
+            // Demo bootstrap intentionally assigns all ten roles. Revoke the
+            // administrative assignment explicitly before testing denial.
+            assertEquals(1,db.update("DELETE FROM user_roles WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='governorate_admin')",user));
+            assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","governorate_admin",tenant,district,school)),runtime));
+            assertNotNull(authenticate(filter,token,runtime),"Revoking another role must not revoke the lecturer role");
+            assertNull(authenticate(filter,"invalid-token",runtime));
+            db.update("UPDATE users SET account_status='locked' WHERE id=?",user);
+            assertNull(authenticate(filter,token,runtime),"A previously valid token must not survive account lock");
+        }
+
         tx.executeWithoutResult(status -> {
             db.execute("SET LOCAL ROLE taiz_auth_rehearsal_login");
             setVerifiedScope(db,user,tenant,school);
@@ -122,6 +161,26 @@ class AuthRuntimePolicyRehearsalTest {
             var principal=new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",tenant,district,school);
             assertFalse(activeRoles.isActive(principal),"Locked accounts must not retain authorization");
         });
+    }
+
+    private static org.springframework.security.core.Authentication authenticate(
+            ye.gov.taiz.edu.security.JwtAuthenticationFilter filter,String token,JdbcTemplate runtime) throws Exception {
+        var holder=org.springframework.security.core.context.SecurityContextHolder.getContextHolderStrategy();
+        holder.clearContext();
+        var req=new org.springframework.mock.web.MockHttpServletRequest("GET","/users/me");
+        req.addHeader("Authorization","Bearer "+token);
+        var result=new java.util.concurrent.atomic.AtomicReference<org.springframework.security.core.Authentication>();
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        try {
+            filter.doFilter(req,new org.springframework.mock.web.MockHttpServletResponse(),(request,response)->{
+                calls.incrementAndGet();
+                result.set(holder.getContext().getAuthentication());
+                assertEquals(0,runtime.queryForObject("SELECT count(id)::int FROM users",Integer.class),
+                    "JWT filter must not leak its lookup context into the next database transaction");
+            });
+            assertEquals(1,calls.get());
+            return result.get();
+        } finally { holder.clearContext(); }
     }
 
     private static void setVerifiedScope(JdbcTemplate db,UUID user,UUID tenant,UUID school) {
