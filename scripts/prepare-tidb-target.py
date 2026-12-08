@@ -14,7 +14,7 @@ import pymysql
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("001_foundation.sql", "002_identity_admissions.sql", "003_learning.sql",
-         "004_assessments.sql", "005_operations.sql")
+         "004_assessments.sql", "005_operations.sql", "006_emergency_response.sql")
 
 
 def prepare(cursor, expected_database, apply=False):
@@ -49,10 +49,10 @@ def prepare(cursor, expected_database, apply=False):
                     raise ValueError("Duplicate candidate table")
                 names.add(match.group(1))
             statements.append(statement)
-    if len(names) != 67:
+    if len(names) != 68:
         raise ValueError("Unexpected candidate table count")
     if not apply:
-        print("Read-only preflight passed: empty TiDB target; 67 candidate tables.")
+        print("Read-only preflight passed: empty TiDB target; 68 candidate tables.")
         return
     # TiDB DDL is not atomic across statements. If any statement fails,
     # stop and leave the partial schema for review; never auto-drop tables.
@@ -66,9 +66,9 @@ def prepare(cursor, expected_database, apply=False):
         raise ValueError("Destination table inventory mismatch")
     cursor.execute("SELECT COUNT(*) FROM information_schema.key_column_usage "
                    "WHERE table_schema=DATABASE() AND referenced_table_name IS NOT NULL")
-    if cursor.fetchone()[0] != 143:
+    if cursor.fetchone()[0] != 147:
         raise ValueError("Destination foreign key inventory mismatch")
-    print("Created and checked 67 empty tables and 143 foreign keys. No records copied.")
+    print("Created and checked 68 empty tables and 147 foreign keys. No records copied.")
 
 
 def main():
