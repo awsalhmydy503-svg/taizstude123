@@ -42,6 +42,23 @@ class SupabaseApplicationRuntimeProbeTest {
        assertTrue(SupabaseApplicationRuntimeProbe.verifyRuntimeRoles(target));
        source.rollback();target.rollback();
    }
+   Flyway.configure().dataSource(ds).schemas("taiz_app").defaultSchema("taiz_app").target("26").load().migrate();
+   Path stage26=Path.of("../database/supabase/stage-emergency-v26-runtime.sql");
+   if(!Files.exists(stage26))stage26=Path.of("database/supabase/stage-emergency-v26-runtime.sql");
+   new ResourceDatabasePopulator(new FileSystemResource(stage26)).execute(ds);
+   try(var source=DriverManager.getConnection(url,pg.getUsername(),pg.getPassword());
+       var target=DriverManager.getConnection(url,"taiz_application_runtime_login",password)){
+       SupabaseApplicationRuntimeProbe.beginReadOnly(source);
+       SupabaseApplicationRuntimeProbe.beginReadOnly(target);
+       var old=SupabaseApplicationRuntimeProbe.snapshot(source,"taiz_app");
+       var next=SupabaseApplicationRuntimeProbe.snapshot(target,"taiz_app");
+       assertEquals(64,old.records().size());
+       assertTrue(old.records().containsKey("emergency_response_cases"));
+       assertEquals(old,next);
+       assertTrue(SupabaseApplicationRuntimeProbe.verifyRuntimeRoles(target));
+       assertTrue(SupabaseApplicationRuntimeProbe.scalar(target,"SELECT has_table_privilege(current_user,'taiz_app.emergency_response_cases','SELECT') AND has_table_privilege(current_user,'taiz_app.emergency_response_cases','INSERT') AND has_table_privilege(current_user,'taiz_app.emergency_response_cases','UPDATE') AND NOT has_table_privilege(current_user,'taiz_app.emergency_response_cases','DELETE') AND NOT has_table_privilege(current_user,'taiz_app.emergency_response_cases','TRUNCATE')"));
+       source.rollback();target.rollback();
+   }
    assertThrows(IllegalArgumentException.class,()->SupabaseApplicationRuntimeProbe.ident("schools;DROP TABLE schools"));
  }
 }
