@@ -5,7 +5,8 @@ GRANT SELECT (id,tenant_id,district_id,name_ar,ministry_code,education_stage,sta
 GRANT SELECT (school_id,created_at) ON taiz_app.school_platforms TO taiz_school_platform_runtime;
 GRANT SELECT (school_id,stage,enabled) ON taiz_app.school_studios TO taiz_school_platform_runtime;
 GRANT SELECT (school_id) ON taiz_app.school_libraries TO taiz_school_platform_runtime;
-GRANT SELECT (school_id,platform_url,verification_status), INSERT (school_id,platform_url,registered_by),
+-- ON CONFLICT DO UPDATE reads EXCLUDED.registered_by; PostgreSQL requires SELECT on it.
+GRANT SELECT (school_id,platform_url,verification_status,registered_by), INSERT (school_id,platform_url,registered_by),
  UPDATE (platform_url,registered_by,verification_status,updated_at)
  ON taiz_app.school_external_platforms TO taiz_school_platform_runtime;
 GRANT INSERT (actor_user_id,tenant_id,school_id,action_code,target_table,target_id,new_values,ip_address)
