@@ -46,6 +46,14 @@ async function run(){
   assert.equal(me.roleCode,role);assert.equal(me.userId,login.user.id);
   const results={};
   for(const path of paths)results[path]=await call(path,{token:login.access_token});
+  const central=['district_director','governorate_admin','central_ops'].includes(role);
+  if(central){
+   const overview=await call('/control-center/overview',{token:login.access_token});
+   assert.equal(overview.scope,role==='district_director'?'district':'governorate');
+   assert.deepEqual(overview.emergency_units.map(u=>u.id),['emergency-operations','emergency-platforms','emergency-alternatives','emergency-training','emergency-evaluation']);
+   assert.ok(overview.emergency_units.every(u=>u.services.length>0));
+   if(role==='district_director')assert.ok(overview.schools.every(s=>s.district_id===login.user.district_id));
+  }else await call('/control-center/overview',{token:login.access_token,expected:[403]});
   if(role==='student'){
    for(const path of paths)assert.ok(Array.isArray(results[path])&&results[path].length>0,path+' missing synthetic data');
    await call('/account-readiness',{token:login.access_token,expected:[403]});
@@ -77,8 +85,8 @@ async function run(){
   if(role==='noc_soc_engineer')assert.ok(results[paths[0]].tickets_open>=1,'Missing synthetic ticket');
   report.push({role,paths,result:'PASS'});console.log(role+': PASS');
  }
- for(const path of ['/users/me','/account-readiness','/guardians/my-children','/homework','/ops/dashboard'])await call(path,{expected:[401,403]});
+ for(const path of ['/users/me','/account-readiness','/guardians/my-children','/homework','/ops/dashboard','/control-center/overview'])await call(path,{expected:[401,403]});
  fs.mkdirSync('preview-evidence',{recursive:true});
- fs.writeFileSync('preview-evidence/demo-role-gate.json',JSON.stringify({roles:report,anonymousChecks:5,mfaReplayRejected:true},null,2));
+ fs.writeFileSync('preview-evidence/demo-role-gate.json',JSON.stringify({roles:report,anonymousChecks:6,emergencyUnitRoleChecks:10,mfaReplayRejected:true},null,2));
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1;});
