@@ -20,6 +20,15 @@ interface School {
   status: string;
 }
 
+const portalRoles = [
+  {title:'الطالب',label:'رحلتي التعليمية',detail:'جدول الحصص، الواجبات، التدريبات، المكتبة والاختبارات.',icon:'M2 7 12 3l10 4-10 4-10-4ZM5 9v7c4 3 10 3 14 0V9M22 7v8'},
+  {title:'المعلم',label:'استوديو التعليم',detail:'إدارة الدروس، الواجبات، بنك الأسئلة وأرشيف المحتوى.',icon:'M3 4h18v13H3z M8 21h8 M12 17v4 M7 9h10 M7 13h6'},
+  {title:'ولي الأمر',label:'المتابعة الأسرية',detail:'متابعة الأبناء المرتبطين بالحساب وطلب الربط المدرسي.',icon:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M3 20v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M21 20v-3a5 5 0 0 0-4-5'},
+  {title:'مدير المدرسة',label:'الإدارة المدرسية',detail:'الشعب والجدول وطلبات الالتحاق والتقارير المدرسية.',icon:'M3 10l9-7 9 7 M5 9v12h14V9 M10 21v-7h4v7'},
+  {title:'الموجّه التربوي',label:'الإشراف والتقييم',detail:'بطاقات التقييم والزيارات ومؤشرات التعليم.',icon:'M6 4h12v17H6z M9 8h6 M9 12l2 2 4-4 M9 17h6'},
+  {title:'إدارة المكتب',label:'القيادة والتشغيل',detail:'إدارة المدارس والمديريات والمؤشرات ضمن الصلاحية.',icon:'M3 9l9-6 9 6H3z M5 11v7 M10 11v7 M14 11v7 M19 11v7 M3 21h18'},
+] as const;
+
 function validRegistration(school:School|undefined,grade:string,name:string,phone:string,guardian:string){
  if(!school||school.status!=='active'||!/^G(0[1-9]|1[0-2])$/.test(grade))return false;
  const n=Number(grade.slice(1));
@@ -93,17 +102,17 @@ export default function HomePage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
 
-      <main id="main-content" className="teds-public-content space-y-8">
-        <nav className="teds-public-jump" aria-label="أقسام الصفحة الرئيسية"><a className="teds-shortcut" href="#project-vision">رؤية المشروع</a><a className="teds-shortcut" href="#main-portals">البوابات التعليمية</a><a className="teds-shortcut" href="#operational-data">بيانات التشغيل</a><a className="teds-shortcut" href="#schools-directory">دليل المدارس والتسجيل</a></nav>
+      <main id="main-content" className="teds-public-content portal-home space-y-8">
+        <nav className="teds-public-jump" aria-label="أقسام الصفحة الرئيسية"><a className="teds-shortcut" href="#role-guide">دليل المستخدمين</a><a className="teds-shortcut" href="#project-vision">رؤية المشروع</a><a className="teds-shortcut" href="#main-portals">البوابات التعليمية</a><a className="teds-shortcut" href="#operational-data">بيانات التشغيل</a><a className="teds-shortcut" href="#schools-directory">دليل المدارس والتسجيل</a></nav>
         <section className="teds-hero portal-cover">
           <div className="space-y-5 relative z-10">
-            <p className="text-sm font-bold text-[#F3D778]">مكتب التربية والتعليم • محافظة تعز</p>
+            <p className="portal-hero-kicker"><span className="portal-diamond" aria-hidden="true"/>مكتب التربية والتعليم • محافظة تعز</p>
             <h2 className="text-3xl md:text-5xl font-extrabold leading-tight">رؤية تعز<br /><span className="text-[#F3D778]">للتعليم عن بُعد</span></h2>
             <p className="text-blue-50 max-w-xl leading-8">ادخل إلى حسابك لمتابعة يومك الدراسي، أو ابحث عن مدرستك وقدّم طلب التحاق.</p>
             <div className="flex flex-wrap gap-3"><Link href="/login" className="teds-gold-button">الدخول الموحد إلى حسابك</Link><a href="#schools-directory" className="teds-hero-secondary">ابحث عن مدرستك</a></div>
           </div>
           <div className="teds-hero-art" aria-hidden="true">
-            <div className="teds-brand-hero"><img src="/images/taiz-digital-mark.svg" alt="" className="w-40 md:w-52 h-auto"/><p className="text-xs tracking-widest text-[#F3D778]">TAIZ DIGITAL EDUCATION</p></div>
+            <div className="teds-brand-hero"><div className="portal-seal"><div className="portal-seal-inner"><img src="/images/taiz-digital-mark.svg" alt="" className="w-32 lg:w-40 h-auto"/></div></div><p className="portal-seal-caption">رؤية تعز للتعليم عن بُعد</p><p className="text-xs tracking-widest text-[#F3D778]" dir="ltr">TAIZ DIGITAL EDUCATION</p></div>
           </div>
         </section>
 
@@ -112,16 +121,26 @@ export default function HomePage() {
           <p>تربط رؤية تعز الطالب بمدرسته عندما يتعذّر الحضور إلى الفصل. يجد الطالب جدول حصصه وواجباته، ويشارك المعلم دروسه ويتابع أعمال طلابه، ويطّلع ولي الأمر على نتائج أبنائه بعد ربط حسابه بهم.</p>
           <p>تراجع المدرسة طلبات الالتحاق، ويتابع الموجّه ومكتب التربية سير التعليم في المدارس التابعة لهما.</p>
         </section>
+        <section id="role-guide" className="portal-role-guide" aria-labelledby="role-guide-title">
+          <div className="portal-section-title"><span className="portal-section-kicker">لكل مستخدم مساحة عمل</span><h2 id="role-guide-title">تعرّف على بوابتك</h2><p>تظهر لك الخدمات المرتبطة بصلاحيات حسابك بعد تسجيل الدخول الموحد.</p></div>
+          <div className="portal-role-grid">
+            {portalRoles.map(role=><article className="portal-role-card" key={role.title}>
+              <span className="portal-role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={role.icon}/></svg></span>
+              <div><span className="portal-role-type">{role.title}</span><h3>{role.label}</h3><p>{role.detail}</p></div>
+            </article>)}
+          </div>
+          <div className="portal-role-action"><Link href="/login" className="teds-primary-button">الدخول إلى حسابك</Link><p>يحدد النظام بوابتك وفق الدور المعتمد، دون الحاجة لاختيار صلاحية يدوياً.</p></div>
+        </section>
         <section id="project-vision" aria-label="رؤية المشروع" className="teds-strategy"><div className="md:col-span-4"><p className="text-xs font-bold text-[#087568]">نطاق المشروع المستهدف</p><h3 className="text-2xl font-extrabold text-[#0B2D5B]">التعليم الأساسي والثانوي في تعز</h3></div>{[['1,142,000','طالب وطالبة'],['16,000','معلم ومعلمة'],['750+','مدرسة'],['12','مستوى دراسياً']].map(([n,label])=><article key={label} className="teds-stat"><strong>{n}</strong><span>{label}</span></article>)}</section>
         <section id="main-portals" aria-label="البوابات الرئيسية" className="grid md:grid-cols-2 gap-5">
-          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#16A085]">
+          <article className="teds-panel portal-gate portal-gate-primary p-6 md:p-8 space-y-4">
             <p className="text-sm font-bold text-[#087568]">البوابة الأولى • إدارة وتشغيل</p>
             <h3 className="text-2xl font-extrabold text-[#0B2D5B]">إدارة وتحكم منصات المدارس</h3>
             <p className="text-slate-600 leading-7">المركز الرئيسي لإدارة المدارس والمديريات ومتابعة العملية التعليمية، مع تطوير منصات مدرسية مستقلة ضمن المنظومة المركزية.</p>
             <Link href="/login" className="teds-primary-button">الدخول إلى المنظومة</Link>
             <a href="#schools-directory" className="block text-sm font-bold text-[#0B2D5B] underline underline-offset-4">دليل المدارس والتسجيل</a>
           </article>
-          <article className="teds-panel p-6 md:p-8 space-y-4 border-t-4 border-t-[#D4AF37]">
+          <article className="teds-panel portal-gate portal-gate-future p-6 md:p-8 space-y-4">
             <p className="text-sm font-bold text-slate-600">البوابة الثانية • مرحلة مستقبلية</p>
             <h3 className="text-2xl font-extrabold text-[#0B2D5B]">منصة التعليم الإلكتروني الشاملة</h3>
             <p className="text-slate-600 leading-7">مساحة مخصصة للمنصة التعليمية الشاملة لجميع المراحل. لم يتم تفعيلها بعد، وفق خطة التطوير المرحلية.</p>
@@ -193,7 +212,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="teds-directory-panel teds-panel p-6 space-y-4">
+          <div id="student-registration" className="teds-directory-panel teds-panel p-6 space-y-4">
             <div className="teds-directory-heading flex items-center justify-between border-b pb-3">
               <h3 className="text-lg font-extrabold text-[#0B2D5B]">التسجيل الذاتي للطلاب</h3>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
@@ -273,6 +292,12 @@ export default function HomePage() {
               </button>
             </form>
           </div>
+        </section>
+      <section id="portal-help" className="portal-help" aria-labelledby="portal-help-title">
+          <div className="portal-section-title"><span className="portal-section-kicker">مساعدة المستخدم</span><h2 id="portal-help-title">كيف أبدأ؟</h2></div>
+          <details><summary>كيف أسجل طالباً جديداً؟</summary><p>ابحث عن المدرسة النشطة، ثم اختر المدرسة والصف وأرسل طلب الالتحاق. يُحال الطلب إلى إدارة المدرسة للمراجعة.</p><a href="#student-registration" className="portal-help-link">فتح استمارة الالتحاق</a></details>
+          <details><summary>كيف أدخل إلى بوابتي؟</summary><p>استخدم بيانات حسابك المعتمد ورمز المصادقة الثنائية عند طلبه. يوجّهك النظام إلى بوابة دورك.</p><Link href="/login" className="portal-help-link">فتح تسجيل الدخول</Link></details>
+          <details><summary>ماذا أفعل إذا لم تظهر المدارس؟</summary><p>تحقق من الاتصال وأعد تحميل الدليل من رسالة الحالة. إذا استمر التعذر، تواصل مع إدارة مدرستك قبل إعادة تقديم أي طلب.</p><a href="#schools-directory" className="portal-help-link">دليل المدارس</a></details>
         </section>
       </main>
       <footer className="bg-[#0B2D5B] text-white text-center p-6 border-t-4 border-[#D4AF37]">
