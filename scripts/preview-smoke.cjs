@@ -116,7 +116,7 @@ async function run(){
     assert.equal(new URL(page.url()).origin,homeOrigin);
     assert.equal(await unit.locator('.teds-task-card').count(),2);
     if(id==='emergency-operations'){
-     const form=unit.locator('form').filter({has:unit.getByRole('heading',{name:'تسجيل حالة جديدة'})});
+     const form=unit.locator('form').filter({has:page.getByRole('heading',{name:'تسجيل حالة جديدة',exact:true})});
      await form.waitFor();
      assert.equal(await form.getByRole('button',{name:'حفظ مسودة الاستجابة'}).isEnabled(),false);
      await form.getByLabel('المدرسة',{exact:true}).selectOption('fixture-school');
