@@ -55,7 +55,7 @@ class AttendanceRuntimePolicyTest {
         String password=UUID.randomUUID().toString()+UUID.randomUUID();
         db.execute("CREATE ROLE taiz_attendance_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '"+password+"'");
         new ResourceDatabasePopulator(new ClassPathResource("supabase/attendance-runtime-policy.sql")).execute(src);
-        var runtimeSource=new DriverManagerDataSource(url,"taiz_attendance_runtime",password);
+        var runtimeSource=new DriverManagerDataSource(url+"&options=-c%20statement_timeout%3D15000%20-c%20lock_timeout%3D5000","taiz_attendance_runtime",password);
         var runtime=new JdbcTemplate(runtimeSource);
         var tx=new TransactionTemplate(new DataSourceTransactionManager(runtimeSource));
         var active=new ActiveRoleService(runtime,new DemoAccountPolicy(false));
@@ -79,19 +79,19 @@ class AttendanceRuntimePolicyTest {
             assertThrows(TenantAccessException.class,()->tx.execute(s->ctl.mark(session,lecturer,new AttendanceManagementController.Mark(peer.student(),"present",null))));
             assertEquals("present",tx.execute(s->ctl.mark(session,lecturer,new AttendanceManagementController.Mark(student,"present",null))).get("status"));
             assertEquals("late",tx.execute(s->ctl.mark(session,lecturer,new AttendanceManagementController.Mark(student,"late","present"))).get("status"));
-            assertThrows(DataAccessException.class,()->tx.execute(s->{
+            assertDenied(()->tx.execute(s->{
                 ctl.sessions(lecturer);
                 return runtime.update("INSERT INTO attendance_records(student_id,school_id,session_id,status,recorded_at) VALUES (?,?,?,'present',NOW())",peer.student(),school,session);
             }));
-            assertThrows(DataAccessException.class,()->tx.execute(s->{
+            assertDenied(()->tx.execute(s->{
                 ctl.sessions(lecturer);
                 return runtime.update("INSERT INTO attendance_records(student_id,school_id,session_id,status,recorded_at) VALUES (?,?,?,'present',NOW())",peer.student(),school,peer.session());
             }));
-            assertThrows(DataAccessException.class,()->tx.execute(s->{
+            assertDenied(()->tx.execute(s->{
                 ctl.sessions(lecturer);
                 return runtime.update("INSERT INTO attendance_records(student_id,school_id,session_id,status,recorded_at) VALUES (?,?,?,'present',NOW())",outside.student(),otherSchool,outside.session());
             }));
-            assertThrows(DataAccessException.class,()->tx.execute(s->{
+            assertDenied(()->tx.execute(s->{
                 ctl.sessions(lecturer);
                 return runtime.update("UPDATE live_sessions SET scheduled_start=NOW() WHERE id=?",session);
             }));
@@ -100,7 +100,7 @@ class AttendanceRuntimePolicyTest {
             assertEquals("absent",tx.execute(s->ctl.mark(peer.session(),principal,new AttendanceManagementController.Mark(peer.student(),"absent",null))).get("status"));
             assertThrows(TenantAccessException.class,()->tx.execute(s->ctl.roster(outside.session(),principal)));
             db.update("UPDATE live_sessions SET session_status='live' WHERE id=?",peer.session());
-            assertThrows(DataAccessException.class,()->tx.execute(s->{
+            assertDenied(()->tx.execute(s->{
                 ctl.sessions(principal);
                 return runtime.update("UPDATE attendance_records SET status='excused' WHERE session_id=?",peer.session());
             }));
@@ -112,6 +112,13 @@ class AttendanceRuntimePolicyTest {
         assertEquals(0,runtime.queryForObject("SELECT count(id)::int FROM live_sessions",Integer.class));
         assertEquals(2,db.queryForObject("SELECT count(*)::int FROM attendance_records WHERE school_id=?",Integer.class,school));
         assertEquals(0,db.queryForObject("SELECT count(*)::int FROM attendance_records WHERE school_id=?",Integer.class,otherSchool));
+    }
+
+    private static void assertDenied(org.junit.jupiter.api.function.Executable action) {
+        var failure=assertThrows(DataAccessException.class,action);
+        var cause=failure.getMostSpecificCause();
+        assertInstanceOf(java.sql.SQLException.class,cause);
+        assertEquals("42501",((java.sql.SQLException)cause).getSQLState(),"Expected permission denial, not a timeout or unrelated SQL error");
     }
 
     private static Lesson lesson(JdbcTemplate db,UUID tenant,UUID district,UUID school,UUID year,UUID grade,UUID subject) {
