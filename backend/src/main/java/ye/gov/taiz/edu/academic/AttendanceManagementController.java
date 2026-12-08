@@ -18,10 +18,36 @@ import java.util.*;
 public class AttendanceManagementController {
     private final JdbcTemplate db;
     private final ActiveRoleService roles;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.attendance-transaction-scope:false}")
+    private boolean attendanceTransactionScope;
+
+    private void installScope(TaizUserPrincipal p) {
+        if (!attendanceTransactionScope) return;
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(p.userId()==null || p.tenantId()==null || auth==null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal()))
+            throw new TenantAccessException("نطاق المصادقة غير صالح");
+        var source=java.util.Objects.requireNonNull(db.getDataSource());
+        if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("Attendance requires a transaction");
+        db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            var target=org.springframework.jdbc.datasource.DataSourceUtils.getTargetConnection(connection);
+            if(connection.getAutoCommit() || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(target,source))
+                throw new IllegalStateException("Attendance requires the bound database connection");
+            db.queryForObject("""
+                SELECT set_config('app.login_lookup_username','',true),
+                       set_config('app.current_user_id',?,true),set_config('app.current_tenant_id',?,true),
+                       set_config('app.current_role',?,true),set_config('app.current_district_id',?,true),set_config('app.current_school_id',?,true)
+                """,(rs,n)->Boolean.TRUE,p.userId().toString(),p.tenantId().toString(),p.roleCode(),
+                p.districtId()==null?"":p.districtId().toString(),p.schoolId().toString());
+            return true;
+        });
+    }
+
     public AttendanceManagementController(JdbcTemplate db,ActiveRoleService roles){this.db=db;this.roles=roles;}
     private void authorize(TaizUserPrincipal p){
         if(p==null||p.roleCode()==null||!Set.of("lecturer","school_principal").contains(p.roleCode())
             ||p.schoolId()==null||!roles.isActive(p))throw new TenantAccessException("لا توجد صلاحية نشطة لإدارة الحضور");
+        installScope(p);
     }
     private static final String SCOPE="""
         FROM live_sessions ls JOIN virtual_classrooms vc ON vc.id=ls.classroom_id
