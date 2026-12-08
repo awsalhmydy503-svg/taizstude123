@@ -52,6 +52,8 @@ taiz:
     mfa-key: ${TAIZ_MFA_ENCRYPTION_KEY:}
     require-privileged-mfa: ${TAIZ_REQUIRE_PRIVILEGED_MFA:true}
   supabase:
+    application-probe:
+      enabled: ${TAIZ_SUPABASE_APPLICATION_PROBE_ENABLED:false}
     runtime-preflight:
       enabled: ${TAIZ_SUPABASE_RUNTIME_PREFLIGHT_ENABLED:false}
   jwt:
