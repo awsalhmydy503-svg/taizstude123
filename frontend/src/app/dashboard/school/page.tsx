@@ -6,6 +6,7 @@ import {registrationRoles} from '@/components/FirstRegistration';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import AttendanceManagement from '@/components/AttendanceManagement';
 import LearningReports from '@/components/LearningReports';
 import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
@@ -139,7 +140,7 @@ export default function SchoolPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="إدارة المدرسة الرقمية" items={[["#workspace-overview","نظرة عامة"],["#school-management","الإدارة الأكاديمية"],["#school-sections","الشعب الدراسية"],["#school-timetable","الجدول الدراسي"],["#school-attendance","الحضور"],["#attendance-management","رصد الحضور"],["#school-enrollment","طلبات التسجيل"],["#guardian-review","أولياء الأمور"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","التقارير"],["#inspection-followups","التوجيه"],["#official-exam-admin","الاختبارات"],["#school-videos","أرشيف الدروس"],["#school-library","المكتبة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
         <div className="bg-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37] flex flex-wrap justify-between items-center gap-4">
           <div>
             <span className="text-xs font-bold text-[#E8C95A]">
@@ -322,6 +323,7 @@ export default function SchoolPortalPage() {
             </tbody>
           </table>
         </div>
+        <AttendanceManagement />
         <div id="guardian-review"><GuardianLinkReview /></div>
         <div id="account-readiness"><AccountReadiness /></div>
         <LearningReports />
