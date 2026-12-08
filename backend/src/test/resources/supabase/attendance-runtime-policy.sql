@@ -21,6 +21,189 @@ GRANT SELECT(id,student_id,school_id,session_id,status,recorded_at),
 GRANT INSERT(actor_user_id,tenant_id,school_id,action_code,target_table,target_id,new_values) ON taiz_app.audit_logs TO taiz_attendance_runtime;
 GRANT USAGE ON SEQUENCE taiz_app.audit_logs_id_seq TO taiz_attendance_runtime;
 
+-- Private invoker predicates prevent recursive expansion of nested row policies by the planner.
+-- No elevated execution privileges; all lookups remain subject to the caller's RLS.
+CREATE FUNCTION taiz_app.att_policy_role_read_1(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_user_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((EXISTS(SELECT 1 FROM taiz_app.user_roles ur WHERE ur.role_id=p_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_role_read_1(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_role_read_1(uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_course_1(p_school_id uuid, p_is_active boolean, p_academic_year_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid AND p_is_active
+ AND current_setting('app.current_role',true) IN ('lecturer','school_principal')
+ AND EXISTS(SELECT 1 FROM taiz_app.academic_years ay WHERE ay.id=p_academic_year_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_course_1(uuid, boolean, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_course_1(uuid, boolean, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_section_1(p_school_id uuid, p_academic_year_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
+ AND current_setting('app.current_role',true) IN ('lecturer','school_principal')
+ AND EXISTS(SELECT 1 FROM taiz_app.academic_years ay WHERE ay.id=p_academic_year_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_section_1(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_section_1(uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_room_1(p_room_scope text, p_lecturer_id uuid, p_school_id uuid, p_course_id uuid, p_class_section_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_room_scope='school' AND EXISTS(SELECT 1 FROM taiz_app.teachers t WHERE t.id=p_lecturer_id AND t.school_id=p_school_id)
+ AND EXISTS(SELECT 1 FROM taiz_app.schools s WHERE s.id=p_school_id)
+ AND EXISTS(SELECT 1 FROM taiz_app.courses c JOIN taiz_app.class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id AND cs.academic_year_id=c.academic_year_id
+ WHERE c.id=p_course_id AND c.school_id=p_school_id AND cs.id=p_class_section_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_room_1(text, uuid, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_room_1(text, uuid, uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_session_read_1(p_session_status text, p_classroom_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_session_status IN ('live','ended') AND EXISTS(SELECT 1 FROM taiz_app.virtual_classrooms vc WHERE vc.id=p_classroom_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_session_read_1(text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_session_read_1(text, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_session_lock_1(p_session_status text, p_classroom_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_session_status IN ('live','ended') AND EXISTS(SELECT 1 FROM taiz_app.virtual_classrooms vc WHERE vc.id=p_classroom_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_session_lock_1(text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_session_lock_1(text, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_enrollment_1(p_status text, p_school_id uuid, p_class_section_id uuid, p_academic_year_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_status='approved' AND p_school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
+ AND EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
+ JOIN taiz_app.courses c ON c.id=vc.course_id
+ WHERE vc.school_id=p_school_id AND vc.class_section_id=p_class_section_id AND c.academic_year_id=p_academic_year_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_enrollment_1(text, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_enrollment_1(text, uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_student_1(p_enrollment_status text, p_id uuid, p_school_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_enrollment_status='active' AND EXISTS(SELECT 1 FROM taiz_app.enrollments e WHERE e.student_id=p_id AND e.school_id=p_school_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_student_1(text, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_student_1(text, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_user_1(p_tenant_id uuid, p_account_status text, p_id uuid, p_school_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_user_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_tenant_id=NULLIF(current_setting('app.current_tenant_id',true),'')::uuid AND p_account_status='active' AND
+ (p_id=NULLIF(current_setting('app.current_user_id',true),'')::uuid OR
+ (p_school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
+ AND EXISTS(SELECT 1 FROM taiz_app.students st WHERE st.user_id=p_id AND st.school_id=p_school_id)))),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_user_1(uuid, text, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_user_1(uuid, text, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_record_read_1(p_session_id uuid, p_school_id uuid, p_student_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
+ JOIN taiz_app.courses c ON c.id=vc.course_id
+ JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
+ JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
+ JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
+ WHERE ls.id=p_session_id AND e.school_id=p_school_id AND st.id=p_student_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_record_read_1(uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_record_read_1(uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_record_insert_1(p_status text, p_session_id uuid, p_school_id uuid, p_student_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_status IN ('present','late','absent','excused') AND EXISTS(
+ SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
+ JOIN taiz_app.courses c ON c.id=vc.course_id
+ JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
+ JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
+ JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
+ WHERE ls.id=p_session_id AND e.school_id=p_school_id AND st.id=p_student_id
+ AND (ls.session_status='ended' OR p_status IN ('present','late')))),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_record_insert_1(text, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_record_insert_1(text, uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_record_update_1(p_status text, p_session_id uuid, p_school_id uuid, p_student_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
+ JOIN taiz_app.courses c ON c.id=vc.course_id
+ JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
+ JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
+ JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
+ WHERE ls.id=p_session_id AND e.school_id=p_school_id AND st.id=p_student_id)),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_record_update_1(text, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_record_update_1(text, uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_record_update_2(p_status text, p_session_id uuid, p_school_id uuid, p_student_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_status IN ('present','late','absent','excused') AND EXISTS(
+ SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
+ JOIN taiz_app.courses c ON c.id=vc.course_id
+ JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
+ JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
+ JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
+ WHERE ls.id=p_session_id AND e.school_id=p_school_id AND st.id=p_student_id
+ AND (ls.session_status='ended' OR p_status IN ('present','late')))),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_record_update_2(text, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_record_update_2(text, uuid, uuid, uuid) TO taiz_attendance_runtime;
+
+CREATE FUNCTION taiz_app.att_policy_audit_1(p_action_code text, p_target_table text, p_actor_user_id uuid, p_tenant_id uuid, p_school_id uuid, p_target_id uuid, p_new_values jsonb) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,taiz_app AS $policy$
+BEGIN
+ IF NULLIF(current_setting('app.current_school_id',true),'') IS NULL OR NULLIF(current_setting('app.current_tenant_id',true),'') IS NULL THEN RETURN false; END IF;
+ RETURN COALESCE((p_action_code='ATTENDANCE_MARKED' AND p_target_table='attendance_records'
+ AND p_actor_user_id=NULLIF(current_setting('app.current_user_id',true),'')::uuid
+ AND p_tenant_id=NULLIF(current_setting('app.current_tenant_id',true),'')::uuid
+ AND p_school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
+ AND EXISTS(SELECT 1 FROM taiz_app.attendance_records ar WHERE ar.id=p_target_id AND ar.school_id=p_school_id AND ar.status=p_new_values->>'status')),false);
+END;
+$policy$;
+REVOKE ALL ON FUNCTION taiz_app.att_policy_audit_1(text, text, uuid, uuid, uuid, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION taiz_app.att_policy_audit_1(text, text, uuid, uuid, uuid, uuid, jsonb) TO taiz_attendance_runtime;
+
 -- Each command has one permissive admission policy and one mandatory restrictive predicate.
 -- Do not duplicate nested predicates in both policy types: planner expansion grows exponentially.
 -- Scope variables are cleared when the transaction ends. The role-validation
@@ -45,7 +228,7 @@ ALTER TABLE taiz_app.roles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_role_read ON taiz_app.roles FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_role_read_restrict ON taiz_app.roles AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (EXISTS(SELECT 1 FROM taiz_app.user_roles ur WHERE ur.role_id=roles.id));
+USING (taiz_app.att_policy_role_read_1(roles.id));
 ALTER TABLE taiz_app.schools ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_school ON taiz_app.schools FOR SELECT TO taiz_attendance_runtime
 USING (true);
@@ -70,57 +253,44 @@ ALTER TABLE taiz_app.courses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_course ON taiz_app.courses FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_course_restrict ON taiz_app.courses AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid AND is_active
- AND current_setting('app.current_role',true) IN ('lecturer','school_principal')
- AND EXISTS(SELECT 1 FROM taiz_app.academic_years ay WHERE ay.id=courses.academic_year_id));
+USING (taiz_app.att_policy_course_1(courses.school_id,courses.is_active,courses.academic_year_id));
 ALTER TABLE taiz_app.class_sections ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_section ON taiz_app.class_sections FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_section_restrict ON taiz_app.class_sections AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
- AND current_setting('app.current_role',true) IN ('lecturer','school_principal')
- AND EXISTS(SELECT 1 FROM taiz_app.academic_years ay WHERE ay.id=class_sections.academic_year_id));
+USING (taiz_app.att_policy_section_1(class_sections.school_id,class_sections.academic_year_id));
 ALTER TABLE taiz_app.virtual_classrooms ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_room ON taiz_app.virtual_classrooms FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_room_restrict ON taiz_app.virtual_classrooms AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (room_scope='school' AND EXISTS(SELECT 1 FROM taiz_app.teachers t WHERE t.id=virtual_classrooms.lecturer_id AND t.school_id=virtual_classrooms.school_id)
- AND EXISTS(SELECT 1 FROM taiz_app.schools s WHERE s.id=virtual_classrooms.school_id)
- AND EXISTS(SELECT 1 FROM taiz_app.courses c JOIN taiz_app.class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id AND cs.academic_year_id=c.academic_year_id
- WHERE c.id=virtual_classrooms.course_id AND c.school_id=virtual_classrooms.school_id AND cs.id=virtual_classrooms.class_section_id));
+USING (taiz_app.att_policy_room_1(virtual_classrooms.room_scope::text,virtual_classrooms.lecturer_id,virtual_classrooms.school_id,virtual_classrooms.course_id,virtual_classrooms.class_section_id));
 ALTER TABLE taiz_app.live_sessions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_session_read ON taiz_app.live_sessions FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_session_read_restrict ON taiz_app.live_sessions AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (session_status IN ('live','ended') AND EXISTS(SELECT 1 FROM taiz_app.virtual_classrooms vc WHERE vc.id=live_sessions.classroom_id));
+USING (taiz_app.att_policy_session_read_1(live_sessions.session_status::text,live_sessions.classroom_id));
 -- SELECT FOR UPDATE requires UPDATE permission. No actual session change is allowed.
 CREATE POLICY attendance_session_lock ON taiz_app.live_sessions FOR UPDATE TO taiz_attendance_runtime
 USING (true) WITH CHECK (true);
 CREATE POLICY attendance_session_lock_restrict ON taiz_app.live_sessions AS RESTRICTIVE FOR UPDATE TO taiz_attendance_runtime
-USING (session_status IN ('live','ended') AND EXISTS(SELECT 1 FROM taiz_app.virtual_classrooms vc WHERE vc.id=live_sessions.classroom_id))
+USING (taiz_app.att_policy_session_lock_1(live_sessions.session_status::text,live_sessions.classroom_id))
 WITH CHECK (false);
 
 ALTER TABLE taiz_app.enrollments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_enrollment ON taiz_app.enrollments FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_enrollment_restrict ON taiz_app.enrollments AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (status='approved' AND school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
- AND EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
- JOIN taiz_app.courses c ON c.id=vc.course_id
- WHERE vc.school_id=enrollments.school_id AND vc.class_section_id=enrollments.class_section_id AND c.academic_year_id=enrollments.academic_year_id));
+USING (taiz_app.att_policy_enrollment_1(enrollments.status::text,enrollments.school_id,enrollments.class_section_id,enrollments.academic_year_id));
 ALTER TABLE taiz_app.students ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_student ON taiz_app.students FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_student_restrict ON taiz_app.students AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (enrollment_status='active' AND EXISTS(SELECT 1 FROM taiz_app.enrollments e WHERE e.student_id=students.id AND e.school_id=students.school_id));
+USING (taiz_app.att_policy_student_1(students.enrollment_status::text,students.id,students.school_id));
 ALTER TABLE taiz_app.users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_user ON taiz_app.users FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_user_restrict ON taiz_app.users AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (tenant_id=NULLIF(current_setting('app.current_tenant_id',true),'')::uuid AND account_status='active' AND
- (id=NULLIF(current_setting('app.current_user_id',true),'')::uuid OR
- (school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
- AND EXISTS(SELECT 1 FROM taiz_app.students st WHERE st.user_id=users.id AND st.school_id=users.school_id))));
+USING (taiz_app.att_policy_user_1(users.tenant_id,users.account_status::text,users.id,users.school_id));
 
 -- The complete roster relationship is checked again for every attendance row,
 -- including direct SQL inserts/updates, not only in Java controller queries.
@@ -128,46 +298,18 @@ ALTER TABLE taiz_app.attendance_records ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_record_read ON taiz_app.attendance_records FOR SELECT TO taiz_attendance_runtime
 USING (true);
 CREATE POLICY attendance_record_read_restrict ON taiz_app.attendance_records AS RESTRICTIVE FOR SELECT TO taiz_attendance_runtime
-USING (EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
- JOIN taiz_app.courses c ON c.id=vc.course_id
- JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
- JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
- JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
- WHERE ls.id=attendance_records.session_id AND e.school_id=attendance_records.school_id AND st.id=attendance_records.student_id));
+USING (taiz_app.att_policy_record_read_1(attendance_records.session_id,attendance_records.school_id,attendance_records.student_id));
 CREATE POLICY attendance_record_insert ON taiz_app.attendance_records FOR INSERT TO taiz_attendance_runtime
 WITH CHECK (true);
 CREATE POLICY attendance_record_insert_restrict ON taiz_app.attendance_records AS RESTRICTIVE FOR INSERT TO taiz_attendance_runtime
-WITH CHECK (status IN ('present','late','absent','excused') AND EXISTS(
- SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
- JOIN taiz_app.courses c ON c.id=vc.course_id
- JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
- JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
- JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
- WHERE ls.id=attendance_records.session_id AND e.school_id=attendance_records.school_id AND st.id=attendance_records.student_id
- AND (ls.session_status='ended' OR attendance_records.status IN ('present','late'))));
+WITH CHECK (taiz_app.att_policy_record_insert_1(attendance_records.status::text,attendance_records.session_id,attendance_records.school_id,attendance_records.student_id));
 CREATE POLICY attendance_record_update ON taiz_app.attendance_records FOR UPDATE TO taiz_attendance_runtime
 USING (true) WITH CHECK (true);
 CREATE POLICY attendance_record_update_restrict ON taiz_app.attendance_records AS RESTRICTIVE FOR UPDATE TO taiz_attendance_runtime
-USING (EXISTS(SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
- JOIN taiz_app.courses c ON c.id=vc.course_id
- JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
- JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
- JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
- WHERE ls.id=attendance_records.session_id AND e.school_id=attendance_records.school_id AND st.id=attendance_records.student_id))
-WITH CHECK (status IN ('present','late','absent','excused') AND EXISTS(
- SELECT 1 FROM taiz_app.live_sessions ls JOIN taiz_app.virtual_classrooms vc ON vc.id=ls.classroom_id
- JOIN taiz_app.courses c ON c.id=vc.course_id
- JOIN taiz_app.enrollments e ON e.school_id=vc.school_id AND e.class_section_id=vc.class_section_id AND e.academic_year_id=c.academic_year_id
- JOIN taiz_app.students st ON st.id=e.student_id AND st.school_id=e.school_id
- JOIN taiz_app.users u ON u.id=st.user_id AND u.school_id=e.school_id
- WHERE ls.id=attendance_records.session_id AND e.school_id=attendance_records.school_id AND st.id=attendance_records.student_id
- AND (ls.session_status='ended' OR attendance_records.status IN ('present','late'))));
+USING (taiz_app.att_policy_record_update_1(attendance_records.status::text,attendance_records.session_id,attendance_records.school_id,attendance_records.student_id))
+WITH CHECK (taiz_app.att_policy_record_update_2(attendance_records.status::text,attendance_records.session_id,attendance_records.school_id,attendance_records.student_id));
 ALTER TABLE taiz_app.audit_logs ENABLE ROW LEVEL SECURITY;
 CREATE POLICY attendance_audit ON taiz_app.audit_logs FOR INSERT TO taiz_attendance_runtime
 WITH CHECK (true);
 CREATE POLICY attendance_audit_restrict ON taiz_app.audit_logs AS RESTRICTIVE FOR INSERT TO taiz_attendance_runtime
-WITH CHECK (action_code='ATTENDANCE_MARKED' AND target_table='attendance_records'
- AND actor_user_id=NULLIF(current_setting('app.current_user_id',true),'')::uuid
- AND tenant_id=NULLIF(current_setting('app.current_tenant_id',true),'')::uuid
- AND school_id=NULLIF(current_setting('app.current_school_id',true),'')::uuid
- AND EXISTS(SELECT 1 FROM taiz_app.attendance_records ar WHERE ar.id=audit_logs.target_id AND ar.school_id=audit_logs.school_id AND ar.status=audit_logs.new_values->>'status'));
+WITH CHECK (taiz_app.att_policy_audit_1(audit_logs.action_code::text,audit_logs.target_table::text,audit_logs.actor_user_id,audit_logs.tenant_id,audit_logs.school_id,audit_logs.target_id,audit_logs.new_values));
