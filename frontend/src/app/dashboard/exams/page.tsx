@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 
@@ -159,17 +160,17 @@ export default function SecureExamsPortalPage() {
   const secs = remainingSec % 60;
 
   if(role!=='student')return <div className="flex-1 flex flex-col"><MinisterialHeader/><main id="main-content" className="teds-dashboard"><WorkspaceNav title="إدارة الاختبارات" items={[["#workspace-overview","نظرة عامة"],["#exam-management","إدارة الاختبارات"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-    <section className="teds-hero"><div><p className="text-xs font-bold text-[#F3D778]">منظومة الاختبارات المدرسية والمركزية</p><h2 className="text-3xl font-extrabold mt-2">إدارة الاختبارات والتقويم</h2><p className="text-sm text-blue-100 mt-3">إعداد الأوراق • المراجعة • الاعتماد • نشر النتائج</p></div></section>
-    <div id="exam-management">{role===null?<p role="status">جارٍ تحميل مساحة العمل...</p>:['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:<p className="teds-panel p-5">لا تتاح إدارة الاختبارات لهذا الدور. انتقل إلى مساحة عملك من القائمة الرئيسية.</p>}
-    </div></div></main></div>;
+<WorkspaceScreen id="workspace-overview">    <section className="teds-hero"><div><p className="text-xs font-bold text-[#F3D778]">منظومة الاختبارات المدرسية والمركزية</p><h2 className="text-3xl font-extrabold mt-2">إدارة الاختبارات والتقويم</h2><p className="text-sm text-blue-100 mt-3">إعداد الأوراق • المراجعة • الاعتماد • نشر النتائج</p></div></section></WorkspaceScreen>
+<WorkspaceScreen id="exam-management" title="إدارة الاختبارات">    <div id="exam-management">{role===null?<p role="status">جارٍ تحميل مساحة العمل...</p>:['exam_committee','governorate_admin','school_principal'].includes(role)?<OfficialExamAdmin/>:<p className="teds-panel p-5">لا تتاح إدارة الاختبارات لهذا الدور. انتقل إلى مساحة عملك من القائمة الرئيسية.</p>}
+    </div></WorkspaceScreen></div></main></div>;
   return (
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard"><WorkspaceNav title="اختباراتي" items={[["#workspace-overview","نظرة عامة"],["#exam-list","الاختبارات المتاحة"],["#exam-results","النتائج المنشورة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
+<WorkspaceScreen id="workspace-overview">        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">منظومة الاختبارات المركزية والمدرسية</span>
           <h2 className="text-2xl font-extrabold mt-1">بوابة الاختبارات الإلكترونية وحفظ الإجابات</h2>
-        </div>
+        </div></WorkspaceScreen>
 
         {bannerMsg && (
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-900 text-sm font-bold">
@@ -238,7 +239,7 @@ export default function SecureExamsPortalPage() {
         )}
 
         {/* Available Exams List */}
-        <section id="exam-list" className="grid md:grid-cols-2 gap-5">
+<WorkspaceScreen id="exam-list" title="الاختبارات المتاحة">        <section id="exam-list" className="grid md:grid-cols-2 gap-5">
           {exams.map((ex) => (
             <div key={ex.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div className="flex justify-between items-center">
@@ -264,10 +265,10 @@ export default function SecureExamsPortalPage() {
               )}
             </div>
           ))}
-        </section>
+        </section></WorkspaceScreen>
 
         {/* Published Results */}
-        <section id="exam-results" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+<WorkspaceScreen id="exam-results" title="النتائج المنشورة">        <section id="exam-results" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <h3 className="text-lg font-extrabold text-[#0B2D5B] border-b pb-2">📊 كشف النتائج المعتمدة والمنشورة</h3>
           <div className="overflow-x-auto border rounded-lg">
             <table className="w-full text-sm text-right">
@@ -298,7 +299,7 @@ export default function SecureExamsPortalPage() {
               </tbody>
             </table>
           </div>
-        </section>
+        </section></WorkspaceScreen>
       </div></main>
     </div>
   );
