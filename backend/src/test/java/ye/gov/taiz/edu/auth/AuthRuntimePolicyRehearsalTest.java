@@ -143,7 +143,11 @@ class AuthRuntimePolicyRehearsalTest {
             assertEquals("ROLE_LECTURER",auth.getAuthorities().iterator().next().getAuthority());
             assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",tenant,district,UUID.randomUUID())),runtime));
             assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","lecturer",UUID.randomUUID(),district,school)),runtime));
+            // Demo bootstrap intentionally assigns all ten roles. Revoke the
+            // administrative assignment explicitly before testing denial.
+            assertEquals(1,db.update("DELETE FROM user_roles WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE code='governorate_admin')",user));
             assertNull(authenticate(filter,tokens.generateToken(new TaizUserPrincipal(user,"demo.taiz","Synthetic","governorate_admin",tenant,district,school)),runtime));
+            assertNotNull(authenticate(filter,token,runtime),"Revoking another role must not revoke the lecturer role");
             assertNull(authenticate(filter,"invalid-token",runtime));
             db.update("UPDATE users SET account_status='locked' WHERE id=?",user);
             assertNull(authenticate(filter,token,runtime),"A previously valid token must not survive account lock");
