@@ -143,6 +143,11 @@ class AuthRuntimePolicyRehearsalTest {
         poolConfig.setMaximumPoolSize(1);
         poolConfig.setMinimumIdle(0);
         try (var pool = new com.zaxxer.hikari.HikariDataSource(poolConfig)) {
+            try (var connection=pool.getConnection()) {
+                assertTrue(ye.gov.taiz.edu.database.SupabaseAuthRuntimeTlsProbe.verifyReadOnly(connection));
+                assertTrue(connection.getAutoCommit());
+                assertFalse(connection.isReadOnly());
+            }
             var runtime = new JdbcTemplate(pool);
             assertEquals("taiz_auth_rehearsal_login", runtime.queryForObject("SELECT session_user",String.class));
             assertEquals("taiz_auth_rehearsal_login", runtime.queryForObject("SELECT current_user",String.class));
