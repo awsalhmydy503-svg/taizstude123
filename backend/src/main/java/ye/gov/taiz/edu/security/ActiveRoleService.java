@@ -10,6 +10,10 @@ public class ActiveRoleService {
     @Value("${taiz.database.tidb:false}")
     private boolean tidb;
 
+    @Value("${taiz.security.auth-transaction-scope:false}")
+    private boolean authTransactionScope;
+
+
     private Object uuidParameter(UUID id) {
         return tidb && id != null ? id.toString() : id;
     }
@@ -33,6 +37,48 @@ public class ActiveRoleService {
     public boolean isActive(TaizUserPrincipal p) {
         if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null)return false;
         if(!demoPolicy.permits(p.username()))return false;
+        if (!authTransactionScope) return queryActive(p);
+        if (tidb) throw new IllegalStateException("Scoped role validation requires PostgreSQL");
+        var source = java.util.Objects.requireNonNull(db.getDataSource());
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            return validateWithinTransaction(p, source);
+        }
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+            new org.springframework.jdbc.datasource.DataSourceTransactionManager(source));
+        transaction.setReadOnly(true);
+        return Boolean.TRUE.equals(transaction.execute(status -> validateWithinTransaction(p, source)));
+    }
+
+    // Savepoint rollback restores the prior transaction-local context, whether
+    // the role query succeeds or fails. Never trust a candidate JWT as an
+    // authenticated role before this lookup returns true.
+    private boolean validateWithinTransaction(TaizUserPrincipal p, javax.sql.DataSource source) {
+        return Boolean.TRUE.equals(db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            // JdbcTemplate passes a close-suppressing ConnectionProxy; Spring binds its target.
+            var target = org.springframework.jdbc.datasource.DataSourceUtils.getTargetConnection(connection);
+            if (connection.getAutoCommit()
+                || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(target, source)) {
+                throw new IllegalStateException("Role validation requires the same bound JDBC transaction");
+            }
+            var savepoint = connection.setSavepoint();
+            try {
+                db.queryForObject("""
+                    SELECT set_config('app.login_lookup_username','',true),
+                           set_config('app.current_user_id',?,true),
+                           set_config('app.current_tenant_id',?,true),
+                           set_config('app.current_role','',true),
+                           set_config('app.current_district_id','',true),
+                           set_config('app.current_school_id','',true)
+                    """,(rs,n)->Boolean.TRUE,p.userId().toString(),p.tenantId().toString());
+                return queryActive(p);
+            } finally {
+                connection.rollback(savepoint);
+                connection.releaseSavepoint(savepoint);
+            }
+        }));
+    }
+
+    private boolean queryActive(TaizUserPrincipal p) {
         String sameScope = tidb ? "<=> ?" : "IS NOT DISTINCT FROM CAST(? AS uuid)";
         return Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM users u JOIN tenants ten ON ten.id=u.tenant_id
