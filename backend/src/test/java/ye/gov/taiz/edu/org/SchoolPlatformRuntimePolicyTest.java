@@ -81,6 +81,20 @@ class SchoolPlatformRuntimePolicyTest {
             assertThrows(TenantAccessException.class,()->tx.execute(status->controller.detail(foreign,admin)));
         } finally { SecurityContextHolder.clearContext(); }
         assertEquals(0,runtime.queryForObject("SELECT count(school_id)::int FROM school_platforms",Integer.class));
+        db.execute("ALTER ROLE taiz_school_platform_runtime NOLOGIN");
+        var routed=new SchoolPlatformController(db,audit);
+        org.springframework.test.util.ReflectionTestUtils.setField(routed,"scopedRuntimeRoles",true);
+        var routedTx=new TransactionTemplate(new DataSourceTransactionManager(db.getDataSource()));
+        try{
+            authenticate(director);
+            routedTx.executeWithoutResult(s->{
+                assertEquals(2,routed.list(director).size());
+                assertEquals("taiz_school_platform_runtime",db.queryForObject("SELECT current_user",String.class));
+            });
+            assertThrows(TenantAccessException.class,()->routedTx.execute(s->routed.detail(outside,director)));
+            assertEquals("pending_review",routedTx.execute(s->routed.register(peer,new SchoolPlatformController.ExternalLink("https://routed.example.edu"),director)).get("verification_status"));
+            assertEquals(postgres.getUsername(),db.queryForObject("SELECT current_user",String.class));
+        }finally{SecurityContextHolder.clearContext();}
     }
 
     private static void authenticate(TaizUserPrincipal p) {
