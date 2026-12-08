@@ -21,6 +21,30 @@ import java.util.UUID;
 public class SchoolPlatformController {
     private final JdbcTemplate db;
     private final AuditLogService audit;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.school-platform-transaction-scope:false}")
+    private boolean transactionScope;
+
+    private void installScope(TaizUserPrincipal p) {
+        if (!transactionScope) return;
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(p==null || p.userId()==null || p.tenantId()==null || p.roleCode()==null || auth==null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal()))
+            throw new TenantAccessException("نطاق المصادقة غير صالح");
+        var source=java.util.Objects.requireNonNull(db.getDataSource());
+        if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("School platform scope requires a transaction");
+        db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            var target=org.springframework.jdbc.datasource.DataSourceUtils.getTargetConnection(connection);
+            if(connection.getAutoCommit() || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(target,source))
+                throw new IllegalStateException("School platform scope requires the bound database connection");
+            db.queryForObject("""
+                SELECT set_config('app.login_lookup_username','',true),
+                       set_config('app.current_user_id',?,true),set_config('app.current_tenant_id',?,true),
+                       set_config('app.current_role',?,true),set_config('app.current_district_id',?,true),set_config('app.current_school_id',?,true)
+                """,(rs,n)->Boolean.TRUE,p.userId().toString(),p.tenantId().toString(),p.roleCode(),
+                p.districtId()==null?"":p.districtId().toString(),p.schoolId()==null?"":p.schoolId().toString());
+            return true;
+        });
+    }
     public SchoolPlatformController(JdbcTemplate db, AuditLogService audit) {
         this.db = db;
         this.audit = audit;
@@ -65,7 +89,9 @@ public class SchoolPlatformController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR')")
+    @Transactional(readOnly=true)
     public List<Map<String,Object>> list(@AuthenticationPrincipal TaizUserPrincipal p) {
+        installScope(p);
         if ("district_director".equals(p.roleCode())) {
             if (p.districtId() == null) throw new TenantAccessException("الحساب غير مرتبط بمديرية");
             return db.queryForList(SELECT+" WHERE s.tenant_id=? AND s.district_id=? ORDER BY s.name_ar",p.tenantId(),p.districtId());
@@ -85,7 +111,9 @@ public class SchoolPlatformController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','CENTRAL_OPS','DISTRICT_DIRECTOR','SCHOOL_PRINCIPAL')")
+    @Transactional(readOnly=true)
     public Map<String,Object> detail(@PathVariable UUID id, @AuthenticationPrincipal TaizUserPrincipal p) {
+        installScope(p);
         Map<String,Object> school = load(id,p,false);
         return Map.of("platform",school,
                 "studios",db.queryForList("SELECT stage, enabled FROM school_studios WHERE school_id=? AND enabled ORDER BY CASE stage WHEN 'primary' THEN 1 WHEN 'middle' THEN 2 ELSE 3 END",id),
@@ -94,6 +122,7 @@ public class SchoolPlatformController {
 
     @GetMapping("/me")
     @PreAuthorize("hasRole('SCHOOL_PRINCIPAL')")
+    @Transactional(readOnly=true)
     public Map<String,Object> own(@AuthenticationPrincipal TaizUserPrincipal p) {
         if (p.schoolId()==null) throw new TenantAccessException("الحساب غير مرتبط بمدرسة");
         return detail(p.schoolId(),p);
@@ -104,6 +133,7 @@ public class SchoolPlatformController {
     @Transactional
     public Map<String,Object> register(@PathVariable UUID id, @Valid @RequestBody ExternalLink req,
                                        @AuthenticationPrincipal TaizUserPrincipal p) {
+        installScope(p);
         load(id,p,true);
         String url=validatedUrl(req.url());
         db.update("""
