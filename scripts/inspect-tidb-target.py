@@ -27,7 +27,7 @@ def inspect(cursor, expected):
     print("No row values read; no DDL or DML executed. This is not cutover approval.")
     if tables == 0:
         print("No visible base tables; confirm complete visibility before provisioning.")
-    elif tables != 67 or foreign_keys != 143:
+    elif tables != 68 or foreign_keys != 147:
         raise ValueError("Visible schema differs from candidate inventory; review before any writes")
 
 
