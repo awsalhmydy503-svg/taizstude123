@@ -13,14 +13,28 @@ export function normalizeLoginUsername(value: string): string {
 export const isPublicDemoPhone = (value: string): boolean => normalizeLoginUsername(value) === '739386046';
 
 export async function prepareDemoLogin(signal: AbortSignal): Promise<void> {
-  const response = await fetch(DEMO_API + '/actuator/health', {
-    credentials: 'omit',
-    cache: 'no-store',
-    signal,
-  });
-  if (!response.ok || (await response.json()).status !== 'UP') {
-    throw new Error('Demo API is not ready');
+  // Render cold starts can take several minutes. Retry only anonymous health
+  // requests, never credentials or login POSTs. Each probe is bounded.
+  while (!signal.aborted) {
+    const probe = new AbortController();
+    const cancel = () => probe.abort();
+    signal.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(cancel, 12_000);
+    try {
+      const response = await fetch(DEMO_API + '/actuator/health', {
+        credentials: 'omit', cache: 'no-store', signal: probe.signal,
+      });
+      if (response.ok && (await response.json()).status === 'UP') return;
+    } catch { /* Retry a transient network error or a starting instance. */ }
+    finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
+    if (signal.aborted) break;
+    await new Promise<void>(resolve => {
+      const done = () => { clearTimeout(delay); signal.removeEventListener('abort', done); resolve(); };
+      const delay = setTimeout(done, 3000);
+      signal.addEventListener('abort', done, { once: true });
+    });
   }
+  throw new DOMException('Demo readiness check cancelled', 'AbortError');
 }
 
 function requestBase(path: string, options: RequestInit, token: string | null): string {
