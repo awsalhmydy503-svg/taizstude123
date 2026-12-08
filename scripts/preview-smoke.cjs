@@ -11,7 +11,7 @@ async function assertLayout(page, label){
 }
 // Negative HTTP checks: only the disposable loopback stack, no accounts or writes.
 async function assertProtectedApi(request=fetch){
- const routes=['/users/me','/school-platforms','/school-platforms/me','/homework','/guardians/my-children','/learning-reports/schools','/exams','/results','/classrooms/my-schedule','/attendance/register','/ops/dashboard'];
+ const routes=['/users/me','/school-platforms','/school-platforms/me','/homework','/guardians/my-children','/learning-reports/schools','/exams','/results','/classrooms/my-schedule','/attendance/register','/ops/dashboard','/control-center/overview'];
  let checked=0;
  for(const route of routes){
   for(const invalidToken of [false,true]){
@@ -92,6 +92,33 @@ async function run(){
    assert.equal(await password.getAttribute('type'),'password');
    await assertLayout(page,name+' login');
    await page.screenshot({path:'preview-evidence/login-'+name+'.png',fullPage:true});
+
+   // Direct emergency unit URL must not show administrative data to a guest.
+   await page.goto(homeOrigin+'/dashboard/central?service=emergency-units',{waitUntil:'domcontentloaded'});
+   const hub=page.locator('[data-service-screen="emergency-units"]');
+   await hub.getByRole('alert').waitFor();
+   assert.equal(await hub.locator('.teds-task-card').count(),0);
+   // UI-only deterministic fixture: real role and tenant checks run in release-demo-gate.
+   const unitIds=['emergency-operations','emergency-platforms','emergency-alternatives','emergency-training','emergency-evaluation'];
+   const overview={districts:[],schools:[],scope:'district',canApprove:false,emergency_units:unitIds.map(id=>({id,services:['school-directory','account-readiness']}))};
+   await page.route('**/control-center/overview',r=>r.fulfill({json:overview,headers:{'Access-Control-Allow-Origin':homeOrigin}}));
+   await page.reload({waitUntil:'domcontentloaded'});
+   await hub.locator('.teds-task-card').first().waitFor();
+   assert.equal(await hub.locator('.teds-task-card').count(),5);
+   for(const id of unitIds){
+    await hub.locator('a[href="?service='+id+'"]').click();
+    await page.waitForURL('**/dashboard/central?service='+id);
+    const unit=page.locator('[data-service-screen="'+id+'"]');
+    await unit.getByText('الخدمات المتاحة الآن',{exact:true}).waitFor();
+    assert.ok(await unit.isVisible());
+    assert.equal(await hub.isVisible(),false);
+    assert.equal(new URL(page.url()).origin,homeOrigin);
+    assert.equal(await unit.locator('.teds-task-card').count(),2);
+    await assertLayout(page,name+' '+id);
+    await unit.getByRole('link',{name:'جميع وحدات الاستجابة ←',exact:true}).click();
+    await hub.locator('.teds-task-card').first().waitFor();
+   }
+   await page.screenshot({path:'preview-evidence/emergency-units-'+name+'.png',fullPage:true});
    assert.deepEqual(errors,[],'Unexpected page error');
    await page.close();
   }
