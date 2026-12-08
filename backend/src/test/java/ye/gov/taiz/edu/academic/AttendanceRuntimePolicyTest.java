@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Testcontainers
 class AttendanceRuntimePolicyTest {
-    @Container static final PostgreSQLContainer<?> pg=new PostgreSQLContainer<>("postgres:17-alpine");
+    @Container static final PostgreSQLContainer<?> pg=new PostgreSQLContainer<>("postgres:17-alpine").withDatabaseName("taiz_education_isolated_demo_db");
     private record Lesson(UUID school,UUID section,UUID student,UUID session,UUID user){}
     @Test void actualRestrictedLoginEnforcesSessionRosterWritesAndAudit() {
         var owner=new DriverManagerDataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
