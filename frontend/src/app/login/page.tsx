@@ -27,6 +27,7 @@ export default function LoginPage() {
 
   const isDemo = username.trim() === 'demo.taiz' || (hasIsolatedDemoLogin && isPublicDemoPhone(username));
   const preparingDemo = hasIsolatedDemoLogin && isDemo;
+  const [demoRetry, setDemoRetry] = useState(0);
   const [demoStatus, setDemoStatus] = useState<'idle' | 'starting' | 'ready' | 'unavailable'>('idle');
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function LoginPage() {
       return;
     }
     const controller = new AbortController();
-    const deadline = window.setTimeout(() => controller.abort(), 150_000);
+    const deadline = window.setTimeout(() => controller.abort(), 300_000);
     let active = true;
     setDemoStatus('starting');
     prepareDemoLogin(controller.signal)
@@ -47,15 +48,19 @@ export default function LoginPage() {
       window.clearTimeout(deadline);
       controller.abort();
     };
-  }, [preparingDemo]);
+  }, [preparingDemo, demoRetry]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || (preparingDemo && demoStatus === 'starting')) return;
+    if (busy) return;
+    if (preparingDemo && demoStatus !== 'ready') {
+      if (demoStatus !== 'starting') setDemoRetry(n=>n+1);
+      return;
+    }
     setError(null);
     setBusy(true);
     const controller = new AbortController();
-    const deadline = window.setTimeout(() => controller.abort(), 15000);
+    const deadline = window.setTimeout(() => controller.abort(), 45000);
     try {
       const res = await apiFetch<{
         access_token: string;
@@ -100,7 +105,7 @@ export default function LoginPage() {
         setNeedsCode(true);
         return;
       }
-      setError(controller.signal.aborted ? 'انتهت مهلة الاتصال (15 ثانية). قد يكون الخادم في طور الاستيقاظ؛ تحقق من الإنترنت وأعد المحاولة.' : err instanceof TypeError ? 'تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت ثم أعد المحاولة.' : err instanceof Error ? err.message : 'فشل تسجيل الدخول');
+      setError(controller.signal.aborted ? 'انتهت مهلة تسجيل الدخول (45 ثانية). أعد المحاولة بعد التأكد من جاهزية الخادم. لم يُعد إرسال كلمة المرور تلقائياً.' : err instanceof TypeError ? 'تعذر الاتصال بخادم المنصة. تحقق من اتصال الإنترنت ثم أعد المحاولة.' : err instanceof Error ? err.message : 'فشل تسجيل الدخول');
     } finally {
       window.clearTimeout(deadline);
       setBusy(false);
@@ -195,16 +200,16 @@ export default function LoginPage() {
               </select>
             </div>}
             {preparingDemo && <p role="status" className="text-xs text-slate-600">
-              {demoStatus === 'starting' && 'جارٍ تهيئة خادم التجربة.'}
+              {demoStatus === 'starting' && 'جارٍ تشغيل خادم التجربة والتحقق من جاهزيته. لا تحتاج إلى إعادة إدخال بياناتك.'}
               {demoStatus === 'ready' && 'خادم التجربة جاهز. يمكنك تسجيل الدخول.'}
-              {demoStatus === 'unavailable' && 'لم يُؤكد استعداد خادم التجربة. يمكنك محاولة تسجيل الدخول.'}
+              {demoStatus === 'unavailable' && 'خادم التجربة غير جاهز بعد. أعد فحص الاتصال قبل إرسال بيانات الدخول.'}
             </p>}
             <button
               type="submit"
               disabled={busy || (preparingDemo && demoStatus === 'starting')}
               className="teds-primary-button w-full"
             >
-              {busy ? "جارٍ تسجيل الدخول..." : "دخول إلى البوابة"}
+              {busy ? "جارٍ تسجيل الدخول..." : preparingDemo && demoStatus === "starting" ? "جارٍ التحقق من الخادم..." : preparingDemo && demoStatus !== "ready" ? "إعادة فحص الاتصال" : "دخول إلى البوابة"}
             </button>
           </form>
 
