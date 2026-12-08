@@ -19,7 +19,7 @@ class SupabaseApplicationRuntimeProbeTest {
  @Container static final PostgreSQLContainer<?> pg=new PostgreSQLContainer<>("postgres:17-alpine");
  @Test void verifiesActualLoginAndFullSnapshotWithoutOwnerPrivileges() throws Exception {
    var ds=new DriverManagerDataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
-   Flyway.configure().dataSource(ds).schemas("taiz_app").defaultSchema("taiz_app").load().migrate();
+   Flyway.configure().dataSource(ds).schemas("taiz_app").defaultSchema("taiz_app").target("25").load().migrate();
    var db=new JdbcTemplate(ds);
    for(String role:new String[]{"taiz_school_platform_runtime","taiz_library_runtime","taiz_attendance_runtime"})
       db.execute("CREATE ROLE "+role+" NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS");
