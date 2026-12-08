@@ -6,6 +6,7 @@ import WorkspaceNav from '@/components/WorkspaceNav';
 import AttendanceManagement from '@/components/AttendanceManagement';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
+import EducationCard from '@/components/EducationCard';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
@@ -455,6 +456,7 @@ export default function TeacherBroadcastStudioPage() {
         <OfficialExamAdmin />
         <div id="teacher-videos"><LessonVideos mode="teacher" /></div>
         <div id="teacher-library"><SchoolLibrary /></div>
+        <EducationCard />
       </div></main>
     </div>
   );
