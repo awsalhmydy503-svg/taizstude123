@@ -89,6 +89,24 @@ class LibraryRuntimePolicyTest {
             assertEquals(1,db.queryForObject("SELECT count(*)::int FROM school_library_books WHERE id=?",Integer.class,otherBook));
         } finally { SecurityContextHolder.clearContext(); }
         assertEquals(0,runtime.queryForObject("SELECT count(id)::int FROM school_library_books",Integer.class));
+        db.execute("ALTER ROLE taiz_library_runtime NOLOGIN");
+        var routed=new SchoolLibraryController(db,mock(AuditLogService.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(routed,"scopedRuntimeRoles",true);
+        var routedTx=new TransactionTemplate(new DataSourceTransactionManager(db.getDataSource()));
+        try{
+            authenticate(principal);
+            UUID routedBook=routedTx.execute(s->{
+                try{return (UUID)routed.upload(principal,"Routed book","Math","G01",1,new MockMultipartFile("file","fixture.pdf","application/pdf",pdf)).getBody().get("id");}
+                catch(java.io.IOException e){throw new IllegalStateException(e);}
+            });
+            routedTx.executeWithoutResult(s->{
+                assertEquals(1,routed.list(principal).size());
+                assertEquals("taiz_library_runtime",db.queryForObject("SELECT current_user",String.class));
+            });
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,()->routedTx.execute(s->routed.download(principal,otherBook)));
+            routedTx.execute(s->routed.remove(principal,routedBook));
+            assertEquals(postgres.getUsername(),db.queryForObject("SELECT current_user",String.class));
+        }finally{SecurityContextHolder.clearContext();}
     }
 
     private static void authenticate(TaizUserPrincipal p) {
