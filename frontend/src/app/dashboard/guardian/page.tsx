@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import { apiFetch } from '@/lib/api';
 
 interface ChildProfile {
@@ -69,10 +70,10 @@ export default function GuardianPortalPage() {
     <div className="flex-1 flex flex-col">
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard"><WorkspaceNav title="متابعة أبنائي" items={[["#workspace-overview","نظرة عامة"],["#guardian-children","الأبناء وتقاريرهم"],["#guardian-link","طلب ربط ابن أو ابنة"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
+<WorkspaceScreen id="workspace-overview">        <div className="bg-gradient-to-l from-[#071E3D] to-[#0B2D5B] text-white rounded-2xl p-6 border-2 border-[#D4AF37]">
           <span className="text-xs font-bold text-[#E8C95A]">بوابة ولي الأمر • المتابعة الأسرية الموثقة</span>
           <h2 className="text-2xl font-extrabold mt-1">متابعة الأبناء المرتبطين والموثقين لدى مدارسهم</h2>
-        </div>
+        </div></WorkspaceScreen>
 
         {loadState==='loading'&&<p role="status" className="text-sm text-slate-600">جارٍ تحميل بيانات الأبناء الموثقين...</p>}
         {loadState==='error'&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{loadError}</p>}
@@ -87,7 +88,7 @@ export default function GuardianPortalPage() {
         )}
 
         {/* Independent Child Switcher Cards */}
-        <div id="guardian-children" className="grid md:grid-cols-2 gap-4">
+<WorkspaceScreen id="guardian-children" title="الأبناء وتقاريرهم">        <div id="guardian-children" className="grid md:grid-cols-2 gap-4">
           {loadState==='ready'&&children.map(ch => (
             <button type="button"
               key={ch.student_id}
@@ -172,10 +173,10 @@ export default function GuardianPortalPage() {
             <h4 className="teds-workspace-section-title">نتائج التدريبات (غير رسمية)</h4>
             {activeChild.practice.map((p,i)=><div key={i} className="border rounded-lg p-3 text-sm">{p.title} — {p.subject}: {p.score} / {p.total}</div>)}{!activeChild.practice.length&&<p className="text-sm text-slate-600">لا توجد محاولات تدريب معروضة.</p>}
           </section>
-        )}
+        )}</WorkspaceScreen>
 
         {/* Request Linking Another Child */}
-        <section id="guardian-link" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
+<WorkspaceScreen id="guardian-link" title="طلب ربط ابن أو ابنة">        <section id="guardian-link" className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3">
           <h3 className="text-base font-extrabold text-[#0B2D5B]">+ ربط ابن/ابنة إضافي بالرقم المدرسي</h3>
           <form onSubmit={handleLinkRequest} className="flex flex-wrap gap-3">
             <input
@@ -204,7 +205,7 @@ export default function GuardianPortalPage() {
               {sending?'جارٍ إرسال الطلب...':'إرسال طلب التحقق للمدرسة'}
             </button>
           </form>
-        </section>
+        </section></WorkspaceScreen>
       </div></main>
     </div>
   );
