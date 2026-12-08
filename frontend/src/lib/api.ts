@@ -12,15 +12,26 @@ export function normalizeLoginUsername(value: string): string {
 }
 export const isPublicDemoPhone = (value: string): boolean => normalizeLoginUsername(value) === '739386046';
 
-export async function prepareDemoLogin(signal: AbortSignal): Promise<void> {
-  const response = await fetch(DEMO_API + '/actuator/health', {
+/** Anonymous readiness probe, used only on an actual login-page visit.
+ * No credentials, session, login POST, or background keep-alive traffic. */
+export async function prepareLoginServer(demo: boolean, signal: AbortSignal): Promise<void> {
+  const base = demo && hasIsolatedDemoLogin ? DEMO_API : API_BASE;
+  if (!base) throw new Error('Login API is not configured');
+  const response = await fetch(base + '/actuator/health', {
+    method: 'GET',
     credentials: 'omit',
+    redirect: 'error',
     cache: 'no-store',
+    headers: { Accept: 'application/json' },
     signal,
   });
   if (!response.ok || (await response.json()).status !== 'UP') {
-    throw new Error('Demo API is not ready');
+    throw new Error('Login API is not ready');
   }
+}
+
+export async function prepareDemoLogin(signal: AbortSignal): Promise<void> {
+  return prepareLoginServer(true, signal);
 }
 
 function requestBase(path: string, options: RequestInit, token: string | null): string {
