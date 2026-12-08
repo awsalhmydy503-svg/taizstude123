@@ -67,7 +67,8 @@ public class ControlCenterController {
             """,p.tenantId(),district,district);
         return Map.of("districts",districts,"schools",schools,
             "canApprove","governorate_admin".equals(p.roleCode()),
-            "scope",district==null?"governorate":"district");
+            "scope",district==null?"governorate":"district",
+            "emergency_units",EmergencyUnits.forPrincipal(p));
     }
 
     @PostMapping("/schools/{id}/approve")

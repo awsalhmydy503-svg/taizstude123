@@ -11,12 +11,14 @@ import AccountReadiness from '@/components/AccountReadiness';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import PlatformRegistry from '@/components/PlatformRegistry';
+import EmergencyWorkspace from '@/components/EmergencyWorkspace';
+import {EMERGENCY_UNITS,type AuthorizedUnit} from '@/config/emergencyUnits';
 
 type District={id:string;code:string;name_ar:string;is_active:boolean};
 type School={id:string;district_id:string;district_name:string;ministry_code:string;name_ar:string;
   school_type:string;education_stage:string;status:string;platform_provisioned:boolean;library_provisioned:boolean;
   studios:number;books:number;student_accounts:number;teacher_accounts:number;principal_accounts:number;external_status:string|null};
-type Overview={districts:District[];schools:School[];canApprove:boolean;scope:string};
+type Overview={districts:District[];schools:School[];canApprove:boolean;scope:string;emergency_units?:AuthorizedUnit[]};
 type AuditLog={id:string;actor_username:string;action_code:string;target_table:string;details:string;created_at:string};
 const statuses:Record<string,string>={active:'معتمدة',pending:'بانتظار الاعتماد',suspended:'موقوفة'};
 const stages:Record<string,string>={basic:'أساسي وإعدادي',secondary:'ثانوي',combined:'المراحل الثلاث'};
@@ -87,12 +89,12 @@ export default function CentralDashboardPage(){
   const metrics:[string,number][]=[['المديريات في نطاقك',data?.districts.length||0],['المدارس المسجلة',schools.length],['المنصات المهيأة',schools.filter(s=>s.platform_provisioned).length],['مدارس بانتظار الاعتماد',schools.filter(s=>s.status==='pending').length],['حسابات الطلاب النشطة',sum('student_accounts')],['حسابات المعلمين النشطة',sum('teacher_accounts')],['مساحات الاستوديو',sum('studios')],['الكتب الرقمية',sum('books')]];
   return <div className="flex-1 flex flex-col"><MinisterialHeader/>
     <main id="main-content" className="teds-dashboard">
-        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#workspace-overview","نظرة عامة"],["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
+        <WorkspaceNav title="مركز القيادة والتحكم" items={[["#workspace-overview","نظرة عامة"],["#emergency-units","وحدات الاستجابة التعليمية"],...EMERGENCY_UNITS.map(u=>['#'+u.id,u.short] as [string,string]),["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
 <WorkspaceScreen id="workspace-overview">      <div className="teds-hero !grid-cols-1">
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
         <p className="text-blue-100">إدارة المدارس الرقمية واعتمادها، ومتابعة الموارد التعليمية في نطاق الصلاحية.</p>
-        <div className="flex flex-wrap gap-2"><button onClick={()=>{if(!loadLock.current&&!actionLock.current){setRevision(v=>v+1);setNotice('');void refresh();}}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><ServiceLink service="create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</ServiceLink><ServiceLink service="school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</ServiceLink><ServiceLink service="platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</ServiceLink></div>
+        <div className="flex flex-wrap gap-2"><button onClick={()=>{if(!loadLock.current&&!actionLock.current){setRevision(v=>v+1);setNotice('');void refresh();}}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><ServiceLink service="emergency-units" className="teds-gold-button">وحدات الاستجابة التعليمية</ServiceLink><ServiceLink service="create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</ServiceLink><ServiceLink service="school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</ServiceLink><ServiceLink service="platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</ServiceLink></div>
       </div></WorkspaceScreen>
       {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 border border-red-200 p-4">{error}</p>}
       {notice&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-800 p-4">{notice}</p>}
@@ -100,6 +102,8 @@ export default function CentralDashboardPage(){
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{metrics.map(([label,value])=><article key={label} className="teds-panel p-4 border-t-4 border-t-[#D4AF37]"><p className="text-sm text-slate-600">{label}</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{data&&!loading?fmt(value):'—'}</p></article>)}</div>
         <p className="text-xs text-slate-600">{loading?'جارٍ تحميل المؤشرات...':data?'مؤشرات مستمدة من السجلات الفعلية ضمن نطاق الصلاحية. الحسابات النشطة ليست عدد المتصلين الآن، ومساحات الاستوديو ليست بثاً حياً.':'البيانات غير متاحة.'}</p>
       </section></WorkspaceScreen>
+<WorkspaceScreen id="emergency-units" title="وحدات الاستجابة التعليمية"><EmergencyWorkspace schools={data?.schools??null} units={data?.emergency_units} scope={data?.scope} loading={loading}/></WorkspaceScreen>
+{EMERGENCY_UNITS.map(u=><WorkspaceScreen key={u.id} id={u.id} title={u.title}><EmergencyWorkspace unitId={u.id} schools={data?.schools??null} units={data?.emergency_units} scope={data?.scope} loading={loading}/></WorkspaceScreen>)}
 <WorkspaceScreen id="create-school" title="إنشاء مدرسة">      <section id="create-school" className="teds-panel p-6 space-y-4 scroll-mt-40">
         <h3 className="text-xl font-extrabold text-[#0B2D5B]">إنشاء منصة مدرسية جديدة</h3>
         <p className="text-sm text-slate-600">تُهيأ المكتبة ومساحات الاستوديو تلقائياً. يعتمد مكتب التربية الطلبات المقدمة من الإدارات الأخرى.</p>
