@@ -54,8 +54,10 @@ public class ActiveRoleService {
     // authenticated role before this lookup returns true.
     private boolean validateWithinTransaction(TaizUserPrincipal p, javax.sql.DataSource source) {
         return Boolean.TRUE.equals(db.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            // JdbcTemplate passes a close-suppressing ConnectionProxy; Spring binds its target.
+            var target = org.springframework.jdbc.datasource.DataSourceUtils.getTargetConnection(connection);
             if (connection.getAutoCommit()
-                || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(connection, source)) {
+                || !org.springframework.jdbc.datasource.DataSourceUtils.isConnectionTransactional(target, source)) {
                 throw new IllegalStateException("Role validation requires the same bound JDBC transaction");
             }
             var savepoint = connection.setSavepoint();
