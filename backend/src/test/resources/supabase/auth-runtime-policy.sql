@@ -54,3 +54,9 @@ WITH CHECK (action_code='USER_LOGIN_SUCCESS' AND target_table='users' AND target
     AND tenant_id=NULLIF(current_setting('app.current_tenant_id',true),'')::uuid
     AND school_id IS NOT DISTINCT FROM NULLIF(current_setting('app.current_school_id',true),'')::uuid
     AND EXISTS (SELECT 1 FROM taiz_app.users u WHERE u.id=audit_logs.actor_user_id AND u.tenant_id=audit_logs.tenant_id AND u.school_id IS NOT DISTINCT FROM audit_logs.school_id AND u.account_status='active'));
+
+
+-- Preserve the existing read-only connectivity gate after directory RLS is enabled.
+-- No new grants: the preflight group already has SELECT on these directory tables.
+CREATE POLICY auth_candidate_probe_districts ON taiz_app.districts FOR SELECT TO taiz_preflight USING (true);
+CREATE POLICY auth_candidate_probe_schools ON taiz_app.schools FOR SELECT TO taiz_preflight USING (true);

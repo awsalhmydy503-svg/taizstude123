@@ -55,8 +55,25 @@ class AuthRuntimePolicyRehearsalTest {
         db.execute("CREATE ROLE taiz_auth_runtime NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
         db.execute("CREATE ROLE taiz_auth_rehearsal_login LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
         db.execute("GRANT taiz_auth_runtime TO taiz_auth_rehearsal_login");
+        // Mirror the existing Supabase read-only probe group and its two login identities.
+        db.execute("CREATE ROLE taiz_preflight NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+        db.execute("CREATE ROLE taiz_preflight_login LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+        db.execute("CREATE ROLE taiz_backend_probe_login LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+        db.execute("GRANT taiz_preflight TO taiz_preflight_login, taiz_backend_probe_login");
+        db.execute("GRANT USAGE ON SCHEMA taiz_app TO taiz_preflight");
+        db.execute("GRANT SELECT ON schools,districts,flyway_schema_history TO taiz_preflight");
         new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
             new org.springframework.core.io.ClassPathResource("supabase/auth-runtime-policy.sql")).execute(source);
+        for (String probe : java.util.List.of("taiz_preflight_login","taiz_backend_probe_login")) {
+            tx.executeWithoutResult(status -> {
+                db.execute("SET LOCAL ROLE "+probe);
+                assertTrue(db.queryForObject("SELECT count(*)>0 FROM schools",Boolean.class));
+                assertTrue(db.queryForObject("SELECT count(*)>0 FROM districts",Boolean.class));
+                assertTrue(db.queryForObject("SELECT count(*)>=25 FROM flyway_schema_history WHERE success",Boolean.class));
+                assertFalse(db.queryForObject("SELECT has_any_column_privilege(current_user,'taiz_app.users','SELECT')",Boolean.class));
+                assertFalse(db.queryForObject("SELECT has_table_privilege(current_user,'taiz_app.schools','INSERT,UPDATE,DELETE,TRUNCATE')",Boolean.class));
+            });
+        }
         tx.executeWithoutResult(status -> {
             db.execute("SET LOCAL ROLE taiz_auth_rehearsal_login");
             assertEquals("taiz_auth_rehearsal_login",db.queryForObject("SELECT current_user",String.class));
