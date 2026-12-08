@@ -20,6 +20,37 @@ import java.util.*;
 @RestController
 public class ExamController {
     @PersistenceContext private EntityManager em;
+    @org.springframework.beans.factory.annotation.Value("${taiz.security.exam-transaction-scope:false}")
+    private boolean examTransactionScope;
+
+    // Opt-in rehearsal only. The authenticated principal must match the
+    // SecurityContext and the scope must live in the same JPA transaction.
+    private void installExamScope(TaizUserPrincipal p) {
+        if (!examTransactionScope) return;
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (p == null || p.userId() == null || p.tenantId() == null || p.roleCode() == null
+            || auth == null || !auth.isAuthenticated() || !p.equals(auth.getPrincipal())) {
+            throw new TenantAccessException("نطاق المصادقة غير صالح");
+        }
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+            || !em.isJoinedToTransaction()) {
+            throw new IllegalStateException("Exam scope requires an active JPA transaction");
+        }
+        em.createNativeQuery("""
+            SELECT set_config('app.current_user_id', ?1, true),
+                   set_config('app.current_tenant_id', ?2, true),
+                   set_config('app.current_role', ?3, true),
+                   set_config('app.current_district_id', ?4, true),
+                   set_config('app.current_school_id', ?5, true)
+            """)
+            .setParameter(1,p.userId().toString())
+            .setParameter(2,p.tenantId().toString())
+            .setParameter(3,p.roleCode())
+            .setParameter(4,p.districtId()==null?"":p.districtId().toString())
+            .setParameter(5,p.schoolId()==null?"":p.schoolId().toString())
+            .getSingleResult();
+    }
+
     private final AuditLogService auditLogService;
     private final ObjectMapper json=new ObjectMapper();
     public ExamController(AuditLogService auditLogService){this.auditLogService=auditLogService;}
@@ -54,6 +85,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('STUDENT','GOVERNORATE_ADMIN','EXAM_COMMITTEE','SCHOOL_PRINCIPAL','CENTRAL_OPS')")
     @Transactional(readOnly=true)
     public List<Map<String,Object>> listExams(@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         List<Object[]> data;
         if("student".equals(p.roleCode())){
             requireStudent(p);
@@ -106,6 +138,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('GOVERNORATE_ADMIN','EXAM_COMMITTEE','SCHOOL_PRINCIPAL')")
     @Transactional
     public ResponseEntity<Map<String,Object>> approveExam(@PathVariable("id") UUID examId,@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         var data=rows("SELECT id,school_id,exam_scope,created_by,title_ar,status,total_marks FROM exams WHERE id=?1 AND tenant_id=?2 FOR UPDATE",examId,p.tenantId());
         if(data.isEmpty())throw new TenantAccessException("الاختبار خارج نطاقك");
         var r=data.getFirst();
@@ -141,6 +174,7 @@ public class ExamController {
     @PreAuthorize("hasRole('STUDENT')")
     @Transactional
     public ResponseEntity<Map<String,Object>> startOrResumeExamSession(@PathVariable("id") UUID examId,@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         var e=eligible(examId,p);
         var paper=paper(examId);validatePaper(examId,paper,(BigDecimal)e[3]);
         UUID student=(UUID)e[4];var s=session(examId,student);boolean resumed=s!=null;
@@ -185,6 +219,7 @@ public class ExamController {
     @PreAuthorize("hasRole('STUDENT')")
     @Transactional
     public ResponseEntity<Map<String,Object>> saveHeartbeat(@PathVariable("id") UUID examId,@Valid @RequestBody HeartbeatPayload payload,@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         var e=eligible(examId,p);var s=session(examId,(UUID)e[4]);
         if(s==null||!List.of("in_progress","interrupted_saved").contains(s[1])||((Number)s[2]).intValue()<=0)
             throw new IllegalArgumentException("لا توجد جلسة متاحة للحفظ");
@@ -201,6 +236,7 @@ public class ExamController {
     @PreAuthorize("hasRole('STUDENT')")
     @Transactional
     public ResponseEntity<Map<String,Object>> submitExam(@PathVariable("id") UUID examId,@Valid @RequestBody SubmitPayload payload,@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         var e=eligible(examId,p);UUID student=(UUID)e[4];var s=session(examId,student);
         if(s==null)throw new IllegalArgumentException("لا توجد جلسة");
         UUID sid=(UUID)s[0];
@@ -224,6 +260,7 @@ public class ExamController {
     @PreAuthorize("hasRole('STUDENT')")
     @Transactional(readOnly=true)
     public List<Map<String,Object>> getMyPublishedResults(@AuthenticationPrincipal TaizUserPrincipal p){
+        installExamScope(p);
         requireStudent(p);
         var data=rows("""
           SELECT e.title_ar,sub.name_ar,eg.final_score,e.total_marks,eg.graded_at
