@@ -41,10 +41,26 @@ async function run(){
    await page.getByRole('heading',{name:/رؤية تعز\s*للتعليم عن بُعد/}).waitFor();
    await page.locator('img[src="/images/official-emblem.jpg"]').first().waitFor();
    await page.waitForFunction(()=>Array.from(document.images).filter(i=>i.src.includes('official-emblem.jpg')||i.src.includes('taiz-digital-mark.svg')).every(i=>i.complete&&i.naturalWidth>0));
+   // The directory now has its own screen on the same origin.
+   const homeOrigin=new URL(page.url()).origin;
+   await page.getByRole('link',{name:'ابحث عن مدرستك',exact:true}).click();
+   await page.waitForURL('**/?service=schools-directory');
    await page.getByText(/\d+ مدرسة نشطة مطابقة/).waitFor();
+   assert.equal(new URL(page.url()).origin,homeOrigin);
+   assert.equal(await page.locator('[data-service-screen="workspace-overview"]').isVisible(),false);
+   assert.equal(await page.locator('[data-service-screen="student-registration"]').isVisible(),false);
+   await page.screenshot({path:'preview-evidence/directory-'+name+'.png',fullPage:true});
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('بحث-لا-يطابق-أي-مدرسة-123456');
    await page.getByText('0 مدرسة نشطة مطابقة',{exact:true}).waitFor();
    await page.getByPlaceholder('اسم المدرسة أو الرمز الوزاري').fill('');
+   await assertLayout(page,name+' directory');
+   await page.goBack();
+   await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).waitFor();
+   await page.goForward();
+   await page.getByText(/\d+ مدرسة نشطة مطابقة/).waitFor();
+   await page.getByRole('link',{name:'العودة إلى الخدمات',exact:true}).click();
+   await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).waitFor();
+   assert.equal(await page.locator('[data-service-screen="schools-directory"]').isVisible(),false);
    await assertLayout(page,name+' home');
    if(name==='mobile'){
     const menu=page.locator('button[aria-controls="portal-navigation"]');
@@ -56,6 +72,14 @@ async function run(){
     assert.equal(await page.locator('#portal-navigation').isVisible(),false);
    }
    await page.screenshot({path:'preview-evidence/home-'+name+'.png',fullPage:true});
+   if(name==='mobile')await page.locator('button[aria-controls="portal-navigation"]').click();
+   await page.getByRole('link',{name:'معرفة المهام',exact:true}).click();
+   await page.waitForURL('**/dashboard/tasks');
+   await page.getByRole('heading',{name:'معرفة المهام',exact:true}).waitFor();
+   await page.getByText('مهامك وفق صفة حسابك',{exact:true}).waitFor();
+   await assertLayout(page,name+' tasks');
+   await page.goBack();
+   await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).waitFor();
    await page.getByRole('link',{name:'الدخول الموحد إلى حسابك'}).click();
    await page.waitForURL('**/login');
    await page.getByRole('button',{name:/لدي حساب/}).click();
