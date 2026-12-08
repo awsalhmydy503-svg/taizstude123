@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import InspectionFollowups from '@/components/InspectionFollowups';
 import WorkspaceNav from '@/components/WorkspaceNav';
+import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import LearningReports from '@/components/LearningReports';
 import OfficeAdmissions from '@/components/OfficeAdmissions';
 import AccountReadiness from '@/components/AccountReadiness';
@@ -87,19 +88,19 @@ export default function CentralDashboardPage(){
   return <div className="flex-1 flex flex-col"><MinisterialHeader/>
     <main id="main-content" className="teds-dashboard">
         <WorkspaceNav title="مركز القيادة والتحكم" items={[["#workspace-overview","نظرة عامة"],["#create-school","إنشاء مدرسة"],["#school-directory","دليل المدارس"],["#platform-registry","ربط المنصات"],["#office-admissions","طلبات الاعتماد"],["#account-readiness","جاهزية الحسابات"],["#learning-reports","مؤشرات التعليم"],["#inspection-followups","متابعة التوجيه"],["#official-exam-admin","إدارة الاختبارات"],["#security-audit","سجل التدقيق"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-      <div className="teds-hero !grid-cols-1">
+<WorkspaceScreen id="workspace-overview">      <div className="teds-hero !grid-cols-1">
         <p className="text-[#F3D778] font-bold text-sm">الإدارة العامة للمنصة الإلكترونية • البوابة الأولى</p>
         <h2 className="text-3xl md:text-4xl font-extrabold">مركز القيادة والتحكم بمنصات المدارس</h2>
         <p className="text-blue-100">إدارة المدارس الرقمية واعتمادها، ومتابعة الموارد التعليمية في نطاق الصلاحية.</p>
-        <div className="flex flex-wrap gap-2"><button onClick={()=>{if(!loadLock.current&&!actionLock.current){setRevision(v=>v+1);setNotice('');void refresh();}}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><a href="#create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</a><a href="#school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</a><a href="#platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</a></div>
-      </div>
+        <div className="flex flex-wrap gap-2"><button onClick={()=>{if(!loadLock.current&&!actionLock.current){setRevision(v=>v+1);setNotice('');void refresh();}}} disabled={loading||busy} className="teds-gold-button">تحديث البيانات</button><ServiceLink service="create-school" className="rounded-xl border border-white/40 px-4 py-3 font-bold">إضافة مدرسة</ServiceLink><ServiceLink service="school-directory" className="rounded-xl border border-white/40 px-4 py-3 font-bold">دليل المدارس</ServiceLink><ServiceLink service="platform-registry" className="rounded-xl border border-white/40 px-4 py-3 font-bold">ربط المنصات</ServiceLink></div>
+      </div></WorkspaceScreen>
       {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 border border-red-200 p-4">{error}</p>}
       {notice&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-800 p-4">{notice}</p>}
-      <section aria-label="المؤشرات" className="space-y-2">
+<WorkspaceScreen id="workspace-overview">      <section aria-label="المؤشرات" className="space-y-2">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{metrics.map(([label,value])=><article key={label} className="teds-panel p-4 border-t-4 border-t-[#D4AF37]"><p className="text-sm text-slate-600">{label}</p><p className="text-3xl font-extrabold text-[#0B2D5B] mt-2">{data&&!loading?fmt(value):'—'}</p></article>)}</div>
         <p className="text-xs text-slate-600">{loading?'جارٍ تحميل المؤشرات...':data?'مؤشرات مستمدة من السجلات الفعلية ضمن نطاق الصلاحية. الحسابات النشطة ليست عدد المتصلين الآن، ومساحات الاستوديو ليست بثاً حياً.':'البيانات غير متاحة.'}</p>
-      </section>
-      <section id="create-school" className="teds-panel p-6 space-y-4 scroll-mt-40">
+      </section></WorkspaceScreen>
+<WorkspaceScreen id="create-school" title="إنشاء مدرسة">      <section id="create-school" className="teds-panel p-6 space-y-4 scroll-mt-40">
         <h3 className="text-xl font-extrabold text-[#0B2D5B]">إنشاء منصة مدرسية جديدة</h3>
         <p className="text-sm text-slate-600">تُهيأ المكتبة ومساحات الاستوديو تلقائياً. يعتمد مكتب التربية الطلبات المقدمة من الإدارات الأخرى.</p>
         <form onSubmit={add} className="grid md:grid-cols-3 gap-3">
@@ -110,8 +111,8 @@ export default function CentralDashboardPage(){
           <label className="text-sm font-bold">المراحل التعليمية<select className={input} disabled={loading||busy||!data} value={educationStage} onChange={e=>setEducationStage(e.target.value)}>{Object.entries(stages).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
           <button type="submit" className="teds-primary-button self-end" disabled={loading||busy||!validSchoolDraft(data,districtId,ministryCode,nameAr,schoolType,educationStage)}>{busy?'جارٍ التنفيذ...':'إنشاء المنصة المدرسية'}</button>
         </form>
-      </section>
-      <section id="school-directory" className="teds-panel p-6 space-y-4 scroll-mt-40">
+      </section></WorkspaceScreen>
+<WorkspaceScreen id="school-directory" title="دليل المدارس">      <section id="school-directory" className="teds-panel p-6 space-y-4 scroll-mt-40">
         <h3 className="text-xl font-extrabold text-[#0B2D5B]">دليل المدارس الرقمية</h3>
         <div className="grid md:grid-cols-3 gap-3">
           <label className="text-sm font-bold">البحث<input className={input} value={search} onChange={e=>setSearch(e.target.value)} placeholder="اسم المدرسة أو رمزها"/></label>
@@ -123,15 +124,15 @@ export default function CentralDashboardPage(){
           {visible.map(s=><tr key={s.id} className="border-b even:bg-slate-50"><td className="p-3 font-bold">{s.name_ar}<p className="text-xs text-slate-500 font-mono">{s.ministry_code}</p></td><td className="p-3">{s.district_name}</td><td className="p-3">{types[s.school_type]||s.school_type} · {stages[s.education_stage]||s.education_stage}</td><td className="p-3">{statuses[s.status]||s.status}</td><td className="p-3"><button className="text-[#0B2D5B] underline font-bold" disabled={loading||busy} onClick={()=>{if(!loadLock.current&&!actionLock.current)setSelected(s.id);}}>عرض المنصة</button>{data?.canApprove&&s.status==='pending'&&<button title={!canApproveSchool(data,s.id)?'تتطلب منصة مهيأة ومديرية نشطة':undefined} disabled={busy||loading||!canApproveSchool(data,s.id)} onClick={()=>approve(s)} className="block mt-2 text-emerald-800 underline font-bold">اعتماد</button>}</td></tr>)}
         </tbody></table></div>
         {!loading&&data&&visible.length===0&&<p className="text-slate-600">لا توجد مدارس مطابقة.</p>}
-        {active&&<article className="rounded-2xl border border-[#D4AF37] p-5 bg-slate-50 space-y-3"><div className="flex justify-between gap-3"><h4 className="text-lg font-extrabold text-[#0B2D5B]">{active.name_ar}</h4><button className="underline text-sm" onClick={()=>setSelected('')}>إغلاق</button></div><p>{active.district_name} · {active.ministry_code}</p><p>المنصة: {active.platform_provisioned?'مهيأة':'غير مهيأة'} · المكتبة: {active.library_provisioned?'مهيأة':'غير مهيأة'}</p><div className="grid grid-cols-2 md:grid-cols-5 gap-2">{([['الطلاب',active.student_accounts],['المعلمون',active.teacher_accounts],['الإدارة المدرسية',active.principal_accounts],['الاستوديوهات',active.studios],['الكتب',active.books]] as [string,number][]).map(([l,n])=><div key={l} className="bg-white rounded-xl border p-3"><p className="text-xs">{l}</p><p className="font-bold text-[#0B2D5B] text-xl">{fmt(n)}</p></div>)}</div><p className="text-sm">المنصة الخارجية: {active.external_status?external[active.external_status]||active.external_status:'لم تسجل'}</p><a href="#platform-registry" className="font-bold underline text-[#0B2D5B]">إدارة الربط في سجل المنصات</a></article>}
-      </section>
-      <div id="platform-registry" className="scroll-mt-40"><PlatformRegistry key={revision}/></div>
+        {active&&<article className="rounded-2xl border border-[#D4AF37] p-5 bg-slate-50 space-y-3"><div className="flex justify-between gap-3"><h4 className="text-lg font-extrabold text-[#0B2D5B]">{active.name_ar}</h4><button className="underline text-sm" onClick={()=>setSelected('')}>إغلاق</button></div><p>{active.district_name} · {active.ministry_code}</p><p>المنصة: {active.platform_provisioned?'مهيأة':'غير مهيأة'} · المكتبة: {active.library_provisioned?'مهيأة':'غير مهيأة'}</p><div className="grid grid-cols-2 md:grid-cols-5 gap-2">{([['الطلاب',active.student_accounts],['المعلمون',active.teacher_accounts],['الإدارة المدرسية',active.principal_accounts],['الاستوديوهات',active.studios],['الكتب',active.books]] as [string,number][]).map(([l,n])=><div key={l} className="bg-white rounded-xl border p-3"><p className="text-xs">{l}</p><p className="font-bold text-[#0B2D5B] text-xl">{fmt(n)}</p></div>)}</div><p className="text-sm">المنصة الخارجية: {active.external_status?external[active.external_status]||active.external_status:'لم تسجل'}</p><ServiceLink service="platform-registry" className="font-bold underline text-[#0B2D5B]">إدارة الربط في سجل المنصات</ServiceLink></article>}
+      </section></WorkspaceScreen>
+<WorkspaceScreen id="platform-registry" title="ربط المنصات">      <div id="platform-registry" className="scroll-mt-40"><PlatformRegistry key={revision}/></div></WorkspaceScreen>
 
-        <div id="office-admissions"><OfficeAdmissions/></div>
-        <div id="account-readiness"><AccountReadiness /></div>
-        <LearningReports />
-        <InspectionFollowups mode="read"/>
-        <OfficialExamAdmin />
-      <section id="security-audit" className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section>
+<WorkspaceScreen id="office-admissions" title="طلبات الاعتماد">        <div id="office-admissions"><OfficeAdmissions/></div></WorkspaceScreen>
+<WorkspaceScreen id="account-readiness" title="جاهزية الحسابات">        <div id="account-readiness"><AccountReadiness /></div></WorkspaceScreen>
+<WorkspaceScreen id="learning-reports" title="مؤشرات التعليم">        <LearningReports /></WorkspaceScreen>
+<WorkspaceScreen id="inspection-followups" title="متابعة التوجيه">        <InspectionFollowups mode="read"/></WorkspaceScreen>
+<WorkspaceScreen id="official-exam-admin" title="إدارة الاختبارات">        <OfficialExamAdmin /></WorkspaceScreen>
+<WorkspaceScreen id="security-audit" title="سجل التدقيق">      <section id="security-audit" className="teds-panel p-6 space-y-3"><h3 className="text-xl font-extrabold text-[#0B2D5B]">سجل التدقيق الأمني</h3>{loading&&<p role="status" className="text-sm">جارٍ التحقق من سجل التدقيق...</p>}{logError&&<p role="alert" className="text-slate-600">{logError}</p>}{logs&&!loading&&<div className="overflow-x-auto max-h-80"><table className="w-full text-sm text-right"><thead className="bg-[#0B2D5B] text-white"><tr>{['المنفذ','العملية','الجدول','وقت العملية','التفاصيل'].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{logs.map(l=><tr key={l.id} className="border-b"><td className="p-3">{l.actor_username}</td><td className="p-3">{l.action_code}</td><td className="p-3">{l.target_table}</td><td className="p-3 whitespace-nowrap">{new Date(l.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td className="p-3 break-all">{l.details}</td></tr>)}</tbody></table>{logs.length===0&&<p className="p-3">لا توجد سجلات.</p>}</div>}</section></WorkspaceScreen>
     </div></main></div>;
 }
