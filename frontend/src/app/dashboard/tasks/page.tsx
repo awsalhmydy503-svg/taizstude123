@@ -3,8 +3,10 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import MinisterialHeader from '@/components/MinisterialHeader';
 import {ServiceEmblem,serviceHref} from '@/components/ServiceScreen';
+import {EMERGENCY_UNITS} from '@/config/emergencyUnits';
 type Task=[string,string,string];
 type Role={name:string;portal:string;tasks:Task[]};
+const unitTasks:Task[]=EMERGENCY_UNITS.map(u=>[u.title,u.mission,u.id]);
 const roles:Record<string,Role>={
  student:{name:'الطالب',portal:'/dashboard/student',tasks:[
  ['متابعة الحصص','راجع جدولك واحضر الدروس في موعدها.','my-weekly-timetable'],['الواجبات','اقرأ التكليفات وسلّم الإجابات قبل الموعد.','homework'],['التدريبات','تدرّب على الأسئلة وراجع نقاط الضعف.','practice-learning'],['المكتبة','استفد من الكتب المخصصة لمدرستك.','student-library'],['الاختبارات','راجع المواعيد والنتائج المعتمدة.','/dashboard/exams']]},
@@ -14,9 +16,9 @@ const roles:Record<string,Role>={
  ['منصة المدرسة','متابعة تشغيل منصة المدرسة وخدماتها.','school-platform'],['الإدارة الأكاديمية','تنظيم الشعب والمعلمين والمقررات.','school-management'],['الجدول','مراجعة الجدول الدراسي.','school-timetable'],['الحضور','متابعة الحضور ورصده وفق الصلاحيات.','attendance-management'],['الالتحاق','مراجعة طلبات الطلاب واتخاذ الإجراء المناسب.','school-enrollment'],['أولياء الأمور','مراجعة طلبات الربط الأسري.','guardian-review'],['التقارير','متابعة الأداء المدرسي.','learning-reports']]},
  guardian:{name:'ولي الأمر',portal:'/dashboard/guardian',tasks:[['ربط الأبناء','قدّم طلب ربط الابن أو الابنة وانتظر اعتماد المدرسة.','guardian-link'],['متابعة الأبناء','راجع الحضور والواجبات والنتائج المنشورة للأبناء الموثقين.','guardian-children']]},
  supervisor:{name:'الموجه التربوي',portal:'/dashboard/supervision',tasks:[['الزيارات','سجّل الزيارات للمدارس المسندة إليك.','inspection-new'],['التقييم','راجع الزيارات والتوصيات.','inspection-history'],['المتابعة','تابع تنفيذ التوصيات.','inspection-followups'],['التقارير','راجع مؤشرات التعليم ضمن نطاقك.','learning-reports']]},
- district_director:{name:'مدير المديرية',portal:'/dashboard/central',tasks:[['المدارس','تابع المدارس الواقعة في نطاق المديرية.','school-directory'],['ربط المنصات','راجع المنصات المدرسية ضمن الصلاحيات.','platform-registry'],['المؤشرات','تابع تقارير التعليم للمديرية.','learning-reports'],['التوجيه','تابع التوصيات والزيارات.','inspection-followups']]},
- governorate_admin:{name:'إدارة مكتب التربية والتعليم',portal:'/dashboard/central',tasks:[['المدارس','مراجعة سجل المدارس وطلبات الاعتماد.','school-directory'],['الاعتماد','اتخاذ الإجراءات وفق الصلاحيات المعتمدة.','office-admissions'],['المؤشرات','متابعة الأداء التعليمي.','learning-reports'],['التدقيق','مراجعة سجل التدقيق المسموح به.','security-audit']]},
- central_ops:{name:'إدارة التعليم الإلكتروني',portal:'/dashboard/central',tasks:[['ربط المنصات','متابعة تجهيز وربط المنصات المدرسية.','platform-registry'],['الحسابات','مراجعة جاهزية الحسابات.','account-readiness'],['المؤشرات','متابعة استمرارية العملية التعليمية.','learning-reports']]},
+ district_director:{name:'مدير المديرية',portal:'/dashboard/central',tasks:[...unitTasks,['المدارس','تابع المدارس الواقعة في نطاق المديرية.','school-directory'],['ربط المنصات','راجع المنصات المدرسية ضمن الصلاحيات.','platform-registry'],['المؤشرات','تابع تقارير التعليم للمديرية.','learning-reports'],['التوجيه','تابع التوصيات والزيارات.','inspection-followups']]},
+ governorate_admin:{name:'إدارة مكتب التربية والتعليم',portal:'/dashboard/central',tasks:[...unitTasks,['المدارس','مراجعة سجل المدارس وطلبات الاعتماد.','school-directory'],['الاعتماد','اتخاذ الإجراءات وفق الصلاحيات المعتمدة.','office-admissions'],['المؤشرات','متابعة الأداء التعليمي.','learning-reports'],['التدقيق','مراجعة سجل التدقيق المسموح به.','security-audit']]},
+ central_ops:{name:'إدارة التعليم الإلكتروني',portal:'/dashboard/central',tasks:[...unitTasks,['ربط المنصات','متابعة تجهيز وربط المنصات المدرسية.','platform-registry'],['الحسابات','مراجعة جاهزية الحسابات.','account-readiness'],['المؤشرات','متابعة استمرارية العملية التعليمية.','learning-reports']]},
  exam_committee:{name:'لجنة الاختبارات',portal:'/dashboard/exams',tasks:[['إدارة الاختبارات','مراجعة الاختبارات واعتمادها ونشر النتائج وفق صلاحيات اللجنة.','exam-management']]},
  noc_soc_engineer:{name:'التشغيل التقني والدعم الفني',portal:'/dashboard/noc',tasks:[['مراقبة التشغيل','مراجعة حالة خدمات المنصة المسجلة.','workspace-overview'],['فتح البلاغ','تسجيل الأعطال بحسب الأولوية.','noc-new'],['متابعة البلاغات','معالجة البلاغات وتصعيدها وإغلاقها حسب الإجراءات.','noc-tickets']]}
 };
