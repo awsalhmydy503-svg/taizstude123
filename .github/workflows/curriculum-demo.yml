@@ -1,0 +1,21 @@
+name: School curriculum and specialization verification
+on:
+  pull_request:
+    branches: [fix/preview-api-isolation]
+    paths: ['backend/**','.github/workflows/curriculum-demo.yml']
+permissions:
+  contents: read
+jobs:
+  school-curriculum-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify full directory curriculum and authorization
+        working-directory: backend
+        run: bash ../scripts/retry-dependency-download.sh mvn -B -Dtest=DonorDemoFixturesIntegrationTest,DemoAcademicFixturesIntegrationTest,DemoAccountBootstrapTest test
