@@ -18,4 +18,4 @@ jobs:
           cache: maven
       - name: Test native media security and existing session authorization
         working-directory: backend
-        run: mvn -B -Dtest=NativeMediaControllerTest,StreamingSessionAuthorizationTest test
+        run: bash ../scripts/retry-dependency-download.sh mvn -B -Dtest=NativeMediaControllerTest,StreamingSessionAuthorizationTest test
