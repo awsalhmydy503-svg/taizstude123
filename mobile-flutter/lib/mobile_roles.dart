@@ -59,7 +59,7 @@ const _platforms = RoleSection('منصات المدارس', Icons.hub_outlined, 
 const _followups = RoleSection('متابعة التوجيه', Icons.assignment_turned_in_outlined, '/inspection-followups', ['school_name','school_name_ar'], {'state':'الحالة','recommendations':'التوصيات','action_taken':'الإجراء','follow_up_date':'الموعد'});
 const _officialList = RoleSection('الاختبارات', Icons.assignment_outlined, '/exams', ['title_ar'], {'subject_name':'المادة','status':'الحالة','duration_minutes':'المدة','total_marks':'الدرجة'});
 const _support = RoleSection('بلاغات الدعم', Icons.support_agent, '/support-tickets', ['subject_ar'], {'school_name_ar':'المدرسة','priority':'الأولوية','status':'الحالة','last_notes':'آخر إجراء'});
-const _ops = RoleSection('حالة التشغيل', Icons.monitor_heart_outlined, '/ops/dashboard', ['title'], {'tickets_total':'البلاغات','tickets_open':'المفتوحة','urgent_open':'العاجلة','tickets_resolved':'المحلولة','live_sessions':'البث المباشر'}, singleton:true);
+const _ops = RoleSection('حالة التشغيل', Icons.monitor_heart_outlined, '/ops/dashboard', ['title'], {'tickets_total':'البلاغات','tickets_open':'المفتوحة','urgent_open':'العاجلة','tickets_resolved':'المحلولة','active_live_rooms':'البث المباشر','database_status':'قاعدة البيانات','telemetry_status':'القياس التقني'}, singleton:true);
 const studentAdditionalSections = <RoleSection>[
   _educationCard, _archive, _officialList,
   RoleSection('النتائج المنشورة', Icons.grade_outlined, '/results', ['exam_title','title_ar'], {'final_score':'الدرجة','total_marks':'الدرجة الكلية','subject_name':'المادة'}),
@@ -75,7 +75,7 @@ const mobileRoles = <String, MobileRole>{
     RoleSection('المواد الدراسية', Icons.menu_book_rounded, '/schools/me/overview', ['title_ar'], {'section_name':'الشعبة','teacher_name_ar':'المعلم'}, collection:'courses'),
     RoleSection('طلبات التسجيل', Icons.how_to_reg_rounded, '/enrollment-requests', ['fullNameAr'], {'requestedGradeCode':'الصف','requestStatus':'الحالة'}),
     RoleSection('المعلمون', Icons.co_present, '/schools/me/management', ['full_name_ar'], {'employee_number':'الرقم','specialization':'التخصص'}, collection:'teachers'),
-    RoleSection('الطلاب', Icons.groups, '/schools/me/management', ['full_name_ar'], {'student_number':'الرقم','grade_name_ar':'الصف','section_name':'الشعبة'}, collection:'students'),
+    RoleSection('الطلاب', Icons.groups, '/schools/me/management', ['full_name_ar'], {'student_number':'الرقم','grade_name':'الصف','section_name':'الشعبة'}, collection:'students'),
     RoleSection('الجدول المدرسي', Icons.calendar_month, '/schools/me/overview', ['course_title','title_ar'], {'day_of_week':'اليوم','period_number':'الحصة','start_time':'البداية','end_time':'النهاية'}, collection:'timetable'),
     RoleSection('منصة المدرسة', Icons.school, '/school-platforms/me', ['name_ar'], {'ministry_code':'الرمز','status':'الحالة'}, collection:'platform',singleton:true),
     RoleSection('استوديوهات المدرسة', Icons.videocam, '/school-platforms/me', ['stage'], {'stage':'المرحلة'}, collection:'studios'),
@@ -201,6 +201,8 @@ class NativeRoleRecordsState extends State<NativeRoleRecords> {
   List<Map<String,dynamic>> _rows = [];
   bool _busy = true;
   String? _error;
+  List<Map<String,dynamic>> _courses=[];
+  String? _courseId;
   @override
   void initState() { super.initState(); _load(); }
   @override
@@ -208,7 +210,22 @@ class NativeRoleRecordsState extends State<NativeRoleRecords> {
   Future<void> _load() async {
     setState(() { _busy=true; _error=null; _rows=[]; });
     try {
-      final request = http.Request('GET', Uri.parse(widget.apiBase+widget.section.endpoint))
+      var endpoint=widget.section.endpoint;
+      if(endpoint=='/practice/questions'){
+        if(_courses.isEmpty){
+          final courseRequest=http.Request('GET',Uri.parse(widget.apiBase+'/homework/courses'))..followRedirects=false..headers['Authorization']='Bearer '+widget.token;
+          final result=await _client.send(courseRequest).then(http.Response.fromStream).timeout(const Duration(seconds:20));
+          if(result.statusCode!=200)throw const FormatException('Course list unavailable');
+          final data=jsonDecode(utf8.decode(result.bodyBytes));
+          if(data is! List)throw const FormatException('Invalid courses');
+          if(!mounted)return;
+          _courses=data.whereType<Map<String,dynamic>>().where((r)=>r['id']!=null).toList();
+          if(_courses.isEmpty)return;
+          _courseId??=_courses.first['id'].toString();
+        }
+        endpoint += '?courseId='+Uri.encodeQueryComponent(_courseId!);
+      }
+      final request = http.Request('GET', Uri.parse(widget.apiBase+endpoint))
         ..followRedirects=false ..headers['Authorization']='Bearer '+widget.token;
       final response = await _client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds:20));
       if (!mounted) return;
@@ -240,6 +257,7 @@ class NativeRoleRecordsState extends State<NativeRoleRecords> {
       Text(widget.section.title, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 12),
       if(_busy) const LinearProgressIndicator(),
+      if(widget.section.endpoint=='/practice/questions'&&_courses.isNotEmpty) DropdownButtonFormField<String>(key:ValueKey(_courseId),initialValue:_courseId,isExpanded:true,decoration:const InputDecoration(labelText:'المقرر'),items:_courses.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text((r['title_ar']??'مقرر').toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:_busy?null:(v){if(v!=null){setState(()=>_courseId=v);_load();}}),
       if(_error!=null) ...[Text(_error!), TextButton(onPressed: _busy ? null : _load, child: const Text('إعادة المحاولة'))],
       if(!_busy && _error==null && _rows.isEmpty) const Text('لا توجد سجلات متاحة حالياً.'),
       if(widget.section.endpoint == '/learning-alerts') const Text('تنبيهات عند فتح الشاشة، وليست إشعارات دفع.'),
