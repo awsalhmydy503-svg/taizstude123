@@ -8,6 +8,7 @@ import 'mobile_library.dart';
 import 'native_actions.dart';
 import 'native_record_actions.dart';
 import 'native_exam.dart';
+import 'teacher_specialization.dart';
 
 const taizProductionApi = 'https://taiz-edu-api.onrender.com/api/v1';
 const taizPreviewApi = 'https://taiz-education-v2-api-preview.onrender.com/api/v1';
@@ -73,6 +74,7 @@ const studentAdditionalSections = <RoleSection>[
 const mobileRoles = <String, MobileRole>{
   'lecturer': MobileRole('المعلم', Icons.co_present_rounded, [_schedule, _attendance, _teacherHomework, RoleSection('بنك الأسئلة', Icons.quiz_outlined, '/practice/questions', ['prompt'], {'topic':'الموضوع','course_title':'المقرر'}), RoleSection('التدريبات المنشورة', Icons.fact_check, '/practice/quizzes', ['title'], {'course_title':'المقرر','question_count':'الأسئلة'}), _archive, _educationCard, _alerts]),
   'school_principal': MobileRole('مدير المدرسة', Icons.school_rounded, [
+    RoleSection('تخصصات المعلمين', Icons.badge_outlined, '/teacher-specializations/school', ['full_name_ar'], {'grade_name':'الصف','subject_name':'المقرر','declared_at':'تاريخ الاختيار'}),
     RoleSection('الشعب الدراسية', Icons.groups_rounded, '/schools/me/overview', ['section_name'], {'grade_name_ar':'الصف'}, collection:'sections'),
     RoleSection('المواد الدراسية', Icons.menu_book_rounded, '/schools/me/overview', ['title_ar'], {'section_name':'الشعبة','teacher_name_ar':'المعلم'}, collection:'courses'),
     RoleSection('طلبات التسجيل', Icons.how_to_reg_rounded, '/enrollment-requests', ['fullNameAr'], {'requestedGradeCode':'الصف','requestStatus':'الحالة'}),
@@ -107,6 +109,27 @@ class RoleMobileHome extends StatefulWidget {
 
 class _RoleMobileHomeState extends State<RoleMobileHome> {
   int _tab = 0;
+  @override
+  void initState(){
+    super.initState();
+    if(widget.role=='lecturer'&&widget.apiBase==taizPreviewApi&&widget.accountId.isNotEmpty){
+      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_checkSpecialization();});
+    }
+  }
+  Future<void> _checkSpecialization()async{
+    final client=http.Client();
+    try{
+      final req=http.Request('GET',Uri.parse(widget.apiBase+'/teacher-specializations/me'))..followRedirects=false..headers['Authorization']='Bearer '+widget.token;
+      final res=await client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds:15));
+      if(res.statusCode!=200||!mounted)return;
+      final data=jsonDecode(utf8.decode(res.bodyBytes));
+      if(data is Map&&data['needs_setup']==true)await _openSpecialization();
+    }catch(_){/* Existing teaching access remains available; retry from the dashboard. */}
+    finally{client.close();}
+  }
+  Future<void> _openSpecialization()async{
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>TeacherSpecialization(apiBase:widget.apiBase,token:widget.token)));
+  }
   static const _blue = Color(0xFF244C70);
   static const _navy = Color(0xFF102E4A);
   @override
@@ -149,6 +172,8 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
       }),
       if(widget.role=='lecturer') ...[
         const SizedBox(height: 16),
+        OutlinedButton.icon(onPressed:_openSpecialization,icon:const Icon(Icons.badge_outlined),label:const Text('اختيار التخصص والمقررات')),
+        const SizedBox(height:8),
         FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('استوديو المعلم')), body: MobileLive(apiBase: widget.apiBase, token: widget.token, teacher: true)))), icon: const Icon(Icons.videocam_outlined), label: const Text('استوديو البث التجريبي')),
         OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الجدول الأسبوعي')), body: MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: true)))), icon: const Icon(Icons.calendar_view_week), label: const Text('الجدول الأسبوعي')),
       ],
