@@ -11,6 +11,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import ye.gov.taiz.edu.security.ActiveRoleService;
+import ye.gov.taiz.edu.academic.TeacherSpecializationController;
 import ye.gov.taiz.edu.security.DemoAccountPolicy;
 import ye.gov.taiz.edu.security.TaizUserPrincipal;
 import java.util.*;
@@ -37,6 +38,11 @@ class DonorDemoFixturesIntegrationTest {
         int nonDemoSchools=db.queryForObject("SELECT count(*) FROM schools WHERE tenant_id<>?",Integer.class,tenant);
         int nonDemoUsers=db.queryForObject("SELECT count(*) FROM users WHERE tenant_id<>?",Integer.class,tenant);
         var fixtures=new DonorDemoFixtures(db);
+        // Release 46 already has two distinct teaching courses in the home ninth-grade section.
+        // Preserve their existing homework/session references; release 49 must not add duplicates.
+        tx.executeWithoutResult(s->db.execute(DonorDemoFixtures.SQL));
+        int legacyDuplicateGroups=db.queryForObject("SELECT count(*) FROM (SELECT c.school_id,c.class_section_id,c.subject_id,c.academic_year_id FROM courses c JOIN schools s ON s.id=c.school_id WHERE s.tenant_id=? GROUP BY c.school_id,c.class_section_id,c.subject_id,c.academic_year_id HAVING count(*)>1) q",Integer.class,tenant);
+        assertEquals(1,legacyDuplicateGroups);
         for(int i=0;i<2;i++)tx.executeWithoutResult(s->fixtures.populate());
         assertEquals(23,db.queryForObject("SELECT count(*) FROM districts WHERE tenant_id=?",Integer.class,tenant));
         assertEquals(46,db.queryForObject("SELECT count(*) FROM schools WHERE tenant_id=?",Integer.class,tenant));
@@ -50,7 +56,28 @@ class DonorDemoFixturesIntegrationTest {
         assertEquals(2,db.queryForObject("SELECT count(*) FROM guardian_student_links WHERE guardian_id=(SELECT id FROM guardians WHERE user_id=?) AND verification_status='verified'",Integer.class,user));
         assertTrue(db.queryForObject("SELECT count(*) FROM attendance_records WHERE school_id=?",Integer.class,school)>=5);
         assertTrue(db.queryForObject("SELECT count(*) FROM exams WHERE tenant_id=? AND status='draft'",Integer.class,tenant)>=47);
+        assertEquals(12,db.queryForObject("SELECT count(*) FROM grades WHERE tenant_id=?",Integer.class,tenant));
+        assertEquals(46,db.queryForObject("SELECT count(*) FROM (SELECT cs.school_id FROM class_sections cs JOIN schools s ON s.id=cs.school_id WHERE s.tenant_id=? GROUP BY cs.school_id HAVING count(DISTINCT cs.grade_id)=12) q",Integer.class,tenant));
+        assertEquals(legacyDuplicateGroups,db.queryForObject("SELECT count(*) FROM (SELECT c.school_id,c.class_section_id,c.subject_id,c.academic_year_id FROM courses c JOIN schools s ON s.id=c.school_id WHERE s.tenant_id=? GROUP BY c.school_id,c.class_section_id,c.subject_id,c.academic_year_id HAVING count(*)>1) q",Integer.class,tenant));
+        assertEquals(138,db.queryForObject("SELECT count(*) FROM school_studios ss JOIN schools s ON s.id=ss.school_id WHERE s.tenant_id=? AND ss.enabled",Integer.class,tenant));
         var roles=new ActiveRoleService(db,new DemoAccountPolicy(false));
+        var ctl=new TeacherSpecializationController(db,roles);
+        var teacher=new TaizUserPrincipal(user,"demo.taiz","Demo","lecturer",tenant,district,school);
+        var principal=new TaizUserPrincipal(user,"demo.taiz","Demo","school_principal",tenant,district,school);
+        UUID g1=db.queryForObject("SELECT id FROM grades WHERE tenant_id=? AND sort_order=1",UUID.class,tenant);
+        UUID g4=db.queryForObject("SELECT id FROM grades WHERE tenant_id=? AND sort_order=4",UUID.class,tenant);
+        UUID g4subject=db.queryForObject("SELECT id FROM subjects WHERE grade_id=? ORDER BY id LIMIT 1",UUID.class,g4);
+        Integer assignedBefore=db.queryForObject("SELECT count(*) FROM teacher_assignments a JOIN teachers t ON t.id=a.teacher_id WHERE t.user_id=?",Integer.class,user);
+        assertEquals(Boolean.TRUE,ctl.mine(teacher).get("needs_setup"));
+        tx.executeWithoutResult(s->ctl.save(teacher,new TeacherSpecializationController.Declaration(List.of(
+          new TeacherSpecializationController.Choice(g1,true,List.of()),
+          new TeacherSpecializationController.Choice(g4,false,List.of(g4subject))))));
+        assertEquals(Boolean.FALSE,ctl.mine(teacher).get("needs_setup"));
+        assertEquals(2,ctl.school(principal).size());
+        assertThrows(IllegalArgumentException.class,()->tx.executeWithoutResult(s->ctl.save(teacher,new TeacherSpecializationController.Declaration(List.of(new TeacherSpecializationController.Choice(g4,true,List.of()))))));
+        assertThrows(IllegalArgumentException.class,()->tx.executeWithoutResult(s->ctl.save(teacher,new TeacherSpecializationController.Declaration(List.of(new TeacherSpecializationController.Choice(g1,false,List.of(g4subject)))))));
+        assertEquals(assignedBefore,db.queryForObject("SELECT count(*) FROM teacher_assignments a JOIN teachers t ON t.id=a.teacher_id WHERE t.user_id=?",Integer.class,user));
+        assertEquals(2,ctl.school(principal).size());
         for(String role:List.of("governorate_admin","central_ops","exam_committee","noc_soc_engineer","district_director","supervisor","school_principal","lecturer","student","guardian"))
             assertTrue(roles.isActive(new TaizUserPrincipal(user,"demo.taiz","Demo",role,tenant,district,school)),role);
     }

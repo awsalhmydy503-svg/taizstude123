@@ -22,11 +22,80 @@ public class DonorDemoFixtures {
         if(!"taiz_education_isolated_demo_db".equals(db.queryForObject("SELECT current_database()",String.class)))
             throw new IllegalStateException("Donor fixtures require the isolated demo database");
         db.execute(SQL);
+        db.execute(CURRICULUM_SQL);
         log.info("TAIZ_DONOR_FIXTURES districts={} schools={} synthetic_students={}",
           db.queryForObject("SELECT count(*) FROM districts d JOIN tenants t ON t.id=d.tenant_id WHERE t.code='TAIZ-DEMO' AND (d.code='TAIZ-DEMO-D' OR d.code LIKE 'DONOR-D%')",Long.class),
           db.queryForObject("SELECT count(*) FROM schools s JOIN tenants t ON t.id=s.tenant_id WHERE t.code='TAIZ-DEMO' AND (s.ministry_code='TAIZ-DEMO-S' OR s.ministry_code LIKE 'DONOR-D%')",Long.class),
           db.queryForObject("SELECT count(*) FROM students st JOIN users u ON u.id=st.user_id JOIN tenants t ON t.id=u.tenant_id WHERE t.code='TAIZ-DEMO' AND u.username LIKE 'donor.%'",Long.class));
     }
+    static final String CURRICULUM_SQL = """
+        DO $curriculum$
+        DECLARE
+         tid uuid; yr uuid;
+         grade_num int;
+         gid uuid;
+         gname text;
+         base_names text[] := ARRAY['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع'];
+         secondary_names text[] := ARRAY['الأول','الثاني','الثالث'];
+         subject_names text[];
+         subject_name text;
+         subject_key text;
+         school_row record;
+         section_id uuid;
+         section_label text;
+         section_labels text[];
+         sid uuid;
+        BEGIN
+         IF current_database() <> 'taiz_education_isolated_demo_db' THEN
+            RAISE EXCEPTION 'Curriculum fixture requires isolated demo database';
+         END IF;
+         PERFORM pg_advisory_xact_lock(72419021);
+         SELECT id INTO STRICT tid FROM tenants WHERE code='TAIZ-DEMO' AND is_active;
+         SELECT id INTO STRICT yr FROM academic_years WHERE tenant_id=tid AND code='DEMO-2026-2027';
+         FOR grade_num IN 1..12 LOOP
+          gname := CASE WHEN grade_num<=9 THEN 'الصف '||base_names[grade_num]||' الأساسي' ELSE 'الصف '||secondary_names[grade_num-9]||' الثانوي' END;
+          INSERT INTO grades(tenant_id,code,name_ar,stage,sort_order)
+          VALUES(tid,'DEMO-G'||lpad(grade_num::text,2,'0'),gname,CASE WHEN grade_num<=9 THEN 'basic' ELSE 'secondary' END,grade_num)
+          ON CONFLICT(code) DO NOTHING;
+          SELECT id INTO STRICT gid FROM grades WHERE tenant_id=tid AND code='DEMO-G'||lpad(grade_num::text,2,'0');
+          -- Teaching subjects, not individual book parts. Catalog remains a donor demonstration.
+          subject_names:=CASE
+           WHEN grade_num<=2 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم والتربية الإسلامية','العلوم']
+           WHEN grade_num=3 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم والتربية الإسلامية','العلوم','الاجتماعيات']
+           WHEN grade_num=4 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم','التربية الإسلامية','العلوم','الاجتماعيات']
+           WHEN grade_num<=6 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم','التربية الإسلامية','العلوم','التاريخ','الجغرافيا','التربية الوطنية']
+           WHEN grade_num<=9 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم','التربية الإسلامية','العلوم','التاريخ','الجغرافيا','التربية الوطنية','اللغة الإنجليزية']
+           WHEN grade_num=10 THEN ARRAY['اللغة العربية','الرياضيات','القرآن الكريم','التربية الإسلامية','اللغة الإنجليزية','الفيزياء','الكيمياء','الأحياء','التاريخ','الجغرافيا','الحاسوب','المجتمع اليمني']
+           ELSE ARRAY['اللغة العربية','الرياضيات (علمي)','الرياضيات (أدبي)','القرآن الكريم','التربية الإسلامية','اللغة الإنجليزية','الفيزياء','الكيمياء','الأحياء','التاريخ','الجغرافيا','الحاسوب','الاقتصاد','علم الاجتماع','علم النفس','الفلسفة'] END;
+          FOREACH subject_name IN ARRAY subject_names LOOP
+           -- Retain the existing ninth-grade mathematics record and its references.
+           IF grade_num=9 AND subject_name='الرياضيات' THEN CONTINUE; END IF;
+           subject_key:='DEMO-C'||lpad(grade_num::text,2,'0')||'-'||substr(md5(subject_name),1,16);
+           INSERT INTO subjects(tenant_id,grade_id,code,name_ar) VALUES(tid,gid,subject_key,subject_name) ON CONFLICT(code) DO NOTHING;
+          END LOOP;
+          FOR school_row IN SELECT id,ministry_code FROM schools WHERE tenant_id=tid AND status='active' AND (ministry_code='TAIZ-DEMO-S' OR ministry_code LIKE 'DONOR-D%') AND (education_stage='combined' OR (education_stage='basic' AND grade_num<=9) OR (education_stage='secondary' AND grade_num>=10)) LOOP
+           section_labels:=CASE WHEN school_row.ministry_code='TAIZ-DEMO-S' AND grade_num IN (1,2,3) THEN ARRAY['أ','ب'] ELSE ARRAY['أ'] END;
+           FOREACH section_label IN ARRAY section_labels LOOP
+            IF grade_num=9 AND section_label='أ' THEN
+             SELECT id INTO section_id FROM class_sections WHERE school_id=school_row.id AND academic_year_id=yr AND grade_id=gid ORDER BY id LIMIT 1;
+            ELSE section_id:=NULL;
+            END IF;
+            IF section_id IS NULL THEN
+             INSERT INTO class_sections(school_id,academic_year_id,grade_id,section_name)
+               VALUES(school_row.id,yr,gid,section_label) ON CONFLICT(school_id,academic_year_id,grade_id,section_name) DO NOTHING;
+             SELECT id INTO STRICT section_id FROM class_sections WHERE school_id=school_row.id AND academic_year_id=yr AND grade_id=gid AND section_name=section_label;
+            END IF;
+            FOR sid IN SELECT id FROM subjects WHERE tenant_id=tid AND grade_id=gid LOOP
+              INSERT INTO courses(id,school_id,academic_year_id,subject_id,class_section_id,title_ar)
+               SELECT md5('donor-curriculum-'||section_id::text||'-'||sid::text)::uuid,school_row.id,yr,sid,section_id,s.name_ar FROM subjects s
+               WHERE s.id=sid AND NOT EXISTS(SELECT 1 FROM courses c WHERE c.school_id=school_row.id AND c.academic_year_id=yr AND c.subject_id=sid AND c.class_section_id=section_id)
+               ON CONFLICT(id) DO NOTHING;
+            END LOOP;
+           END LOOP;
+          END LOOP;
+         END LOOP;
+        END $curriculum$;
+                """;
     static final String SQL = """
         DO $fixtures$
         #variable_conflict use_column
