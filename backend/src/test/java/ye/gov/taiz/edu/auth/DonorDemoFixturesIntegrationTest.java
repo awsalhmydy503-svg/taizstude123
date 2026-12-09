@@ -38,6 +38,11 @@ class DonorDemoFixturesIntegrationTest {
         int nonDemoSchools=db.queryForObject("SELECT count(*) FROM schools WHERE tenant_id<>?",Integer.class,tenant);
         int nonDemoUsers=db.queryForObject("SELECT count(*) FROM users WHERE tenant_id<>?",Integer.class,tenant);
         var fixtures=new DonorDemoFixtures(db);
+        // Release 46 already has two distinct teaching courses in the home ninth-grade section.
+        // Preserve their existing homework/session references; release 49 must not add duplicates.
+        tx.executeWithoutResult(s->db.execute(DonorDemoFixtures.SQL));
+        int legacyDuplicateGroups=db.queryForObject("SELECT count(*) FROM (SELECT c.school_id,c.class_section_id,c.subject_id,c.academic_year_id FROM courses c JOIN schools s ON s.id=c.school_id WHERE s.tenant_id=? GROUP BY c.school_id,c.class_section_id,c.subject_id,c.academic_year_id HAVING count(*)>1) q",Integer.class,tenant);
+        assertEquals(1,legacyDuplicateGroups);
         for(int i=0;i<2;i++)tx.executeWithoutResult(s->fixtures.populate());
         assertEquals(23,db.queryForObject("SELECT count(*) FROM districts WHERE tenant_id=?",Integer.class,tenant));
         assertEquals(46,db.queryForObject("SELECT count(*) FROM schools WHERE tenant_id=?",Integer.class,tenant));
@@ -53,7 +58,7 @@ class DonorDemoFixturesIntegrationTest {
         assertTrue(db.queryForObject("SELECT count(*) FROM exams WHERE tenant_id=? AND status='draft'",Integer.class,tenant)>=47);
         assertEquals(12,db.queryForObject("SELECT count(*) FROM grades WHERE tenant_id=?",Integer.class,tenant));
         assertEquals(46,db.queryForObject("SELECT count(*) FROM (SELECT cs.school_id FROM class_sections cs JOIN schools s ON s.id=cs.school_id WHERE s.tenant_id=? GROUP BY cs.school_id HAVING count(DISTINCT cs.grade_id)=12) q",Integer.class,tenant));
-        assertEquals(0,db.queryForObject("SELECT count(*) FROM (SELECT c.school_id,c.class_section_id,c.subject_id,c.academic_year_id FROM courses c JOIN schools s ON s.id=c.school_id WHERE s.tenant_id=? GROUP BY c.school_id,c.class_section_id,c.subject_id,c.academic_year_id HAVING count(*)>1) q",Integer.class,tenant));
+        assertEquals(legacyDuplicateGroups,db.queryForObject("SELECT count(*) FROM (SELECT c.school_id,c.class_section_id,c.subject_id,c.academic_year_id FROM courses c JOIN schools s ON s.id=c.school_id WHERE s.tenant_id=? GROUP BY c.school_id,c.class_section_id,c.subject_id,c.academic_year_id HAVING count(*)>1) q",Integer.class,tenant));
         assertEquals(138,db.queryForObject("SELECT count(*) FROM school_studios ss JOIN schools s ON s.id=ss.school_id WHERE s.tenant_id=? AND ss.enabled",Integer.class,tenant));
         var roles=new ActiveRoleService(db,new DemoAccountPolicy(false));
         var ctl=new TeacherSpecializationController(db,roles);
