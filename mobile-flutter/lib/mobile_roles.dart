@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'mobile_guardian.dart';
 import 'mobile_live.dart';
 import 'mobile_timetable.dart';
+import 'mobile_library.dart';
+import 'native_actions.dart';
 
 const taizProductionApi = 'https://taiz-edu-api.onrender.com/api/v1';
 const taizPreviewApi = 'https://taiz-education-v2-api-preview.onrender.com/api/v1';
@@ -27,9 +29,10 @@ class RoleSection {
   final String title, endpoint;
   final IconData icon;
   final String? collection;
+  final bool singleton;
   final List<String> titleKeys;
   final Map<String, String> fields;
-  const RoleSection(this.title, this.icon, this.endpoint, this.titleKeys, this.fields, {this.collection});
+  const RoleSection(this.title, this.icon, this.endpoint, this.titleKeys, this.fields, {this.collection,this.singleton=false});
 }
 
 class MobileRole {
@@ -50,32 +53,52 @@ const _archive = RoleSection('أرشيف الدروس', Icons.video_library_roun
 const _alerts = RoleSection('التنبيهات', Icons.notifications_rounded, '/learning-alerts', ['title'], {'kind':'النوع','event_at':'الموعد'});
 const _reports = RoleSection('مؤشرات التعليم', Icons.insights_rounded, '/learning-reports/schools', ['name_ar'], {'district_name':'المديرية','enrolled_students':'الطلاب بقيد نشط','ended_lessons':'الحصص المنتهية','present_records':'سجلات حاضر','homework_graded':'الواجبات المصححة','published_results':'النتائج المنشورة'}, collection:'schools');
 
+const _educationCard = RoleSection('بطاقتي التعليمية', Icons.badge_outlined, '/users/me/education-card', ['full_name_ar'], {'education_number':'الرقم التعليمي','school_name':'المدرسة','grade_name':'الصف','section_name':'الشعبة','academic_year':'العام الدراسي','specialization':'التخصص'}, singleton:true);
+const _readiness = RoleSection('جاهزية الحسابات', Icons.how_to_reg, '/account-readiness', ['name_ar','school_name_ar'], {'students':'الطلاب','teachers':'المعلمون','student_accounts':'حسابات الطلاب','teacher_accounts':'حسابات المعلمين'}, collection:'schools');
+const _platforms = RoleSection('منصات المدارس', Icons.hub_outlined, '/school-platforms', ['name_ar'], {'ministry_code':'الرمز','education_stage':'المرحلة','status':'الحالة','verification_status':'حالة الربط'});
+const _followups = RoleSection('متابعة التوجيه', Icons.assignment_turned_in_outlined, '/inspection-followups', ['school_name','school_name_ar'], {'state':'الحالة','recommendations':'التوصيات','action_taken':'الإجراء','follow_up_date':'الموعد'});
+const _officialList = RoleSection('الاختبارات', Icons.assignment_outlined, '/exams', ['title_ar'], {'subject_name':'المادة','status':'الحالة','duration_minutes':'المدة','total_marks':'الدرجة'});
+const _support = RoleSection('بلاغات الدعم', Icons.support_agent, '/support-tickets', ['subject_ar'], {'school_name_ar':'المدرسة','priority':'الأولوية','status':'الحالة','last_notes':'آخر إجراء'});
+const _ops = RoleSection('حالة التشغيل', Icons.monitor_heart_outlined, '/ops/dashboard', ['title'], {'tickets_total':'البلاغات','tickets_open':'المفتوحة','urgent_open':'العاجلة','tickets_resolved':'المحلولة','live_sessions':'البث المباشر'}, singleton:true);
+const studentAdditionalSections = <RoleSection>[
+  _educationCard, _archive, _officialList,
+  RoleSection('النتائج المنشورة', Icons.grade_outlined, '/results', ['exam_title','title_ar'], {'final_score':'الدرجة','total_marks':'الدرجة الكلية','subject_name':'المادة'}),
+  RoleSection('مراجعة شخصية', Icons.psychology_outlined, '/study-guide', ['course_title','topic'], {'topic':'الموضوع','answered':'الإجابات','correct':'الصحيحة'}, collection:'topics'),
+  RoleSection('مراجعة الإجابات', Icons.fact_check_outlined, '/study-guide', ['prompt'], {'course_title':'المقرر','topic':'الموضوع','selected_answer':'إجابتي','correct_answer':'الإجابة الصحيحة','explanation':'التفسير'}, collection:'reviews'), _alerts,
+];
+
 /// Only roles and GET endpoints already used by the corresponding web portals.
 const mobileRoles = <String, MobileRole>{
-  'lecturer': MobileRole('المعلم', Icons.co_present_rounded, [_schedule, _attendance, _exams, _teacherHomework, _archive, _alerts]),
+  'lecturer': MobileRole('المعلم', Icons.co_present_rounded, [_schedule, _attendance, _teacherHomework, RoleSection('بنك الأسئلة', Icons.quiz_outlined, '/practice/questions', ['prompt'], {'topic':'الموضوع','course_title':'المقرر'}), RoleSection('التدريبات المنشورة', Icons.fact_check, '/practice/quizzes', ['title'], {'course_title':'المقرر','question_count':'الأسئلة'}), _archive, _educationCard, _alerts]),
   'school_principal': MobileRole('مدير المدرسة', Icons.school_rounded, [
     RoleSection('الشعب الدراسية', Icons.groups_rounded, '/schools/me/overview', ['section_name'], {'grade_name_ar':'الصف'}, collection:'sections'),
     RoleSection('المواد الدراسية', Icons.menu_book_rounded, '/schools/me/overview', ['title_ar'], {'section_name':'الشعبة','teacher_name_ar':'المعلم'}, collection:'courses'),
     RoleSection('طلبات التسجيل', Icons.how_to_reg_rounded, '/enrollment-requests', ['fullNameAr'], {'requestedGradeCode':'الصف','requestStatus':'الحالة'}),
-    _attendance, _exams, _archive, _reports, _alerts]),
+    RoleSection('المعلمون', Icons.co_present, '/schools/me/management', ['full_name_ar'], {'employee_number':'الرقم','specialization':'التخصص'}, collection:'teachers'),
+    RoleSection('الطلاب', Icons.groups, '/schools/me/management', ['full_name_ar'], {'student_number':'الرقم','grade_name_ar':'الصف','section_name':'الشعبة'}, collection:'students'),
+    RoleSection('الجدول المدرسي', Icons.calendar_month, '/schools/me/overview', ['course_title','title_ar'], {'day_of_week':'اليوم','period_number':'الحصة','start_time':'البداية','end_time':'النهاية'}, collection:'timetable'),
+    RoleSection('منصة المدرسة', Icons.school, '/school-platforms/me', ['name_ar'], {'ministry_code':'الرمز','status':'الحالة'}, collection:'platform',singleton:true),
+    RoleSection('استوديوهات المدرسة', Icons.videocam, '/school-platforms/me', ['stage'], {'stage':'المرحلة'}, collection:'studios'),
+    RoleSection('طلبات ربط أولياء الأمور', Icons.family_restroom, '/guardians/school-links', ['student_name_ar'], {'verification_status':'الحالة','guardian_name_ar':'ولي الأمر'}),
+    _readiness, _followups, _attendance, _officialList, _archive, _reports, _alerts]),
   'guardian': MobileRole('ولي الأمر', Icons.family_restroom_rounded, [
     RoleSection('متابعة الأبناء', Icons.people_rounded, '/guardians/my-children', ['full_name_ar'], {'school_name_ar':'المدرسة','grade_name_ar':'الصف','attended_lessons_count':'الحصص المسجلة'}), _alerts]),
   'supervisor': MobileRole('الموجه التربوي', Icons.fact_check_rounded, [
     RoleSection('مدارسي', Icons.school_rounded, '/supervision/my-schools', ['name_ar'], {'district_name_ar':'المديرية','ministry_code':'الرمز'}),
-    RoleSection('الزيارات التوجيهية', Icons.assignment_turned_in_rounded, '/inspection-visits', ['school_name_ar'], {'scheduled_date':'التاريخ','status':'الحالة','recommendations':'التوصيات'}), _reports]),
-  'governorate_admin': MobileRole('الإدارة المركزية', Icons.account_balance_rounded, [_schools, _districts, _exams, _reports]),
-  'central_ops': MobileRole('إدارة المنصة', Icons.dashboard_rounded, [_schools, _districts, _reports]),
-  'district_director': MobileRole('إدارة المديرية', Icons.location_city_rounded, [_schools, _districts, _reports]),
-  'exam_committee': MobileRole('لجنة الاختبارات', Icons.assignment_rounded, [_exams]),
+    RoleSection('الزيارات التوجيهية', Icons.assignment_turned_in_rounded, '/inspection-visits', ['school_name','school_name_ar'], {'scheduled_date':'التاريخ','status':'الحالة','recommendations':'التوصيات'}), _followups, _reports]),
+  'governorate_admin': MobileRole('الإدارة المركزية', Icons.account_balance_rounded, [_schools, _districts, _platforms, _readiness, _officialList, _followups, _reports, _ops, _support]),
+  'central_ops': MobileRole('إدارة المنصة', Icons.dashboard_rounded, [_schools, _districts, _platforms, _readiness, _officialList, _followups, _reports, _ops, _support]),
+  'district_director': MobileRole('إدارة المديرية', Icons.location_city_rounded, [_schools, _districts, _platforms, _readiness, _followups, _reports]),
+  'exam_committee': MobileRole('لجنة الاختبارات', Icons.assignment_rounded, [_officialList]),
   'noc_soc_engineer': MobileRole('الدعم الفني', Icons.support_agent_rounded, [
-    RoleSection('بلاغات الدعم', Icons.confirmation_number_rounded, '/support-tickets', ['subject_ar'], {'school_name_ar':'المدرسة','priority':'الأولوية','status':'الحالة'}),
+    _ops, _support,
   ]),
 };
 
 class RoleMobileHome extends StatefulWidget {
-  final String role, fullName, token, apiBase;
+  final String role, fullName, token, apiBase, accountId, schoolId;
   final VoidCallback onLogout;
-  const RoleMobileHome({super.key, required this.role, required this.fullName, required this.token, required this.apiBase, required this.onLogout});
+  const RoleMobileHome({super.key, required this.role, required this.fullName, required this.token, required this.apiBase, required this.onLogout, this.accountId='', this.schoolId=''});
   @override
   State<RoleMobileHome> createState() => _RoleMobileHomeState();
 }
@@ -128,7 +151,12 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
         OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الجدول الأسبوعي')), body: MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: true)))), icon: const Icon(Icons.calendar_view_week), label: const Text('الجدول الأسبوعي')),
       ],
       const SizedBox(height: 16),
-      const Text('هذه المساحة تعرض السجلات المتاحة لحسابك. إجراءات الإدارة والبث غير المتاحة في التطبيق تُستكمل من منصة الويب.'),
+      if (['lecturer','school_principal'].contains(widget.role) && widget.accountId.isNotEmpty && widget.schoolId.isNotEmpty)
+        OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المكتبة')), body: MobileLibrary(apiBase:widget.apiBase,token:widget.token,accountId:widget.accountId,schoolId:widget.schoolId)))),icon:const Icon(Icons.menu_book),label:const Text('المكتبة الإلكترونية')),
+      for (final action in nativeActionsFor(widget.role))
+        Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>NativeActionPage(action:action,apiBase:widget.apiBase,token:widget.token))),icon:const Icon(Icons.edit_note),label:Text(action.title))),
+      if(widget.apiBase==taizPreviewApi) const Text('بيئة عرض تجريبية — السجلات والأعمال اصطناعية.'),
+      const Text('الشاشات تعمل داخل التطبيق. الخدمات غير المطورة بعد لا تُعرض باعتبارها مكتملة.'),
     ]);
     final navIndex = _tab == 0 ? 0 : 1;
     return Scaffold(
@@ -155,20 +183,20 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
         ]),
       body: _tab == 0 ? home : widget.role == 'guardian' && sections[_tab-1].endpoint == '/guardians/my-children'
         ? MobileGuardian(apiBase: widget.apiBase, token: widget.token)
-        : _RoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
+        : NativeRoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
     );
   }
 }
 
-class _RoleRecords extends StatefulWidget {
+class NativeRoleRecords extends StatefulWidget {
   final RoleSection section;
   final String apiBase, token;
-  const _RoleRecords({super.key, required this.section, required this.apiBase, required this.token});
+  const NativeRoleRecords({super.key, required this.section, required this.apiBase, required this.token});
   @override
-  State<_RoleRecords> createState() => _RoleRecordsState();
+  State<NativeRoleRecords> createState() => NativeRoleRecordsState();
 }
 
-class _RoleRecordsState extends State<_RoleRecords> {
+class NativeRoleRecordsState extends State<NativeRoleRecords> {
   final _client = http.Client();
   List<Map<String,dynamic>> _rows = [];
   bool _busy = true;
@@ -190,7 +218,8 @@ class _RoleRecordsState extends State<_RoleRecords> {
         return;
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      final items = widget.section.collection == null ? decoded : (decoded is Map ? decoded[widget.section.collection] : null);
+      final value = widget.section.collection == null ? decoded : (decoded is Map ? decoded[widget.section.collection] : null);
+      final items = widget.section.singleton && value is Map ? [value] : value;
       if (items is! List || items.any((item)=>item is! Map<String,dynamic>)) throw const FormatException('Unexpected records');
       setState(() => _rows = items.cast<Map<String,dynamic>>());
     } catch (_) {
