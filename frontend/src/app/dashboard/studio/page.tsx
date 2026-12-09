@@ -6,7 +6,7 @@ import WorkspaceNav from '@/components/WorkspaceNav';
 import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import AttendanceManagement from '@/components/AttendanceManagement';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
-import { apiFetch, ApiError } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import SharedNativeMedia from '@/components/SharedNativeMedia';
 import EducationCard from '@/components/EducationCard';
 import SchoolLibrary from '@/components/SchoolLibrary';
@@ -79,9 +79,7 @@ function SharedClassRoom({
     setOpening(true);
     try {
       setMediaError('');
-      let configured=false;
-      try{configured=(await apiFetch<{configured:boolean}>('/native-media/readiness',{cache:'no-store'})).configured===true;}
-      catch(e){if(!(e instanceof ApiError&&e.status===404))throw e;}
+      const configured=(await apiFetch<{configured:boolean}>('/native-media/readiness',{cache:'no-store'})).configured===true;
       if(!configured){setMediaError('محرك البث الموحد غير مهيأ. لم يتم بدء الحصة؛ يلزم تفعيل خدمة الوسائط.');return;}
       setNative(true);
       if (!isLive && !(await onStartLive())) return;
