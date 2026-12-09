@@ -1,4 +1,5 @@
 'use client';
+import EmergencyResponse from '@/components/EmergencyResponse';
 import {ServiceEmblem,ServiceLink} from '@/components/ServiceScreen';
 import {EMERGENCY_UNITS,EMERGENCY_SERVICES,type AuthorizedUnit,type EmergencyUnitId} from '@/config/emergencyUnits';
 
@@ -21,5 +22,6 @@ export default function EmergencyWorkspace({schools,units,scope,loading,unitId}:
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{selected.metrics.map(k=><article key={k} className="teds-panel p-4 border-t-4 border-t-[#D4AF37]"><p className="text-sm">{labels[k]}</p><strong className="block text-3xl font-extrabold text-[#0B2D5B] mt-2">{counts[k].toLocaleString('ar-YE')}</strong></article>)}</div>
  <p className="text-xs text-slate-600">المؤشرات من سجل المدارس في نطاق الحساب؛ الحساب النشط لا يعني اتصالاً حياً، ومساحة الاستوديو لا تعني بثاً جارياً. هذه ليست مؤشرات إنجاز برنامج الطوارئ.</p>
  <section className="teds-panel p-5 space-y-3"><h4 className="font-extrabold">الخدمات المتاحة الآن</h4><div className="teds-task-grid">{actions.filter(a=>Object.prototype.hasOwnProperty.call(EMERGENCY_SERVICES,a)).map(a=><ServiceLink key={a} service={a} className="teds-task-card"><ServiceEmblem id={a}/><div><h3>{EMERGENCY_SERVICES[a]}</h3><strong>فتح الخدمة ←</strong></div></ServiceLink>)}</div></section>
- <section className="teds-panel p-5 space-y-2"><h4 className="font-extrabold">التطوير التالي للوحدة</h4><p>{selected.next}</p><p className="text-xs text-slate-600">متطلبات تطوير لاحقة؛ غير مفعّلة بعد.</p></section></section>;
+ {selected.id==='emergency-operations'&&<EmergencyResponse/>}
+ <section className="teds-panel p-5 space-y-2"><h4 className="font-extrabold">التطوير التالي للوحدة</h4><p>{selected.id==='emergency-operations'?'ربط الاستجابة بالجدول الدراسي والإشعارات والمسارات التعليمية بعد اعتمادها':selected.next}</p><p className="text-xs text-slate-600">متطلبات تطوير لاحقة؛ غير مفعّلة بعد.</p></section></section>;
 }

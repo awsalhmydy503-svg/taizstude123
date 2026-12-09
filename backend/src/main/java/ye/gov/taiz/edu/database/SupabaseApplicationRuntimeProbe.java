@@ -84,7 +84,13 @@ public class SupabaseApplicationRuntimeProbe implements ApplicationRunner {
             p.setString(1,schema);p.setString(2,schema);
             try(var r=p.executeQuery()){while(r.next())columns.put(r.getString(1),r.getString(2));}
         }
-        if(columns.size()!=64||!columns.containsKey("flyway_schema_history"))
+        String version;
+        try(var s=c.createStatement();var r=s.executeQuery("SELECT version FROM "+ident(schema)+".flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1")){
+            if(!r.next())throw new IllegalStateException("Missing migration version");
+            version=r.getString(1);
+        }
+        int expected=switch(version){case "25"->64;case "26"->65;default->throw new IllegalStateException("Unsupported migration version");};
+        if(columns.size()!=expected||!columns.containsKey("flyway_schema_history")||columns.containsKey("emergency_response_cases")!=version.equals("26"))
             throw new IllegalStateException("Unexpected table catalog");
         long rows=0;
         for(String table:columns.keySet()){
@@ -155,6 +161,9 @@ public class SupabaseApplicationRuntimeProbe implements ApplicationRunner {
                     var next=snapshot(target,"taiz_app");
                     boolean roles=verifyRuntimeRoles(target);
                     boolean matches=old.equals(next);
+                    if(next.records().containsKey("emergency_response_cases")){
+                        roles=roles&&scalar(target,"SELECT has_table_privilege(current_user,'taiz_app.emergency_response_cases','SELECT') AND has_table_privilege(current_user,'taiz_app.emergency_response_cases','INSERT') AND has_table_privilege(current_user,'taiz_app.emergency_response_cases','UPDATE') AND NOT has_table_privilege(current_user,'taiz_app.emergency_response_cases','DELETE') AND NOT has_table_privilege(current_user,'taiz_app.emergency_response_cases','TRUNCATE')");
+                    }
                     log.info("TAIZ_APPLICATION_RUNTIME_PROBE roles={} full_data_parity={} tables={} source_rows={} target_rows={}",
                         roles?"PASS":"FAIL",matches?"MATCH":"DIFFER",old.records.size(),old.rows,next.rows);
                 }finally{source.rollback();target.rollback();}

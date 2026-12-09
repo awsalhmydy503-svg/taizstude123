@@ -11,7 +11,7 @@ async function assertLayout(page, label){
 }
 // Negative HTTP checks: only the disposable loopback stack, no accounts or writes.
 async function assertProtectedApi(request=fetch){
- const routes=['/users/me','/school-platforms','/school-platforms/me','/homework','/guardians/my-children','/learning-reports/schools','/exams','/results','/classrooms/my-schedule','/attendance/register','/ops/dashboard','/control-center/overview'];
+ const routes=['/users/me','/school-platforms','/school-platforms/me','/homework','/guardians/my-children','/learning-reports/schools','/exams','/results','/classrooms/my-schedule','/attendance/register','/ops/dashboard','/control-center/overview','/emergency-cases'];
  let checked=0;
  for(const route of routes){
   for(const invalidToken of [false,true]){
@@ -102,6 +102,7 @@ async function run(){
    const unitIds=['emergency-operations','emergency-platforms','emergency-alternatives','emergency-training','emergency-evaluation'];
    const overview={districts:[],schools:[],scope:'district',canApprove:false,emergency_units:unitIds.map(id=>({id,services:['school-directory','account-readiness']}))};
    await page.route('**/control-center/overview',r=>r.fulfill({json:overview,headers:{'Access-Control-Allow-Origin':homeOrigin}}));
+   await page.route('**/emergency-cases',r=>r.fulfill({json:{cases:[],counts:{total:0,drafts:0,active:0,resolved:0,cancelled:0},schools:[{id:'fixture-school',name_ar:'مدرسة اختبار',district_name:'مديرية اختبار'}],scope:'district',canApprove:false,limit:200},headers:{'Access-Control-Allow-Origin':homeOrigin}}));
    await page.reload({waitUntil:'domcontentloaded'});
    await hub.locator('.teds-task-card').first().waitFor();
    assert.equal(await hub.locator('.teds-task-card').count(),5);
@@ -114,6 +115,16 @@ async function run(){
     assert.equal(await hub.isVisible(),false);
     assert.equal(new URL(page.url()).origin,homeOrigin);
     assert.equal(await unit.locator('.teds-task-card').count(),2);
+    if(id==='emergency-operations'){
+     const form=unit.locator('form').filter({has:page.getByRole('heading',{name:'تسجيل حالة جديدة',exact:true})});
+     await form.waitFor();
+     assert.equal(await form.getByRole('button',{name:'حفظ مسودة الاستجابة'}).isEnabled(),false);
+     await form.getByLabel('المدرسة',{exact:true}).selectOption('fixture-school');
+     await form.getByLabel('عنوان الحالة').fill('انقطاع الاتصال - اختبار');
+     await form.getByLabel('خطة الاستجابة').fill('توفير مواد تعليمية معتمدة للطلاب');
+     assert.equal(await form.getByRole('button',{name:'حفظ مسودة الاستجابة'}).isEnabled(),true);
+     assert.equal(await unit.getByRole('button',{name:'اعتماد وتفعيل الاستجابة'}).count(),0);
+    }
     await assertLayout(page,name+' '+id);
     await unit.getByRole('link',{name:'جميع وحدات الاستجابة ←',exact:true}).click();
     await hub.locator('.teds-task-card').first().waitFor();

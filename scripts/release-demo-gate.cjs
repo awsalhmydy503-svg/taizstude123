@@ -32,7 +32,7 @@ async function run(){
   if(!response.ok){await response.body?.cancel();return null;}
   return response.json();
  }
- const report=[];let last=step(),tenant,school,principalToken;
+ const report=[];let last=step(),tenant,school,principalToken,emergencyId;
  for(const [role,paths] of Object.entries(roles)){
   while(step()<=last||Date.now()%30000>25000)await wait(500);
   last=step();
@@ -53,7 +53,25 @@ async function run(){
    assert.deepEqual(overview.emergency_units.map(u=>u.id),['emergency-operations','emergency-platforms','emergency-alternatives','emergency-training','emergency-evaluation']);
    assert.ok(overview.emergency_units.every(u=>u.services.length>0));
    if(role==='district_director')assert.ok(overview.schools.every(s=>s.district_id===login.user.district_id));
-  }else await call('/control-center/overview',{token:login.access_token,expected:[403]});
+   const emergency=await call('/emergency-cases',{token:login.access_token});
+   assert.equal(emergency.canApprove,role!=='district_director');
+   if(role==='district_director'){
+    emergencyId=crypto.randomUUID();
+    assert.ok(emergency.schools.some(s=>s.id===school));
+    const draft=await call('/emergency-cases',{token:login.access_token,expected:[201],body:{id:emergencyId,schoolId:school,title:'Fixture outage',cause:'connectivity',severity:'high',learningMode:'asynchronous',responsePlan:'Distribute approved learning material.'}});
+    assert.equal(draft.state,'draft');
+    await call('/emergency-cases/'+emergencyId+'/transition',{token:login.access_token,expected:[403],body:{version:1,action:'activate'}});
+   }else if(role==='governorate_admin'){
+    assert.ok(emergency.cases.some(c=>c.id===emergencyId&&c.state==='draft'));
+    const active=await call('/emergency-cases/'+emergencyId+'/transition',{token:login.access_token,body:{version:1,action:'activate'}});
+    assert.equal(active.state,'active');
+    const closed=await call('/emergency-cases/'+emergencyId+'/transition',{token:login.access_token,body:{version:2,action:'resolve',note:'Fixture service restored'}});
+    assert.equal(closed.state,'resolved');
+   }
+  }else{
+   await call('/control-center/overview',{token:login.access_token,expected:[403]});
+   await call('/emergency-cases',{token:login.access_token,expected:[403]});
+  }
   if(role==='student'){
    for(const path of paths)assert.ok(Array.isArray(results[path])&&results[path].length>0,path+' missing synthetic data');
    await call('/account-readiness',{token:login.access_token,expected:[403]});
@@ -85,8 +103,8 @@ async function run(){
   if(role==='noc_soc_engineer')assert.ok(results[paths[0]].tickets_open>=1,'Missing synthetic ticket');
   report.push({role,paths,result:'PASS'});console.log(role+': PASS');
  }
- for(const path of ['/users/me','/account-readiness','/guardians/my-children','/homework','/ops/dashboard','/control-center/overview'])await call(path,{expected:[401,403]});
+ for(const path of ['/users/me','/account-readiness','/guardians/my-children','/homework','/ops/dashboard','/control-center/overview','/emergency-cases'])await call(path,{expected:[401,403]});
  fs.mkdirSync('preview-evidence',{recursive:true});
- fs.writeFileSync('preview-evidence/demo-role-gate.json',JSON.stringify({roles:report,anonymousChecks:6,emergencyUnitRoleChecks:10,mfaReplayRejected:true},null,2));
+ fs.writeFileSync('preview-evidence/demo-role-gate.json',JSON.stringify({roles:report,anonymousChecks:7,emergencyUnitRoleChecks:10,emergencyCaseRoleChecks:10,mfaReplayRejected:true},null,2));
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1;});
