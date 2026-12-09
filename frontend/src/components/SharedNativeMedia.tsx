@@ -35,7 +35,7 @@ export default function SharedNativeMedia({sessionId,teacher,low,rear=true,scree
     if(!active)return;
     await room.connect(grant.server_url,grant.participant_token,{autoSubscribe:!low||teacher});
     if(!active){await room.disconnect();return;}
-    for(const p of room.remoteParticipants.values())for(const pub of p.trackPublications.values()){subscribe(pub);if(pub.track&&!low)attach(pub.track);}
+    for(const p of Array.from(room.remoteParticipants.values()))for(const pub of Array.from(p.trackPublications.values())){subscribe(pub);if(pub.track&&!low)attach(pub.track);}
     if(teacher){
      await room.localParticipant.setMicrophoneEnabled(true);
      if(screen)await room.localParticipant.setScreenShareEnabled(true);
