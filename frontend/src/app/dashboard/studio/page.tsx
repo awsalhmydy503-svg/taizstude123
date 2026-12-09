@@ -8,6 +8,7 @@ import AttendanceManagement from '@/components/AttendanceManagement';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
 import SharedNativeMedia from '@/components/SharedNativeMedia';
+import TeacherSpecialization from '@/components/TeacherSpecialization';
 import EducationCard from '@/components/EducationCard';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
@@ -299,7 +300,7 @@ export default function TeacherBroadcastStudioPage() {
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
         <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#my-weekly-timetable","الجدول الأسبوعي"],["#attendance-management","رصد الحضور"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"],["#education-card","بطاقتي التعليمية"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-<WorkspaceScreen id="workspace-overview">        <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
+<WorkspaceScreen id="workspace-overview">        {demoTeacher&&<TeacherSpecialization/>}<div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-200 text-xs font-bold">
