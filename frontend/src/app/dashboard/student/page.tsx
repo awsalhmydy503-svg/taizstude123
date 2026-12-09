@@ -6,6 +6,7 @@ import WorkspaceNav from '@/components/WorkspaceNav';
 import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import EducationCard from '@/components/EducationCard';
 import { apiFetch } from '@/lib/api';
+import SharedNativeMedia from '@/components/SharedNativeMedia';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
 import LessonWhiteboard from '@/components/LessonWhiteboard';
@@ -97,19 +98,17 @@ export default function StudentPortalPage() {
 
   async function handleJoinClass(sessionId: string, useLowBw: boolean) {
     if (joinLock.current || scheduleState !== 'ready' || !sessions.some(s => s.session_id === sessionId && s.session_status === 'live')) return;
-    if (joinedRoom?.session_id === sessionId && lowBandwidth === useLowBw && joinedRoom.attendance_recorded === true) return;
+    if (joinedRoom?.session_id === sessionId) { setLowBandwidth(useLowBw); return; }
     joinLock.current = true;
     setJoining(sessionId);
     setErrorMsg(null);
     try {
-      const res = await apiFetch<JoinResponse>(
-        `/live-sessions/${sessionId}/join?low_bandwidth=${useLowBw}`,
-        { method: 'POST' }
-      );
-      if (!validJoinResponse(res, sessionId)) throw new Error('تعذر التحقق من استجابة القاعة المطلوبة');
-      setJoinedRoom(res);
-      setLowBandwidth(useLowBw);
-      if (joinedRoom?.session_id !== sessionId) setShowWhiteboard(false);
+      const readiness=await apiFetch<{configured:boolean}>('/native-media/readiness',{cache:'no-store'});
+      if(!readiness.configured)throw new Error('خادم البث الموحد غير مهيأ بعد؛ لم يُسجل حضورك.');
+      const lesson=sessions.find(s=>s.session_id===sessionId&&s.session_status==='live');
+      if(!lesson)throw new Error('الحصة غير متاحة');
+      setJoinedRoom({session_id:sessionId,room_code:lesson.room_code,title_ar:lesson.title_ar,active_stream_url:'',hls_manifest_url:'',audio_only_stream_url:'',bitrate_kbps:useLowBw?48:1200,attendance_recorded:false,student_number:'',message_ar:''});
+      setLowBandwidth(useLowBw);setShowWhiteboard(false);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر دخول القاعة الصفية');
     } finally {
@@ -118,13 +117,13 @@ export default function StudentPortalPage() {
     }
   }
 
-  // توليد نفس معرّف غرفة البث المطابق لغرفة المعلم
-  const rawRoomKey =
-    joinedRoom?.room_code || joinedRoom?.session_id || 'default_class';
-  const safeRoom = `taiz_edu_${rawRoomKey}`.replace(/[^a-zA-Z0-9_]/g, '_');
-  const studentParams=new URLSearchParams({room:safeRoom,view:safeRoom+'_teacher',solo:'',autostart:''});
-  if(lowBandwidth)studentParams.set('novideo','1');
-  const studentStreamUrl='https://vdo.ninja/?'+studentParams.toString();
+  async function confirmMediaAttendance(sessionId:string,low:boolean){
+    try{
+      const result=await apiFetch<JoinResponse>('/live-sessions/'+encodeURIComponent(sessionId)+'/join?low_bandwidth='+low,{method:'POST'});
+      if(!validJoinResponse(result,sessionId))throw new Error('استجابة الحضور غير صالحة');
+      setJoinedRoom(prev=>prev?.session_id===sessionId?result:prev);
+    }catch(e){setErrorMsg(e instanceof Error?e.message:'لم يؤكد الخادم الحضور');}
+  }
   const [playerRevision,setPlayerRevision]=useState(0);
 
   return (
@@ -184,11 +183,11 @@ export default function StudentPortalPage() {
           <div className="rounded-2xl bg-[#071E3D] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/15 pb-3">
               <div>
-                <p className="text-xs font-bold text-slate-200">تم قبول طلب الانضمام إلى القاعة؛ تحقق من تشغيل البث أدناه.</p>
+                <p className="text-xs font-bold text-slate-200">القاعة الموحدة للموقع والتطبيق؛ تحقق من اتصال الوسائط أدناه.</p>
                 <p role="status" className={`text-xs font-bold mt-1 ${joinedRoom.attendance_recorded === true ? 'text-emerald-300' : 'text-amber-200'}`}>
                   {joinedRoom.attendance_recorded === true ? '✓ الحضور مؤكد في السجل' : 'لم يُؤكد تسجيل الحضور؛ يمكنك إعادة التحقق أو مراجعة إدارة المدرسة.'}
                 </p>
-                {joinedRoom.attendance_recorded !== true && <button type="button" disabled={joining !== null || scheduleState !== 'ready' || !sessions.some(s => s.session_id === joinedRoom.session_id && s.session_status === 'live')} onClick={() => void handleJoinClass(joinedRoom.session_id, lowBandwidth)} className="text-xs text-amber-200 underline mt-1">إعادة التحقق من الحضور</button>}
+                {joinedRoom.attendance_recorded !== true && <button type="button" disabled={joining !== null || scheduleState !== 'ready' || !sessions.some(s => s.session_id === joinedRoom.session_id && s.session_status === 'live')} onClick={() => setPlayerRevision(v=>v+1)} className="text-xs text-amber-200 underline mt-1">إعادة التحقق من الحضور</button>}
                 <h3 className="text-xl font-extrabold mt-1">{joinedRoom.title_ar}</h3>
                 <p className="text-xs text-slate-300 font-mono">
                   رمز القاعة: {joinedRoom.room_code}
@@ -200,14 +199,6 @@ export default function StudentPortalPage() {
                   {lowBandwidth ? 'وضع الصوت فقط' : `مشاهدة شرح المعلم`}
                 </span>
                 <button type="button" onClick={()=>setPlayerRevision(v=>v+1)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold">إعادة اتصال الفيديو</button>
-                <a
-                  href={studentStreamUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
-                >
-                  فتح البث في نافذة مستقلة ↗
-                </a>
                 <button
                   type="button"
                   disabled={joining !== null}
@@ -220,14 +211,7 @@ export default function StudentPortalPage() {
             </div>
 
             <div className="relative w-full h-80 md:h-[450px] bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden">
-              <iframe
-                key={`${joinedRoom.session_id}-${lowBandwidth ? 'audio' : 'video'}-${playerRevision}`}
-                src={studentStreamUrl}
-                title="البث المباشر للحصة الدراسية"
-                className="w-full h-full border-0"
-                allow="autoplay; fullscreen"
-                allowFullScreen
-              />
+              <SharedNativeMedia key={joinedRoom.session_id+'-'+playerRevision} sessionId={joinedRoom.session_id} teacher={false} low={lowBandwidth} onConnected={()=>void confirmMediaAttendance(joinedRoom.session_id,lowBandwidth)}/>
             </div>
 
             <p className="text-xs text-slate-300 text-center">

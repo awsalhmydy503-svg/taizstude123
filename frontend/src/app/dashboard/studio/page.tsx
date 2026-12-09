@@ -7,6 +7,8 @@ import {WorkspaceScreen,ServiceLink} from '@/components/ServiceScreen';
 import AttendanceManagement from '@/components/AttendanceManagement';
 import OfficialExamAdmin from '@/components/OfficialExamAdmin';
 import { apiFetch } from '@/lib/api';
+import SharedNativeMedia from '@/components/SharedNativeMedia';
+import TeacherSpecialization from '@/components/TeacherSpecialization';
 import EducationCard from '@/components/EducationCard';
 import SchoolLibrary from '@/components/SchoolLibrary';
 import LessonVideos from '@/components/LessonVideos';
@@ -58,6 +60,9 @@ function SharedClassRoom({
   disabled: boolean;
 }) {
   const [joined, setJoined] = useState(false);
+  const [native,setNative]=useState(false);
+  const [mediaError,setMediaError]=useState('');
+  useEffect(()=>{setJoined(false);setMediaError('');},[session?.session_id]);
   const [method,setMethod]=useState<'board'|'notebook'|'screen'>('board');
   const [opening,setOpening]=useState(false);
   const openingLock=useRef(false);
@@ -68,27 +73,19 @@ function SharedClassRoom({
     {id:'screen' as const,title:'مشاركة شاشة الكمبيوتر',icon:'▣',description:'خيار إضافي لمن يشرح باستخدام ملفات أو عروض رقمية.'}
   ];
 
-  const rawRoomKey = session?.room_code || session?.session_id || 'default_class';
-  const safeRoom = `taiz_edu_${rawRoomKey}`.replace(/[^a-zA-Z0-9_]/g, '_');
-  const bitrate = lowBwMode ? 350 : 1500;
-
-  const params=new URLSearchParams({room:safeRoom,push:safeRoom+'_teacher',outboundvideobitrate:String(bitrate),maxvideobitrate:String(bitrate)});
-  if(method==='screen'){params.set('screenshare','');}
-  else{
-    params.set('webcam','');
-    if(rear)params.set('facing','rear');
-    params.set('width','1280');params.set('height','720');
-  }
-  const streamUrl='https://vdo.ninja/?'+params.toString();
 
   const handleJoinRoom = async () => {
     if (disabled || !session || openingLock.current || !['scheduled','live'].includes(session.session_status)) return;
     openingLock.current=true;
     setOpening(true);
     try {
+      setMediaError('');
+      const configured=(await apiFetch<{configured:boolean}>('/native-media/readiness',{cache:'no-store'})).configured===true;
+      if(!configured){setMediaError('محرك البث الموحد غير مهيأ. لم يتم بدء الحصة؛ يلزم تفعيل خدمة الوسائط.');return;}
+      setNative(true);
       if (!isLive && !(await onStartLive())) return;
       setJoined(true);
-    } finally {openingLock.current=false;setOpening(false);}
+    } catch(e){setMediaError(e instanceof Error?e.message:'تعذر التحقق من محرك البث');} finally {openingLock.current=false;setOpening(false);}
   };
 
   return (
@@ -111,7 +108,7 @@ function SharedClassRoom({
           <p>٣. ابدأ الشرح بطريقتك المعتادة، ثم أغلق الحصة عند الانتهاء.</p>
           {method!=='screen'&&<p className="text-xs text-amber-200">استخدم إضاءة جيدة وقلمًا واضحًا، وقرّب الكاميرا عند صغر الخط. لا تصور الطلاب أو معلوماتهم الشخصية.</p>}
         </div>
-        <p className="text-xs text-slate-300">للبث من الهاتف: افتح موقع المنصة على الهاتف نفسه، وسجّل الدخول بحسابك واختر الحصة. استخدم جهاز تصوير واحداً لكل حصة، وأبقِ نافذة التصوير مفتوحة.</p>
+        <p className="text-xs text-slate-300">للبث من الهاتف: افتح التطبيق واختر الحصة ذاتها؛ يشاهد الطلاب من الموقع أو التطبيق. استخدم جهاز تصوير واحداً لكل حصة، وأبقِ نافذة التصوير مفتوحة.</p>
       </section>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
@@ -140,21 +137,15 @@ function SharedClassRoom({
               إغلاق نافذة الفيديو
             </button>
           )}
-          {joined&&<p className="text-xs text-slate-300">داخل نافذة الفيديو اختر جهاز التصوير واضغط بدء المشاركة. ظهور المعاينة وحده لا يؤكد وصول البث للطالب.</p>}
-          {!joined&&isLive&&session&&!disabled&&<a href={streamUrl} target="_blank" rel="noopener noreferrer" className="px-3.5 py-1.5 rounded-lg border border-white/30 text-white font-bold">تشغيل البث في نافذة مستقلة (بديل)</a>}
+          {joined&&<p className="text-xs text-slate-300">اسمح بالتصوير في المتصفح عند الطلب. ظهور المعاينة وحده لا يؤكد وصول البث للطالب.</p>}
           {joined&&<p className="text-xs text-slate-300">لتغيير طريقة التصوير أغلق نافذة الفيديو أولاً. لا تستخدم نافذتين للإرسال في وقت واحد.</p>}
         </div>
       </div>
 
+      {mediaError&&<p role="alert" className="text-amber-200 text-sm">{mediaError}</p>}
       <div className="relative w-full h-80 md:h-96 bg-black rounded-xl border-2 border-[#D4AF37] overflow-hidden flex items-center justify-center">
         {joined && isLive ? (
-          <iframe
-            src={streamUrl}
-            title="غرفة البث المدرسي المباشر"
-            className="w-full h-full border-0"
-            allow="camera *; microphone *; fullscreen; display-capture; autoplay"
-            allowFullScreen
-          />
+          native&&session?<SharedNativeMedia sessionId={session.session_id} teacher low={lowBwMode} rear={rear} screen={method==='screen'}/>:null
         ) : (
           <div className="text-center text-slate-300 px-6 space-y-2">
             <p className="text-sm font-extrabold text-[#E8C95A]">
@@ -309,7 +300,7 @@ export default function TeacherBroadcastStudioPage() {
       <MinisterialHeader />
       <main id="main-content" className="teds-dashboard">
         <WorkspaceNav title="استوديو المعلم" items={[["#workspace-overview","البث المباشر والاستوديو"],["#my-weekly-timetable","الجدول الأسبوعي"],["#attendance-management","رصد الحضور"],["#homework","الواجبات"],["#practice-learning","بنك الأسئلة"],["#official-exam-admin","إعداد الاختبارات"],["#teacher-videos","أرشيف الدروس"],["#teacher-library","المكتبة"],["#education-card","بطاقتي التعليمية"]]}/><div id="workspace-overview" className="teds-dashboard-content space-y-6">
-<WorkspaceScreen id="workspace-overview">        <div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
+<WorkspaceScreen id="workspace-overview">        {demoTeacher&&<TeacherSpecialization/>}<div className="rounded-2xl bg-gradient-to-l from-[#07172E] to-[#0D2447] text-white p-6 border-2 border-[#D4AF37] shadow-xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
             <div>
               <span className="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-200 text-xs font-bold">

@@ -4,19 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:livekit_client/livekit_client.dart';
 
-/// Match the existing web studio's stream naming exactly.
-Uri classroomMediaUri(String roomCode,{required bool teacher,bool lowBandwidth=false,bool rear=true}){
- if(roomCode.trim().isEmpty||roomCode.length>200)throw const FormatException('رمز القاعة غير صالح');
- final room=('taiz_edu_'+roomCode).replaceAll(RegExp(r'[^a-zA-Z0-9_]'),'_');
- final bitrate=lowBandwidth?'350':'1500';
- return Uri.https('vdo.ninja','/',teacher?
-  {'room':room,'push':room+'_teacher','outboundvideobitrate':bitrate,'maxvideobitrate':bitrate,'webcam':'','width':'1280','height':'720',if(rear)'facing':'rear'}:
-  {'room':room,'view':room+'_teacher','solo':'','autostart':'',if(lowBandwidth)'novideo':'1'});
-}
-bool trustedMediaUri(Uri? uri)=>uri!=null&&uri.scheme=='https'&&uri.host=='vdo.ninja'&&uri.userInfo.isEmpty&&uri.port==443;
-
+bool trustedNativeMediaUri(Uri? uri)=>uri!=null&&uri.scheme=='wss'&&uri.host.isNotEmpty&&uri.userInfo.isEmpty&&!uri.hasQuery&&!uri.hasFragment;
 class MobileLive extends StatefulWidget {
  final String apiBase,token;
  final bool teacher;
@@ -61,22 +51,28 @@ class _MobileLiveState extends State<MobileLive>{
   if(widget.teacher&&!['scheduled','live'].contains(session['session_status']))return;
   setState((){busy=true;error=null;});
   try{
+   final readiness=await request('/native-media/readiness');
+   if(!mounted)return;
+   if(readiness is! Map||readiness['configured']!=true)throw const FormatException('خادم البث الأصلي غير مهيأ بعد؛ لم تُفتح الحصة ولم يُسجل حضور.');
    if(widget.teacher){
-    final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('فتح استوديو البث'),content:const Text('سيُستخدم مزود الفيديو التجريبي الحالي. لا تعرض أسماء الطلبة أو بياناتهم الشخصية. يلزم إذن الكاميرا والميكروفون، ثم بدء المشاركة داخل نافذة الفيديو.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('متابعة'))]));
+    final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('فتح استوديو البث'),content:const Text('سيُستخدم استوديو الهاتف الأصلي. لا تعرض بيانات شخصية في بيئة العرض. يلزم إذن الكاميرا والميكروفون.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('متابعة'))]));
     if(approved!=true||!mounted)return;
     final permissions=await [Permission.camera,Permission.microphone].request();
     if(!mounted)return;
     if(permissions[Permission.camera]?.isGranted!=true||permissions[Permission.microphone]?.isGranted!=true)throw const FormatException('لم تُمنح صلاحية الكاميرا والميكروفون');
     if(session['session_status']=='scheduled')await request('/live-sessions/${Uri.encodeComponent(id)}/start',post:true);
    }else{
-    final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('دخول الحصة'),content:const Text('سيتم تسجيل محاولة دخولك عبر المنصة وفتح مشغل الفيديو التجريبي داخل التطبيق. لن يُطلب تشغيل كاميرتك أو ميكروفونك.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('دخول'))]));
+    final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('دخول الحصة'),content:const Text('سيتم الاتصال بقاعة البث الأصلية داخل التطبيق دون تشغيل كاميرتك أو ميكروفونك. يسجل الحضور بعد اتصال الوسائط.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('دخول'))]));
     if(approved!=true||!mounted)return;
    }
-   final joined=Map<String,dynamic>.from(await request('/live-sessions/${Uri.encodeComponent(id)}/join?low_bandwidth=$low',post:true) as Map);
-   if(joined['session_id']?.toString()!=id||joined['session_status']!='live'||joined['room_code']?.toString()!=session['room_code']?.toString())throw const FormatException('تعذر التحقق من القاعة');
-   final media=classroomMediaUri(joined['room_code'].toString(),teacher:widget.teacher,lowBandwidth:low,rear:rear);
+   final grant=await request('/live-sessions/${Uri.encodeComponent(id)}/native-media',post:true);
+   if(grant is! Map||grant['participant_token'] is! String||grant['server_url'] is! String||!trustedNativeMediaUri(Uri.tryParse(grant['server_url'] as String)))throw const FormatException('لم يؤكد الخادم صلاحية الوسائط');
    if(!mounted)return;
-   await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>_MediaScreen(uri:media,teacher:widget.teacher,title:joined['title_ar']?.toString()??'الحصة',attendance:joined['attendance_recorded']==true)));
+   await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>_MediaScreen(url:grant['server_url'] as String,mediaToken:grant['participant_token'] as String,teacher:widget.teacher,low:low,rear:rear,title:session['title_ar']?.toString()??'الحصة',onConnected:()async{
+      final joined=await request('/live-sessions/${Uri.encodeComponent(id)}/join?low_bandwidth=$low',post:true);
+      if(joined is! Map||joined['session_id']?.toString()!=id||joined['session_status']!='live')throw const FormatException('تعذر تأكيد جلسة الحصة');
+      return joined['attendance_recorded']==true;
+   })));
    if(mounted){setState(()=>busy=false);await refresh();}
   }catch(e){if(mounted)setState(()=>error=e is FormatException?e.message:'تعذر فتح القاعة؛ تحقق من الاتصال وحالة الجلسة');}
   finally{if(mounted)setState(()=>busy=false);}
@@ -112,49 +108,73 @@ class _MobileLiveState extends State<MobileLive>{
    FilledButton.icon(onPressed:busy||stale||(!widget.teacher&&s['session_status']!='live')?null:()=>open(s),icon:Icon(widget.teacher?Icons.videocam_rounded:Icons.play_circle_rounded),label:Text(widget.teacher?'فتح الاستوديو':s['session_status']=='live'?'مشاهدة الحصة':'بانتظار المعلم')),
    if(widget.teacher&&s['session_status']=='live')TextButton(onPressed:busy||stale?null:()=>end(s),child:const Text('إنهاء الحصة')),
   ]))),
-  const Text('البث المدمج تجريبي باستخدام مزود الفيديو الحالي؛ لا تُعرض بيانات شخصية حتى اعتماد حماية الوسائط.',style:TextStyle(color:Colors.black54)),
+  const Text('البث الأصلي عبر WebRTC يتطلب خادم وسائط مهيأ. لا تُعرض بيانات شخصية في بيئة العرض.',style:TextStyle(color:Colors.black54)),
  ]));
 }
 
 class _MediaScreen extends StatefulWidget{
- final Uri uri;final bool teacher,attendance;final String title;
- const _MediaScreen({required this.uri,required this.teacher,required this.title,required this.attendance});
+ final String url,mediaToken,title;final bool teacher,low,rear;
+ final Future<bool> Function() onConnected;
+ const _MediaScreen({required this.url,required this.mediaToken,required this.teacher,required this.low,required this.rear,required this.title,required this.onConnected});
  @override State<_MediaScreen> createState()=>_MediaScreenState();
 }
 class _MediaScreenState extends State<_MediaScreen> with WidgetsBindingObserver{
- late final WebViewController controller;
- bool ready=false,closed=false;String? error;
+ late final Room room;
+ bool ready=false,closed=false,mic=true,cam=true,attendance=false;
+ String? error;
+ Timer? tick;
  @override void initState(){
   super.initState();WidgetsBinding.instance.addObserver(this);
-  controller=WebViewController(onPermissionRequest:(request)async{
-   if(!widget.teacher||closed||!mounted||request.types.isEmpty||request.types.any((t)=>t!=WebViewPermissionResourceType.camera&&t!=WebViewPermissionResourceType.microphone)){await request.deny();return;}
-   final current=Uri.tryParse(await controller.currentUrl()??'');
-   if(!mounted||closed||!trustedMediaUri(current)){await request.deny();return;}
-   final allowed=await Permission.camera.isGranted&&await Permission.microphone.isGranted;
-   if(allowed&&!closed&&mounted)await request.grant();else await request.deny();
-  });
+  room=Room();room.addListener(_changed);
   unawaited(setup());
  }
+ void _changed(){if(mounted&&!closed)setState((){});}
  Future<void> setup()async{
   try{
-   if(!trustedMediaUri(widget.uri))throw const FormatException('عنوان وسائط غير معتمد');
-   await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-   await controller.setBackgroundColor(const Color(0xFF071E3D));
-   await controller.setNavigationDelegate(NavigationDelegate(
-    onNavigationRequest:(r)=>(closed&&r.url=='about:blank')||(!closed&&trustedMediaUri(Uri.tryParse(r.url)))?NavigationDecision.navigate:NavigationDecision.prevent,
-    onWebResourceError:(e){if(mounted&&!closed&&e.isForMainFrame==true)setState(()=>error='تعذر فتح مشغل الفيديو؛ أعد المحاولة');},
-   ));
-   if(!mounted||closed)return;
-   await controller.loadRequest(widget.uri);
-   if(mounted&&!closed)setState(()=>ready=true);
-  }catch(_){if(mounted&&!closed)setState(()=>error='تعذر تهيئة مشغل الفيديو');}
+   if(!trustedNativeMediaUri(Uri.tryParse(widget.url)))throw const FormatException('عنوان غير معتمد');
+   await room.connect(widget.url,widget.mediaToken,connectOptions:ConnectOptions(autoSubscribe:!widget.low||widget.teacher),roomOptions:const RoomOptions(adaptiveStream:true,dynacast:true)).timeout(const Duration(seconds:30));
+   if(closed)return;
+   if(widget.teacher){
+    final local=room.localParticipant;
+    if(local==null)throw const FormatException('تعذر فتح الاستوديو');
+    await local.setMicrophoneEnabled(true);
+    await local.setCameraEnabled(true,cameraCaptureOptions:CameraCaptureOptions(cameraPosition:widget.rear?CameraPosition.back:CameraPosition.front,params:widget.low?VideoParametersPresets.h360_169:VideoParametersPresets.h720_169));
+   }else if(widget.low){
+    await subscribeAudio();
+    tick=Timer.periodic(const Duration(seconds:3),(_)=>unawaited(subscribeAudio()));
+   }
+   if(closed)return;
+   final confirmed=await widget.onConnected();
+   if(mounted&&!closed)setState(()=>{ready=true,attendance=confirmed});
+  }catch(_){if(mounted&&!closed)setState(()=>error='تعذر إنشاء اتصال الوسائط الأصلي أو تأكيد الحصة.');await stop();}
  }
- void stop(){if(closed)return;closed=true;unawaited(controller.loadRequest(Uri.parse('about:blank')).catchError((Object _){}));}
- @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.paused||state==AppLifecycleState.detached){stop();if(mounted)Navigator.of(context).maybePop();}}
- @override void dispose(){WidgetsBinding.instance.removeObserver(this);stop();super.dispose();}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.title),actions:[IconButton(tooltip:'إغلاق الفيديو',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded))]),body:Column(children:[
-  Padding(padding:const EdgeInsets.all(10),child:Text(widget.teacher?'اختر الكاميرا والميكروفون واضغط بدء المشاركة داخل النافذة. لا يكفي ظهور المعاينة لإثبات وصول البث.':widget.attendance?'تم تأكيد الحضور في سجل المدرسة.':'لم يؤكد الخادم تسجيل الحضور.')),
-  if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!)),
-  Expanded(child:ready&&!closed?WebViewWidget(controller:controller):error!=null?Center(child:FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('العودة وإعادة المحاولة'))):const Center(child:CircularProgressIndicator())),
- ]));
+ Future<void> subscribeAudio()async{
+  if(closed)return;
+  try{for(final p in room.remoteParticipants.values){for(final pub in p.audioTrackPublications){if(!pub.subscribed)await pub.subscribe();}}}catch(_){}
+ }
+ Future<void> stop()async{if(closed)return;closed=true;tick?.cancel();room.removeListener(_changed);try{await room.disconnect();}catch(_){}await room.dispose();}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.paused||state==AppLifecycleState.detached){unawaited(stop());if(mounted)Navigator.of(context).maybePop();}}
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);unawaited(stop());super.dispose();}
+ VideoTrack? get video {
+  if(widget.teacher){for(final pub in room.localParticipant?.videoTrackPublications??[]){final track=pub.track;if(track is VideoTrack)return track;}}
+  else if(!widget.low){for(final p in room.remoteParticipants.values){for(final pub in p.videoTrackPublications){final track=pub.track;if(track is VideoTrack)return track;}}}
+  return null;
+ }
+ Future<void> toggle(bool camera)async{
+  try{final local=room.localParticipant;if(local==null||closed)return;
+   if(camera){await local.setCameraEnabled(!cam);if(mounted)setState(()=>cam=!cam);}
+   else{await local.setMicrophoneEnabled(!mic);if(mounted)setState(()=>mic=!mic);}
+  }catch(_){if(mounted)setState(()=>error='تعذر تغيير إعداد الوسائط');}
+ }
+ @override Widget build(BuildContext context){
+  final track=ready&&!closed?video:null;
+  return Scaffold(appBar:AppBar(title:Text(widget.title)),body:Column(children:[
+   if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!)),
+   if(!ready&&!closed&&error==null)const LinearProgressIndicator(),
+   Padding(padding:const EdgeInsets.all(12),child:Text(widget.teacher?'استوديو أصلي — لا يكفي ظهور الكاميرا لإثبات وصول البث':attendance?'أكد الخادم تسجيل الحضور':'بانتظار تأكيد الحضور')),
+   Expanded(child:ColoredBox(color:const Color(0xFF102E4A),child:Center(child:track==null?Text(widget.low&&!widget.teacher?'وضع الصوت فقط':'بانتظار مسار الفيديو',style:const TextStyle(color:Colors.white)):VideoTrackRenderer(track)))),
+   if(widget.teacher&&ready&&!closed)Wrap(children:[TextButton.icon(onPressed:()=>toggle(false),icon:Icon(mic?Icons.mic:Icons.mic_off),label:Text(mic?'كتم':'تشغيل الصوت')),TextButton.icon(onPressed:()=>toggle(true),icon:Icon(cam?Icons.videocam:Icons.videocam_off),label:Text(cam?'إيقاف الكاميرا':'تشغيل الكاميرا'))]),
+   FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('مغادرة القاعة')),
+  ]));
+ }
 }

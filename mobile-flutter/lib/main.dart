@@ -10,6 +10,7 @@ import 'mobile_timetable.dart';
 import 'mobile_roles.dart';
 import 'public_portal.dart';
 
+
 void main() {
   runApp(const TaizElearningApp());
 }
@@ -119,6 +120,24 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
   bool _loading = false;
   bool _showPassword=false;
   String? _error;
+  String? _progress;
+
+  Future<bool> _awaitDemoReady(String api) async {
+    final deadline = DateTime.now().add(const Duration(minutes: 5));
+    final client = http.Client();
+    try {
+      while (mounted && DateTime.now().isBefore(deadline)) {
+        try {
+          final request = http.Request('GET', Uri.parse('$api/actuator/health'))..followRedirects=false;
+          final result = await client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 12));
+          if (result.statusCode == 200 && jsonDecode(utf8.decode(result.bodyBytes))['status'] == 'UP') return mounted;
+        } catch (_) { /* The free demonstration service may still be starting. */ }
+        if (!mounted) return false;
+        await Future<void>.delayed(const Duration(seconds: 4));
+      }
+      return false;
+    } finally { client.close(); }
+  }
 
   // Configure an approved HTTPS API endpoint at build time.
   static const String apiBase = String.fromEnvironment('TAIZ_API_BASE');
@@ -141,8 +160,17 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _progress = selectedApi == taizPreviewApi ? 'جارٍ التحقق من جاهزية خادم العرض التجريبي…' : 'جارٍ تسجيل الدخول…';
     });
     try {
+      if (selectedApi == taizPreviewApi) {
+        if (!await _awaitDemoReady(selectedApi)) {
+          if (mounted) setState(() => _error = 'خادم العرض لم يصبح جاهزاً بعد. أعد المحاولة؛ لم تُرسل كلمة المرور.');
+          return;
+        }
+        if (!mounted) return;
+        setState(() => _progress = 'الخادم جاهز — جارٍ تسجيل الدخول…');
+      }
       final request = http.Request('POST', Uri.parse('$selectedApi/auth/login'))
         ..followRedirects=false
         ..headers['Content-Type']='application/json'
@@ -153,7 +181,15 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
           'mfaCode': _mfaCtrl.text.trim().isEmpty ? null : normalizeTaizLogin(_mfaCtrl.text),
         });
       final res = await request.send().then(http.Response.fromStream).timeout(const Duration(seconds:20));
+      if (!mounted) return;
+      if (res.statusCode == 503 || res.statusCode == 502) {
+        setState(() => _error = 'الخادم غير جاهز مؤقتاً. أعد المحاولة.'); return;
+      }
+      if (res.statusCode == 429) {
+        setState(() => _error = 'محاولات كثيرة. انتظر قبل إعادة تسجيل الدخول.'); return;
+      }
       final data = jsonDecode(utf8.decode(res.bodyBytes));
+      if (data is! Map) { setState(() => _error = 'استجابة الخادم غير صالحة'); return; }
       if (res.statusCode == 200) {
         if (!mounted) return;
         final user = data['user'];
@@ -177,14 +213,15 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
           role == 'student' ? StudentMobileHome(token: token, fullName: name,
             accountId: user['id'].toString(), schoolId: user['school_id'].toString(), apiBase: selectedApi)
           : RoleMobileHome(role: role, fullName: name, token: token, apiBase: selectedApi,
+            accountId: user['id']?.toString() ?? '', schoolId: user['school_id']?.toString() ?? '',
             onLogout: () => Navigator.of(routeContext).popUntil((route) => route.isFirst))));
       } else {
-        if(mounted)setState(() => _error = data['message_ar'] ?? 'فشل تسجيل الدخول');
+        if(mounted)setState(() => _error = data['message_ar'] is String ? data['message_ar'] as String : 'فشل تسجيل الدخول');
       }
     } catch (e) {
       if(mounted)setState(() => _error = 'تعذر الاتصال بالخادم');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() { _loading = false; _progress = null; });
     }
   }
 
@@ -218,6 +255,11 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                 const Text('رؤية تعز للتعليم عن بُعد',style:TextStyle(color:Color(0xFF087568),fontWeight:FontWeight.bold)),
                 const SizedBox(height: 16),
                 if(taizLoginApi(apiBase,'')==taizPreviewApi)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('بيئة تجريبية معزولة — لا تستخدم بيانات الحساب الحقيقي.',textAlign:TextAlign.center)),
+                if(taizLoginApi(apiBase,'')==taizPreviewApi) ...[
+                  OutlinedButton.icon(onPressed: _loading ? null : () => setState(() { _userCtrl.text='739386046'; _requestedRole='student'; _passCtrl.clear(); _mfaCtrl.clear(); _error=null; }), icon: const Icon(Icons.badge_outlined), label: const Text('استخدام رقم حساب العرض')),
+                  const SizedBox(height: 8),
+                ],
+                if (_loading && _progress != null) Padding(padding: const EdgeInsets.only(bottom:12), child: Column(children:[const LinearProgressIndicator(),const SizedBox(height:8),Text(_progress!,textAlign:TextAlign.center)])),
                 if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
                 if (_error != null)
                   Container(
@@ -263,7 +305,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: _loading || apiBase.isEmpty ? null : _login,
-                    child: Text(_loading ? 'جاري التحقق...' : 'تسجيل الدخول الموحد'),
+                    child: Text(_loading ? (_progress ?? 'جارٍ التحقق…') : 'تسجيل الدخول الموحد', textAlign: TextAlign.center),
                   ),
                 ),
               ],
@@ -409,6 +451,8 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
           SizedBox(width: width, child: _PortalTile(icon: Icons.assignment_rounded, label: 'الواجبات', onTap: () => _navigate(3))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.quiz_outlined, label: 'التدريبات', onTap: () => _openService('التدريبات', MobilePractice(apiBase: widget.apiBase, token: widget.token)))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.calendar_view_week, label: 'الجدول الأسبوعي', onTap: () => _openService('الجدول الأسبوعي', MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: false)))),
+          for (final service in studentAdditionalSections)
+            SizedBox(width: width, child: _PortalTile(icon: service.icon, label: service.title, onTap: () => _openService(service.title, NativeRoleRecords(section: service, apiBase: widget.apiBase, token: widget.token)))),
         ]);
       }),
     ],
