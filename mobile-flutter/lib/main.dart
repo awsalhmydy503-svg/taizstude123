@@ -9,7 +9,7 @@ import 'mobile_practice.dart';
 import 'mobile_timetable.dart';
 import 'mobile_roles.dart';
 import 'public_portal.dart';
-import 'donor_web_portal.dart';
+
 
 void main() {
   runApp(const TaizElearningApp());
@@ -213,6 +213,7 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
           role == 'student' ? StudentMobileHome(token: token, fullName: name,
             accountId: user['id'].toString(), schoolId: user['school_id'].toString(), apiBase: selectedApi)
           : RoleMobileHome(role: role, fullName: name, token: token, apiBase: selectedApi,
+            accountId: user['id']?.toString() ?? '', schoolId: user['school_id']?.toString() ?? '',
             onLogout: () => Navigator.of(routeContext).popUntil((route) => route.isFirst))));
       } else {
         if(mounted)setState(() => _error = data['message_ar'] is String ? data['message_ar'] as String : 'فشل تسجيل الدخول');
@@ -257,8 +258,6 @@ class _MobileLoginScreenState extends State<MobileLoginScreen> {
                 if(taizLoginApi(apiBase,'')==taizPreviewApi) ...[
                   OutlinedButton.icon(onPressed: _loading ? null : () => setState(() { _userCtrl.text='739386046'; _requestedRole='student'; _passCtrl.clear(); _mfaCtrl.clear(); _error=null; }), icon: const Icon(Icons.badge_outlined), label: const Text('استخدام رقم حساب العرض')),
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(onPressed: _loading ? null : () => openDonorWebPortal(context), icon: const Icon(Icons.language), label: const Text('جميع شاشات المنصة — عرض الويب')),
-                  const Padding(padding: EdgeInsets.only(bottom:12), child:Text('عرض الويب يتطلب تسجيل الدخول مجدداً بحساب العرض. لا تُشارك جلسة التطبيق أو كلمة المرور معه.',textAlign:TextAlign.center)),
                 ],
                 if (_loading && _progress != null) Padding(padding: const EdgeInsets.only(bottom:12), child: Column(children:[const LinearProgressIndicator(),const SizedBox(height:8),Text(_progress!,textAlign:TextAlign.center)])),
                 if(apiBase.isEmpty)const Padding(padding:EdgeInsets.only(bottom:12),child:Text('نسخة معاينة محلية — لم يُربط خادم معتمد بعد.',textAlign:TextAlign.center)),
@@ -452,6 +451,8 @@ class _StudentMobileHomeState extends State<StudentMobileHome> {
           SizedBox(width: width, child: _PortalTile(icon: Icons.assignment_rounded, label: 'الواجبات', onTap: () => _navigate(3))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.quiz_outlined, label: 'التدريبات', onTap: () => _openService('التدريبات', MobilePractice(apiBase: widget.apiBase, token: widget.token)))),
           SizedBox(width: width, child: _PortalTile(icon: Icons.calendar_view_week, label: 'الجدول الأسبوعي', onTap: () => _openService('الجدول الأسبوعي', MobileTimetable(apiBase: widget.apiBase, token: widget.token, teacher: false)))),
+          for (final service in studentAdditionalSections)
+            SizedBox(width: width, child: _PortalTile(icon: service.icon, label: service.title, onTap: () => _openService(service.title, NativeRoleRecords(section: service, apiBase: widget.apiBase, token: widget.token)))),
         ]);
       }),
     ],
