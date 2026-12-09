@@ -6,6 +6,8 @@ import 'mobile_live.dart';
 import 'mobile_timetable.dart';
 import 'mobile_library.dart';
 import 'native_actions.dart';
+import 'native_record_actions.dart';
+import 'native_exam.dart';
 
 const taizProductionApi = 'https://taiz-edu-api.onrender.com/api/v1';
 const taizPreviewApi = 'https://taiz-education-v2-api-preview.onrender.com/api/v1';
@@ -57,12 +59,12 @@ const _educationCard = RoleSection('بطاقتي التعليمية', Icons.badg
 const _readiness = RoleSection('جاهزية الحسابات', Icons.how_to_reg, '/account-readiness', ['name_ar','school_name_ar'], {'students':'الطلاب','teachers':'المعلمون','student_accounts':'حسابات الطلاب','teacher_accounts':'حسابات المعلمين'}, collection:'schools');
 const _platforms = RoleSection('منصات المدارس', Icons.hub_outlined, '/school-platforms', ['name_ar'], {'ministry_code':'الرمز','education_stage':'المرحلة','status':'الحالة','verification_status':'حالة الربط'});
 const _followups = RoleSection('متابعة التوجيه', Icons.assignment_turned_in_outlined, '/inspection-followups', ['school_name','school_name_ar'], {'state':'الحالة','recommendations':'التوصيات','action_taken':'الإجراء','follow_up_date':'الموعد'});
-const _officialList = RoleSection('الاختبارات', Icons.assignment_outlined, '/exams', ['title_ar'], {'subject_name':'المادة','status':'الحالة','duration_minutes':'المدة','total_marks':'الدرجة'});
+const _officialList = RoleSection('الاختبارات', Icons.assignment_outlined, '/exams', ['title_ar'], {'subject_name_ar':'المادة','status':'الحالة','duration_minutes':'المدة','total_marks':'الدرجة'});
 const _support = RoleSection('بلاغات الدعم', Icons.support_agent, '/support-tickets', ['subject_ar'], {'school_name_ar':'المدرسة','priority':'الأولوية','status':'الحالة','last_notes':'آخر إجراء'});
 const _ops = RoleSection('حالة التشغيل', Icons.monitor_heart_outlined, '/ops/dashboard', ['title'], {'tickets_total':'البلاغات','tickets_open':'المفتوحة','urgent_open':'العاجلة','tickets_resolved':'المحلولة','active_live_rooms':'البث المباشر','database_status':'قاعدة البيانات','telemetry_status':'القياس التقني'}, singleton:true);
 const studentAdditionalSections = <RoleSection>[
   _educationCard, _archive, _officialList,
-  RoleSection('النتائج المنشورة', Icons.grade_outlined, '/results', ['exam_title','title_ar'], {'final_score':'الدرجة','total_marks':'الدرجة الكلية','subject_name':'المادة'}),
+  RoleSection('النتائج المنشورة', Icons.grade_outlined, '/results', ['exam_title_ar','title_ar'], {'final_score':'الدرجة','total_marks':'الدرجة الكلية','subject_name_ar':'المادة'}),
   RoleSection('مراجعة شخصية', Icons.psychology_outlined, '/study-guide', ['course_title','topic'], {'topic':'الموضوع','answered':'الإجابات','correct':'الصحيحة'}, collection:'topics'),
   RoleSection('مراجعة الإجابات', Icons.fact_check_outlined, '/study-guide', ['prompt'], {'course_title':'المقرر','topic':'الموضوع','selected_answer':'إجابتي','correct_answer':'الإجابة الصحيحة','explanation':'التفسير'}, collection:'reviews'), _alerts,
 ];
@@ -183,15 +185,15 @@ class _RoleMobileHomeState extends State<RoleMobileHome> {
         ]),
       body: _tab == 0 ? home : widget.role == 'guardian' && sections[_tab-1].endpoint == '/guardians/my-children'
         ? MobileGuardian(apiBase: widget.apiBase, token: widget.token)
-        : NativeRoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token),
+        : NativeRoleRecords(key: ValueKey(_tab), section: sections[_tab-1], apiBase: widget.apiBase, token: widget.token,role:widget.role,accountId:widget.accountId),
     );
   }
 }
 
 class NativeRoleRecords extends StatefulWidget {
   final RoleSection section;
-  final String apiBase, token;
-  const NativeRoleRecords({super.key, required this.section, required this.apiBase, required this.token});
+  final String apiBase, token,role,accountId;
+  const NativeRoleRecords({super.key, required this.section, required this.apiBase, required this.token,this.role='student',this.accountId=''});
   @override
   State<NativeRoleRecords> createState() => NativeRoleRecordsState();
 }
@@ -199,7 +201,7 @@ class NativeRoleRecords extends StatefulWidget {
 class NativeRoleRecordsState extends State<NativeRoleRecords> {
   final _client = http.Client();
   List<Map<String,dynamic>> _rows = [];
-  bool _busy = true;
+  bool _busy = true, _actionBusy=false;
   String? _error;
   List<Map<String,dynamic>> _courses=[];
   String? _courseId;
@@ -268,6 +270,17 @@ class NativeRoleRecordsState extends State<NativeRoleRecords> {
           for(final field in widget.section.fields.entries)
             if(row[field.key] is String || row[field.key] is num)
               Text(field.value+': '+row[field.key].toString()),
+          if(widget.role=='student'&&widget.section.endpoint=='/exams'&&row['id'] is String)
+            FilledButton.icon(onPressed:_actionBusy?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>NativeExamPage(apiBase:widget.apiBase,token:widget.token,examId:row['id'] as String,title:_title(row)))),icon:const Icon(Icons.assignment),label:const Text('بدء / استئناف الاختبار')),
+          if(widget.role=='lecturer'&&widget.section.endpoint=='/homework'&&row['id'] is String)
+            OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:Text(_title(row))),body:NativeRoleRecords(apiBase:widget.apiBase,token:widget.token,role:widget.role,accountId:widget.accountId,section:RoleSection('تسليمات الطلاب',Icons.fact_check,'/homework/${Uri.encodeComponent(row['id'] as String)}/submissions',['student_name'],{'answer':'الإجابة','score':'الدرجة','feedback':'الملاحظات','submitted_at':'التسليم'})))))),icon:const Icon(Icons.fact_check),label:const Text('عرض التسليمات والتصحيح')),
+          for(final action in actionsForRecord(widget.role,widget.section.endpoint,row,widget.accountId))
+            OutlinedButton(onPressed:_actionBusy||_busy?null:()async{
+              setState(()=>_actionBusy=true);
+              try{if(await showRecordAction(context,action,widget.apiBase,widget.token)&&mounted)await _load();}
+              finally{if(mounted)setState(()=>_actionBusy=false);}
+            },child:Text(action.title)),
+
         ]),
       ))),
     ],
