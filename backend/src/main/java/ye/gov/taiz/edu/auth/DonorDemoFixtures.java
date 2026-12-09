@@ -29,6 +29,7 @@ public class DonorDemoFixtures {
     }
     static final String SQL = """
         DO $fixtures$
+        #variable_conflict use_column
         DECLARE
             tenant uuid; actor uuid; home_district uuid; home_school uuid;
             yr uuid; grade uuid; subject uuid; home_teacher uuid; home_student uuid; home_guardian uuid; home_supervisor uuid;
