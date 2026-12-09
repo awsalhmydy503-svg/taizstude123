@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:taiz_elearning_mobile/main.dart';
 import 'package:taiz_elearning_mobile/mobile_roles.dart';
+import 'package:taiz_elearning_mobile/native_actions.dart';
 
 void main() {
   test('normalize phone login and isolate the demo account', () {
@@ -31,8 +32,15 @@ void main() {
     expect(mobileRoles['guardian']!.sections.map((s)=>s.endpoint),
       ['/guardians/my-children','/learning-alerts']);
     expect(mobileRoles['exam_committee']!.sections.map((s)=>s.endpoint),
-      ['/official-exams']);
+      ['/exams']);
     expect(mobileRoles.containsKey('unknown'), isFalse);
+  });
+
+  test('student and staff native services cover core presentation routes', () {
+    expect(studentAdditionalSections.map((s)=>s.endpoint), containsAll(['/exams','/results','/study-guide','/users/me/education-card','/lesson-videos']));
+    expect(mobileRoles['school_principal']!.sections.map((s)=>s.endpoint), containsAll(['/schools/me/management','/school-platforms/me','/guardians/school-links']));
+    expect(nativeActionsFor('noc_soc_engineer').single.path, '/support-tickets');
+    expect(nativeActionsFor('student'), isEmpty);
   });
 
   for (final entry in mobileRoles.entries) {
