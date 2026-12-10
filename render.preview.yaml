@@ -90,7 +90,7 @@
         },
         {
           "key": "TAIZ_ALLOWED_ORIGINS",
-          "value": "https://taiz-education-v2-platform-preview.onrender.com,https://frontend-aws-041c.vercel.app"
+          "value": "https://taiz-education-v2-platform-preview.onrender.com"
         },
         {
           "key": "TAIZ_DEMO_BOOTSTRAP_ENABLED",
